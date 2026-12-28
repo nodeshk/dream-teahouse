@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>有間茶樓 — 夢幻客棧模擬經營</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script src="./js/state.js" defer></script>
+  <script src="./js/floor.js" defer></script>
+  <script src="./js/battle.js" defer></script>
+  <script src="./js/main.js" defer></script>
+</head>
+<body>
+  <div id="app">
+    <!-- Top Lacquer HUD Bar -->
+    <header id="top-bar">
+      <div class="hud-group">
+        <button type="button" class="pill pill-name" id="rename-rest-btn" title="點擊查看茶樓總覽與更改招牌名稱">
+          <span id="rest-name-display">有間茶樓</span>
+          <span class="edit-hint">✎</span>
+        </button>
+        <button type="button" class="pill pill-class" id="class-pill" title="查看茶樓等級與晉升條件">
+          <span>等級</span>
+          <span class="rank-badge rank-F" id="rest-rank-badge">F</span>
+          <span id="rest-score-text">20/100</span>
+        </button>
+        <div class="pill date-pill">
+          <span id="date-text">正月 第一週</span>
+          <div class="week-progress" aria-label="本月週進度">
+            <div class="week-progress-fill" id="week-progress-fill"></div>
+          </div>
+        </div>
+        <div class="pill">
+          <span class="money-label">銅錢</span>
+          <span id="money-text">3,500</span>
+        </div>
+      </div>
+
+      <nav class="hud-group" aria-label="主要功能">
+        <button type="button" class="btn-hud-icon" data-modal="suppliers">
+          <span class="hud-icon-circle" aria-hidden="true">商</span>
+          <span class="hud-icon-label">供應商</span>
+        </button>
+        <button type="button" class="btn-hud-icon" data-modal="inventory" title="查看五大核心食材庫存與快速補貨">
+          <span class="hud-icon-circle" aria-hidden="true">庫</span>
+          <span class="hud-icon-label">庫存</span>
+        </button>
+        <button type="button" class="btn-hud-icon" data-modal="kitchen">
+          <span class="hud-icon-circle" aria-hidden="true">廚</span>
+          <span class="hud-icon-label">廚房</span>
+        </button>
+        <button type="button" class="btn-hud-icon" data-modal="waiters">
+          <span class="hud-icon-circle" aria-hidden="true">堂</span>
+          <span class="hud-icon-label">跑堂</span>
+        </button>
+        <button type="button" class="btn-hud-icon" data-modal="newspaper">
+          <span class="hud-icon-circle" aria-hidden="true">報</span>
+          <span class="hud-icon-label">報紙</span>
+        </button>
+        <button type="button" class="btn-hud-icon jade" id="map-toggle-btn">
+          <span class="hud-icon-circle" aria-hidden="true">圖</span>
+          <span class="hud-icon-label">城鎮地圖</span>
+        </button>
+        <button type="button" class="btn-hud-icon" id="speed-btn" title="切換速度 (1x / 2x / 暫停)">
+          <span class="hud-icon-circle" id="speed-icon" aria-hidden="true">▶</span>
+          <span class="hud-icon-label" id="speed-label">1x</span>
+        </button>
+        <button type="button" class="btn-hud-icon" data-modal="settings" title="遊戲設定：存檔、重新開始與返回首頁">
+          <span class="hud-icon-circle" aria-hidden="true">設</span>
+          <span class="hud-icon-label">設定</span>
+        </button>
+        <button type="button" class="btn-hud accent" id="next-week-btn">結算本週 ▶</button>
+      </nav>
+    </header>
+
+    <!-- Main Stage -->
+    <main id="stage">
+      <canvas id="gameCanvas"></canvas>
+      <div id="bubbles-layer"></div>
+      <div id="order-slip-layer" aria-live="polite"></div>
+      <div id="event-toast-layer" aria-live="polite"></div>
+
+      <!-- City Map View -->
+      <section id="city-map-view" aria-label="城鎮地圖">
+        <div class="map-header">
+          <div>
+            <strong style="font-size:18px;">城鎮地圖 — 五方食材產地</strong>
+            <div class="map-subtitle">
+              挑戰各地區事件（FF10 風格 CTB 回合制戰鬥）以解鎖食材供應商，戰勝後可提升廚師與跑堂四維屬性！
+            </div>
+          </div>
+          <button type="button" class="btn btn-wood" id="map-close-btn">返回客棧</button>
+        </div>
+        <div class="map-summary-bar" id="map-summary-bar"></div>
+        <div class="map-canvas-wrap">
+          <svg class="map-svg-bg" viewBox="0 0 1000 560" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M 0 365 C 180 320, 320 430, 500 375 C 680 320, 820 420, 1000 350" fill="none" stroke="rgba(46,111,94,0.28)" stroke-width="26" stroke-linecap="round" />
+            <path d="M 0 365 C 180 320, 320 430, 500 375 C 680 320, 820 420, 1000 350" fill="none" stroke="rgba(246,235,212,0.45)" stroke-width="4" stroke-dasharray="14 14" />
+            <path d="M 180 155 L 500 155 L 820 155 M 280 410 L 720 410 M 500 155 L 280 410 M 500 155 L 720 410" fill="none" stroke="#8b5e34" stroke-width="3.5" stroke-dasharray="10 8" opacity="0.62" />
+            <g transform="translate(925,70)" opacity="0.62">
+              <circle cx="0" cy="0" r="28" fill="rgba(246,235,212,0.65)" stroke="#5C3422" stroke-width="2" />
+              <path d="M 0 -20 L 5 0 L 0 20 L -5 0 Z" fill="#B83227" />
+              <path d="M -20 0 L 0 -5 L 20 0 L 0 5 Z" fill="#5C3422" />
+              <text x="0" y="-23" text-anchor="middle" font-size="11" font-weight="900" fill="#3B2318">北</text>
+            </g>
+          </svg>
+          <div class="map-grid" id="city-districts-grid"></div>
+        </div>
+        <div class="map-hint">
+          提示：廚師擔任「護衛（坦克）」、跑堂擔任「先鋒（輸出）」。重複挑戰已解鎖地區可持續練功升等！
+        </div>
+      </section>
+    </main>
+
+    <!-- Split Bottom Dock -->
+    <footer id="bottom-dock">
+      <div class="dock-section" id="dock-dishes">
+        <div class="dock-label">招牌菜譜</div>
+      </div>
+      <div class="dock-section" id="dock-staff">
+        <div class="dock-label">當值夥伴</div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Generic Modal -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div class="modal-title" id="modal-title">視窗</div>
+        <button type="button" class="btn btn-wood btn-sm" id="modal-close-btn">關閉 ✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Starting Page Overlay -->
+  <section id="start-screen" class="active" aria-label="遊戲首頁">
+    <div class="start-card">
+      <div class="start-crest" aria-hidden="true">茶</div>
+      <h1 class="start-title">有間茶樓</h1>
+      <p class="start-subtitle">夢幻客棧模擬經營 · 掌勺奉茶 · 仗劍開商路</p>
+      <div class="start-features">
+        <span class="start-feature-pill">堂食經營 · 廚師跑堂</span>
+        <span class="start-feature-pill">五大食材 · 客棧風雲報</span>
+        <span class="start-feature-pill">五方商路 · CTB 回合制戰鬥</span>
+      </div>
+
+      <div class="start-save-box" id="start-save-box" hidden></div>
+
+      <div class="start-name-row">
+        <label for="start-name-input">新開茶樓招牌：</label>
+        <input type="text" id="start-name-input" class="inline-rename-input overview-name-input" maxlength="14" value="有間茶樓" placeholder="輸入茶樓名稱" />
+      </div>
+
+      <div class="start-actions" id="start-actions">
+        <button type="button" class="btn btn-jade start-btn" id="start-continue-btn" hidden>繼續經營</button>
+        <button type="button" class="btn start-btn" id="start-new-btn">開張營業</button>
+      </div>
+
+      <div class="start-confirm-box" id="start-confirm-box" hidden>
+        <div>確定要覆蓋現有存檔並重新開張嗎？原本的進度將會清除。</div>
+        <div class="start-confirm-actions">
+          <button type="button" class="btn btn-sm" id="start-confirm-new-btn">確認重新開張</button>
+          <button type="button" class="btn btn-wood btn-sm" id="start-cancel-new-btn">取消</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

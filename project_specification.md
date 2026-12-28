@@ -1,0 +1,109 @@
+# 有間茶樓 (Dream Teahouse Manager) — Project Specification
+
+## 1. Visual Style & Technical Stack
+- **Stack:** Zero-dependency static HTML5 / Canvas / CSS / vanilla JS. No frameworks, npm packages, build steps, CDN scripts, or backend servers required.
+- **File Structure (classic `defer` scripts, compatible with `file://` preview):**
+  - `index.html` — Semantic shell, Starting Page overlay (`#start-screen`), Top Lacquer HUD Bar (including Settings trigger), Canvas stage overlays (`#bubbles-layer`, `#order-slip-layer`, `#event-toast-layer`), City Map view, Split Bottom Dock, and generic modal shell.
+  - `style.css` — Warm ancient Chinese inn styling, responsive layouts, Starting Page, HUD badges, floating parchment order slips, Overview modal, Inventory modal (with full-capacity gold pill/meter), Settings modal, ledger, newspaper, City Map, and CTB battle UI.
+  - `js/state.js` — `window.TeahouseState` constants, initial state, `F → SS` ranking/salary/limit helpers, dish upgrade math, classical Chinese calendar formatters (`formatChineseMonth`, `formatChineseWeek`, `formatChineseDate`), curated newspaper stories, random events, and `localStorage` persistence (`dream_teahouse_save_v1`) with backwards-compatible migration plus save/reset helpers (`hasSaveGame`, `getSaveSummary`, `resetGame`).
+  - `js/floor.js` — `window.TeahouseFloor` HiDPI 2D isometric courtyard Canvas dining hall, autonomous patron & waiter AI, strict stock reservation, patience timers, Picky VIP patrons, pooled DOM speech bubbles, and clickable floating order slips.
+  - `js/battle.js` — `window.TeahouseBattle` FF10-style turn-based CTB RPG battle system, role-enforced skills, SP/CTB delay mechanics, boss telegraphs, and post-battle EXP/4-stat/rank-up rewards.
+  - `js/main.js` — Starting Page, HUD & dock rendering, management modals (including Restaurant Overview, dedicated Inventory, and Settings modals), cap-aware stock ordering, inline staff renaming, smooth weekly simulation clock, Month-End Settlement ledger & `客棧風雲報`, Class Upgrade modal, City Map overworld, and delegated event wiring.
+- **Deployment:** Directly deployable to **GitHub Pages**, **Netlify**, or **Cloudflare Pages** (all relative `./` paths). Future custom PNG sprites and backgrounds should point to `./assets/`.
+- **Aesthetic:** Warm, hand-drawn isometric ancient Chinese inn/teahouse (inspired by *夢幻西餐廳* & *仙劍客棧*):
+  - Deep Lacquer Wood: `#3B2318` / `#5C3422` (deepest `#24130b`, light `#7A472E`)
+  - Warm Parchment: `#F6EBD4` (deep `#EAD6B0`, borders `#C9A462`)
+  - Antique Gold: `#D9A74A` (bright `#F0CA72`)
+  - Lantern Crimson: `#B83227`
+  - Jade Green: `#2E6F5E`
+  - Courtyard Stone: `#C8BBA6`
+- **HUD Layout:** Full-bleed Canvas dining hall with floating HTML/CSS overlays:
+  - **Top Bar:** Clickable restaurant nameplate (default: `有間茶樓`) opening the **Restaurant Overview (`茶樓總覽`)** modal with inline name editing, clickable **Class Badge & Score pill** (`F → SS`, glows gold when ready to promote), Date pill in classical Chinese style (`正月 第一週`; months `正月`–`臘月` with `元年`/`二年`… from Year 2 onward, weeks `第一週`–`第四週`) + live week progress bar, Cash (`銅錢`), antique-gold icon buttons (`供應商`, `庫存` with pulsing crimson out-of-stock alert dot, `廚房`, `跑堂` with pulsing crimson event alert dot, `報紙`, `城鎮地圖`, `速度` `1x / 2x / 暫停`, `設定` for Manual Save / Return to Title / Restart), and `結算本週 ▶`.
+  - **Starting Page (`#start-screen`):** Full-screen title overlay displaying existing save summary, `繼續經營`, optional new-game signboard name input, `開張營業` / `重新開張` with inline overwrite confirmation, and automatic floor/clock pause until entering the game.
+  - **Bottom Dock:** Split between Dish Cards (stock badge / `缺料 0`, `Lv.X` badge, and newspaper trend arrow `▲` / `▼`) on the left and Chibi Staff Portrait Cards (task icon orb and `F → SS` rank badge) on the right.
+
+## 2. Core Time Loop & Economy
+- **Smooth Weekly Cycle:** Weeks 1–4 = 1 Month. Real-time simulation clock runs at `18s` per week at `1x`, `9s` at `2x`, and pauses at `暫停` (auto-pauses while the Starting Page `#start-screen`, any modal, or the City Map is open).
+- **Classical Chinese Calendar Display:** Formatted consistently across the HUD, Overview, Newspaper (`客棧風雲報`), Month-End Settlement, Events, Settings, Starting Page save summary, and logs via `formatChineseMonth`, `formatChineseWeek`, and `formatChineseDate` (`正月`–`臘月`, `元年`/`二年`…, `第一週`–`第四週`).
+- **Manual Week Advance (`結算本週 ▶`):** Scales simulated weekly demand by remaining week progress and current active table count (`0.65 + tables × 0.12`). Awards `0` score if zero dishes could be cooked due to missing ingredients. Guards against double-collecting while a weekly random event is awaiting resolution.
+- **Month-End Settlement (after Week 4):**
+  - Displays an itemized financial ledger:
+    - **Monthly Revenue** (`monthlyRevenue`: live dining hall sales + weekly settlement + event/battle copper rewards, plus total dishes sold).
+    - **Chef Salaries** & **Waiter Salaries** (scaled by each staff member's `F → SS` rank; Chefs carry a `+40` base premium).
+    - **Rent** (scaled by restaurant class: `F: 500` → `SS: 7500`).
+    - **Accrued Supplier Bills** (`pendingSupplierBill`, covering both Resource & Decoration supplier orders).
+    - **Net Profit** and deficit warning if cash falls below `0`.
+  - Resets `pendingSupplierBill`, `monthlyRevenue`, `monthlyDishesSold`, and `weekProgress`, and advances to next month, Week 1.
+- **Month-End Newspaper (`客棧風雲報`):**
+  - Publishes curated headlines/sublines and preference multipliers across the **5 core ingredient categories** (`鮮魚`, `豬肉`, `牛肉`, `蔬果`, `香料`): 1 hot (`▲ +40%`), 1 warm (`▲ +15%`), 2 neutral (`持平`), and 1 cold (`▼ -20%`).
+
+## 3. Unified Ranking System (`F → SS`) & Capacity Scaling
+- Scale: `F -> E -> D -> C -> B -> A -> S -> SS`
+- Used uniformly across **Restaurant Class**, **Suppliers**, and **Staff**.
+- **Staff Rank Calculation:** Automatically calculated from the clamped `0–100` average of their **4 stats** (each tier spans `12.5` points).
+- **Rank-Scaled Salaries (`RANK_SALARY`):** `F: 180`, `E: 220`, `D: 270`, `C: 340`, `B: 430`, `A: 550`, `S: 700`, `SS: 900` (`+40` for Chefs).
+- **Restaurant Class Capacity (`CLASS_LIMITS`):** Every promotion expands active dining hall tables, maximum employable staff, and per-ingredient pantry capacity (`maxStock`) (existing over-cap saves are preserved without deleting staff or stock; only hiring or ordering above cap is blocked, and top-off orders bill strictly for the actual quantity added):
+
+| Rank | Active Tables | Max Chefs | Max Waiters | Total Staff | Max Stock / Ing. | Score Cap | Upgrade Cost | Monthly Rent |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **F** | 3 (`1桌`–`3桌`) | 2 | 3 | 5 | 20 (100 total) | 100 | 1,200 | 500 |
+| **E** | 4 (`1桌`–`4桌`) | 3 | 4 | 7 | 30 (150 total) | 180 | 2,400 | 800 |
+| **D** | 5 (`1桌`–`5桌`) | 3 | 5 | 8 | 40 (200 total) | 280 | 4,200 | 1,200 |
+| **C** | 6 (`1桌`–`6桌`) | 4 | 5 | 9 | 55 (275 total) | 400 | 6,800 | 1,800 |
+| **B** | 7 (`1桌`–`7桌`) | 4 | 6 | 10 | 70 (350 total) | 550 | 10,500 | 2,600 |
+| **A** | 8 (`1桌`–`8桌`) | 5 | 6 | 11 | 90 (450 total) | 720 | 16,000 | 3,800 |
+| **S** | 9 (`1桌`–`9桌`) | 5 | 7 | 12 | 115 (575 total) | 920 | 25,000 | 5,200 |
+| **SS** | 10 (`1桌`–`10桌`) | 6 | 8 | 14 | 150 (750 total) | 9,999 | — | 7,500 |
+
+- **Class Upgrade Modal:** Score rises from satisfied guests, events, decorations, and victories, and drops on event failures, battle defeats, and disappointed storm-outs. Reaching the current cap lights up `#class-pill` and opens the dedicated Class Upgrade modal (auto-prompted once per tier, reopenable anytime via `#class-pill`).
+
+## 4. The 3 Core Management Pillars
+1. **Suppliers (Resource & Decoration):**
+   - Strictly **5 core ingredients**: **鮮魚 (Fish), 豬肉 (Pig), 牛肉 (Cow), 蔬果 (Plant), 香料 (Spice)**.
+   - Live 5-column stock & trend summary strip showing `qty/maxStock` against the current rank's per-ingredient pantry capacity.
+   - **Resource Suppliers** start locked and are unlocked permanently by solving quests/battles on the **City Map**. Unlocked suppliers offer cap-aware `+qty` and `+2×qty` orders (second button hidden when remaining room `<= s.qty`, disabled `庫房已滿` state when full, and top-off orders bill strictly `actualQty * unitCost`).
+   - **Dedicated Inventory Modal (`庫存`):** Quick-access `食材庫存總覽` modal showing total stock vs. total capacity, per-ingredient `maxStock` limit, empty/low/full/ok status pills (`缺料停炊` / `庫存偏低` / `庫房已滿` / `庫存充裕`), `maxStock`-scaled progress meters, linked dishes, and cap-aware reorder buttons.
+   - **Decoration Suppliers** (`蘇州花燈坊` `E` / `大紅宮燈`, `江南屏風社` `D` / `山水屏風`, `姑蘇雅樂齋` `C` / `古箏雅座`, `景德鎮茶器坊` `B` / `青花名瓷茶具`) provide passive ambience and Restaurant Score bonuses (rendered visibly on the dining hall Canvas when owned).
+   - All resource and decoration orders accrue into `pendingSupplierBill` and settle at month-end.
+2. **Kitchen, Menu & Chefs:**
+   - **10 classic Chinese dishes** mapped to the 5 core ingredients:
+     - `鮮魚`: `西湖醋魚`, `水煮魚`
+     - `豬肉`: `東坡肉`, `糖醋排骨`
+     - `牛肉`: `紅燒牛肉麵`, `蔥爆牛肉`
+     - `蔬果`: `麻婆豆腐`, `清炒時蔬`
+     - `香料`: `椒麻口水雞`, `十三香小龍蝦`
+   - Dishes can be upgraded (`Lv.1 → Lv.10`) to increase selling price; cards display live ingredient stock and `缺料無法製作` when empty.
+   - **Chef Roster:** Named after classic **《水滸傳》** characters (`魯智深`, `武松`, `宋江`, `林沖`, `燕青`, `孫二娘`, etc.) with **true inline renaming** (`Enter` saves, `Escape` cancels only the edit), `0–100` stat bars, `EXP X/100`, rank-scaled salary, and class cap enforcement (`X/maxChefs`).
+   - **Chef 4 Stats:** `spd`, `skill`, `knowledge`, `teamwork`.
+3. **Waiters & Random Events:**
+   - **Waiter Roster:** Named after classic **《紅樓夢》** characters (`林黛玉`, `賈寶玉`, `王熙鳳`, `薛寶釵`, `晴雯`, `襲人`, etc.) with **true inline renaming**, `0–100` stat bars, `EXP X/100`, rank-scaled salary, and class cap enforcement (`X/maxWaiters`).
+   - **Waiter 4 Stats:** `spd`, `skill`, `management`, `teamwork`.
+   - **7 Random Restaurant Events** (`食神密探突訪`, `醉漢大鬧茶樓`, `官府衛生稽查`, `商幫包場設宴`, `名士題詩雅集`, `灶台突發火勢`, `行商推銷陳年珍茗`) featuring 6 staff stat checks (`chef_skill`, `chef_know`, `chef_team`, `waiter_mgmt`, `waiter_spd`, `waiter_team`), paid solutions, and safe options.
+   - Displays live best candidate vs. target preview, a floating stage toast banner (`立即處理`), event log, and direct **Restaurant Score deduction** on failure. Events can also be inspected on demand via `巡視前廳`.
+
+## 5. Isometric Dining Hall, Strict Stock & Customer Patience
+- **HiDPI Canvas Scene:** Upper lacquer wall with warm lattice windows and live signboard, diamond isometric stone courtyard (`#C8BBA6`), wooden mezzanine rails, right-side wooden staircase (`雅座樓梯`), 6 swaying glowing red lanterns (8 when `大紅宮燈` is owned), steaming brick-hearth kitchen stove (`後廚灶台`) with up to 6 chefs, and **3–10 Y-sorted round tables** (`1桌`–`10桌`) with stools.
+- **Strict Ingredient Enforcement (No Dishes Without Resources):**
+  - No unlimited fallback dish: patrons can only order enabled dishes whose ingredient stock is `> 0`.
+  - Stock is **reserved/deducted (`-1`) immediately when cooking begins** to prevent overselling across concurrent tables.
+  - If all enabled dishes lack stock, tables enter `no_stock` (`缺料停炊`, crimson `缺` badge), the stove fire dims, steam stops, chefs stand idle, the kitchen displays a `缺料停炊` banner, and the order slip links straight to Suppliers (`前往採購食材`). Restocking mid-wait automatically resumes ordering.
+- **Customer Patience, Angry Storm-Outs & Picky VIPs:**
+  - **Normal Patrons** (8 archetypes): `19.0–22.5s` patience, `×1.0` pay, `+1` score reward, `-3` timeout penalty, `-2` out-of-stock penalty.
+  - **Picky VIP Patrons (`貴`)** (`美食評論家`, `京城挑嘴貴公子`, `御廚世家千金`, gold crown/hairpin, spawn chance `22%` at `F` up to `39.5%` at `SS`): **`11.5–13.5s` patience**, **`×1.6` pay + `+15文` VIP tip**, `+2` score reward, `-6` timeout penalty, `-4` out-of-stock penalty.
+  - Patience ticks while waiting (`seated_waiting_order`, `waiting_food`, `no_stock`) with warning bubbles (`≤48%`), angry bubbles & shaking crimson `怒` table badge (`≤24%`), and direct Restaurant Score loss on storm-out. Patience stops draining while `eating` or `paying`.
+  - Waiters automatically **prioritize the lowest-patience tables first**. Clicking a table opens a clamped floating parchment **Order Slip** supporting `招呼入座`, `催促點菜`, `催促上菜` (grants a one-time `+2.5s` patience calm boost while cooking), `立即結帳`, and `前往採購食材`.
+  - Plated dish colors distinguish meat/fish (`#B83227`), vegetables (`#2E6F5E`), and spices (`#ea580c`).
+
+## 6. City Map & FF10-Style CTB RPG Battle
+- **City Map (`城鎮地圖`):** Illustrated parchment overworld toggled from the top HUD bar (`返回客棧` / `城鎮地圖`) with SVG river/trade roads/compass rose, summary bar (unlock progress & expedition team), live stock (`庫存：qty / maxStock 份`) & trend badges, quest narratives, and cap-aware quick-restock buttons on unlocked districts (disabled `庫房已滿` when full; top-offs bill exact added quantity) across **5 districts**:
+  1. `南灣碼頭` → **鮮魚 (Fish)** / `浪裡魚行` (`D`) — Quest: `碼頭漁霸之亂` — Boss: `漁霸黑龍`
+  2. `青石市集` → **豬肉 (Pig)** / `張記肉舖` (`E`) — Quest: `市集惡霸收租` — Boss: `市集惡霸`
+  3. `邊關牛市` → **牛肉 (Cow)** / `塞北牧場` (`C`) — Quest: `狂暴牛王闖關` — Boss: `草原牛王`
+  4. `百草菜園` → **蔬果 (Plant)** / `青翠農莊` (`E`) — Quest: `山野毒菇作祟` — Boss: `山野毒菇怪`
+  5. `西域香市` → **香料 (Spice)** / `天香商行` (`D`) — Quest: `香道商隊遇劫` — Boss: `大漠盜賊頭目`
+- **FF10-Style Turn-Based CTB Battle (`js/battle.js`):**
+  - Right-side **CTB Turn Order Bar** dynamically displays the next 8 turns sorted by each alive unit's `spd`-based ticks, with role-colored borders.
+  - **Chefs = Defenders (護衛 / 坦克, up to 2):** High HP/DEF; `護衛` (taunt + 60% damage reduction + +15 SP + +10 HP), `鐵鍋震擊` (20 SP, damages & delays boss CTB by +24), `鐵鏟重擊` (basic attack + +20 SP).
+  - **Waiters = Attackers (先鋒 / 輸出, up to 2):** High SPD/ATK; `迅捷攻擊` (fast CTB recovery, crit chance, +25 SP), `跑堂絕技` (30 SP defense-ignoring combo), `上菜補給` (shared 3-use team heal + SP).
+  - Includes a safe `撤退` button and **boss charge telegraphs** every 3rd turn (`⚠ 蓄力重擊中`).
+  - **Post-Battle Rewards:** Unlocks the district's Resource Supplier on first victory, awards copper (added to `monthlyRevenue`), Restaurant Score, **EXP** (`100` EXP level-up gives `+2` all stats), **permanent role-weighted 4-stat upgrades** (`+1` all on first clear), and automatic **`F → SS` rank & salary recalculation**. Defeat deducts `-10` score, grants `+15` consolation EXP, and offers `再戰一場` / `返回城鎮地圖`.

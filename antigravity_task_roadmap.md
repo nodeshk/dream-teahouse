@@ -1,0 +1,106 @@
+# 有間茶樓 (Dream Teahouse Manager) — Incremental Build Tasks
+
+> **Instructions for AI / Antigravity:**
+> Keep everything as zero-dependency static HTML5 / CSS / vanilla JS deployable directly to **GitHub Pages**, **Netlify**, or **Cloudflare Pages**. Point any future sprite/image paths to `./assets/`.
+
+---
+
+## Task 1: Project Scaffold & Visual Shell
+**Goal:** Set up the folder structure and warm ancient Chinese inn HUD.
+- [x] Create `index.html`, `style.css`, `js/state.js`, and `js/main.js` (zero external dependencies, classic `defer` scripts, injected Kaspersky script removed).
+- [x] Apply the warm isometric Chinese inn palette:
+  - Deep Lacquer Wood: `#3B2318` / `#5C3422`
+  - Warm Parchment: `#F6EBD4` (borders `#C9A462`)
+  - Antique Gold: `#D9A74A`
+  - Lantern Crimson: `#B83227`
+  - Jade Green: `#2E6F5E`
+- [x] Build the **Top Lacquer HUD Bar**:
+  - Clickable restaurant nameplate (default: `有間茶樓`) opening the **Restaurant Overview (`茶樓總覽`)** modal with inline renaming
+  - Date pill in classical Chinese style (`正月 第一週`) + week progress bar
+  - Copper/Cash pill (`銅錢`)
+  - Clickable Restaurant Score & `F → SS` Class Badge pill
+  - Round antique-gold icon buttons: `供應商`, `庫存`, `廚房`, `跑堂`, `報紙`, `城鎮地圖`, `速度` (`1x / 2x / 暫停`), `設定`, plus `結算本週 ▶`
+- [x] Build the **Split Bottom Dock**:
+  - Left: Dish cards showing stock badge, `Lv.X` badge, and newspaper trend arrow (`▲` / `▼`)
+  - Right: Chibi staff portrait cards with task icon orb and `F → SS` rank badge
+
+---
+
+## Task 2: Isometric Dining Hall & Autonomous Floor Loop
+**Goal:** Create the live 2D HTML5 Canvas restaurant floor (`js/floor.js`).
+- [x] Render a HiDPI isometric stone courtyard floor, wooden mezzanine rails, hanging glowing red lanterns, wooden staircase (`雅座樓梯`), owned decorations, and a steaming brick-hearth kitchen stove counter (`後廚灶台`).
+- [x] Place Y-sorted round wooden tables with stools and table number tags (`1桌`–`10桌`, scaled by restaurant class).
+- [x] Implement autonomous customer arrival, seating, ordering classic Chinese dishes, eating, and paying.
+- [x] Implement roaming Waiter AI walking between tables with bobbing stride animations and carrying plates with steam curls.
+- [x] Add pooled DOM **speech bubbles** (`真美味！`, `上菜真快！`, `結帳！`, coin & angry variants) and clickable **floating parchment order slips** when clicking a table.
+
+---
+
+## Task 3: The 3 Management Pillars & Literary Rosters
+**Goal:** Build the 3 core management modals and unified `F → SS` ranking system.
+- [x] Implement unified rank calculation (`F, E, D, C, B, A, S, SS`) from each staff member's 4 stats (`0–100` scale) with rank-scaled salaries (`RANK_SALARY`).
+- [x] **Modal 1 — Suppliers (供應商與裝潢):**
+  - Core ingredients: **鮮魚 (Fish), 豬肉 (Pig), 牛肉 (Cow), 蔬果 (Plant), 香料 (Spice)**.
+  - Separate Resource Suppliers (initially locked until City Map quests are solved) and ranked Decoration Suppliers (`蘇州花燈坊`, `江南屏風社`, `姑蘇雅樂齋`, `景德鎮茶器坊`) with passive ambience & score bonuses.
+  - All supplier and decoration orders accrue to `pendingSupplierBill` for month-end billing.
+- [x] **Modal 2 — Kitchen, Menu & Chefs (廚房、菜單與廚師):**
+  - 10 classic Chinese dishes mapped to the 5 core ingredients (`西湖醋魚`, `水煮魚`, `東坡肉`, `糖醋排骨`, `紅燒牛肉麵`, `蔥爆牛肉`, `麻婆豆腐`, `清炒時蔬`, `椒麻口水雞`, `十三香小龍蝦`).
+  - Dish upgrade button (`Lv.1 → Lv.10`) increasing selling price.
+  - Chefs use **《水滸傳》** names with true **inline renaming** (`Enter` saves, `Escape` cancels edit), `0–100` stat bars, and `EXP X/100`.
+  - Chef 4 stats: `spd`, `skill`, `knowledge`, `teamwork`.
+- [x] **Modal 3 — Waiters & Random Events (跑堂管理與突發事件):**
+  - Waiters use **《紅樓夢》** names with true **inline renaming**, `0–100` stat bars, and `EXP X/100`.
+  - Waiter 4 stats: `spd`, `skill`, `management`, `teamwork`.
+  - Display active random event choices, `巡視前廳` patrol trigger, and event log.
+
+---
+
+## Task 4: Weekly Cycle, Month-End Settlement & Newspaper
+**Goal:** Connect the simulation time loop, economy, and progression.
+- [x] Advance smoothly through **Week 1 → Week 4** (`18s`/week at `1x`, `9s` at `2x`, paused at `暫停`, auto-paused while modals/map are open).
+- [x] At **Month-End (after Week 4)**:
+  - Render itemized financial ledger (`monthlyRevenue`, chef salaries, waiter salaries, class-scaled rent, `pendingSupplierBill`, net profit, deficit warning).
+  - Deduct salaries, rent, and accrued supplier bills; reset `pendingSupplierBill`, `monthlyRevenue`, `monthlyDishesSold`, and `weekProgress`; advance to next month, Week 1.
+- [x] Publish the **Month-End Newspaper (`客棧風雲報`)** modal with curated headlines/sublines and multipliers across `鮮魚`, `豬肉`, `牛肉`, `蔬果`, and `香料`.
+- [x] Trigger a dedicated **Class Upgrade Modal** when `score` reaches the current class cap (and keep `#class-pill.upgrade-ready` clickable if deferred).
+
+---
+
+## Task 5: City Map & Random Events
+**Goal:** Add the overworld exploration map and risk/reward restaurant events.
+- [x] Add an illustrated parchment **City Map (城鎮地圖)** view toggled from the top HUD bar (`返回客棧` / `城鎮地圖`) with SVG river, trade roads, compass rose, unlock progress bar, and quick restocking for unlocked districts.
+- [x] Create 5 districts tied to the 5 core ingredients:
+  1. `南灣碼頭` (Fish — `鮮魚`)
+  2. `青石市集` (Pig — `豬肉`)
+  3. `邊關牛市` (Cow — `牛肉`)
+  4. `百草菜園` (Plant — `蔬果`)
+  5. `西域香市` (Spice — `香料`)
+- [x] Gate each district's Resource Supplier behind solving that district's quest/event.
+- [x] Expand to **7 Random Restaurant Events** with 6 staff stat checks, paid options, safe choices, live best-candidate previews, stage toast alert banner, and direct Restaurant Score deduction on failure.
+
+---
+
+## Task 6: FF10-Style CTB RPG Battle & 4-Stat Upgrades
+**Goal:** Build the turn-based RPG battle system (`js/battle.js`) for City Map events.
+- [x] Launch a turn-based **CTB Battle Modal** when challenging a City Map district boss/event.
+- [x] Render a right-side **CTB Turn Order Bar** dynamically displaying the next 8 turns calculated from each unit's `spd` stat with role-colored accents.
+- [x] Enforce staff combat roles:
+  - **Chefs (廚師) = Defenders (護衛 / 坦克):** High HP/DEF, `護衛` (taunt + 60% reduction + +15 SP + +10 HP), `鐵鍋震擊` (20 SP + CTB delay `+24`), `鐵鏟重擊` (+20 SP).
+  - **Waiters (跑堂) = Attackers (先鋒 / 輸出):** High SPD/ATK, `迅捷攻擊` (fast recovery + crit + +25 SP), `跑堂絕技` (30 SP defense-ignoring combo), `上菜補給` (shared 3-use team heal + SP).
+- [x] Add boss charge telegraphs every 3rd turn (`⚠ 蓄力重擊中`) and safe `撤退` option.
+- [x] **Post-Battle Rewards:**
+  - Unlock that district's Resource Supplier on first victory.
+  - Award **copper** (logged to `monthlyRevenue`), **score**, **EXP** (100-EXP level-up `+2` all stats), and **permanent role-weighted 4-stat upgrades**.
+  - Recalculate staff `F → SS` ranks and salaries automatically and display `晉升 X ➔ Y` badges.
+
+---
+
+## Post-Roadmap Enhancements (Completed)
+- [x] **F → SS Capacity Scaling (`CLASS_LIMITS`):** Scales active serving tables (`3 → 10`), worker caps (`2–6` chefs, `3–8` waiters; `5 → 14` total staff), and per-ingredient pantry capacity (`maxStock`: `20 → 150`, total `100 → 750`) across every restaurant promotion. Enforces cap-aware ordering across Suppliers, Inventory, and City Map (strict `actualQty * unitCost` top-off billing, `庫房已滿` gold pill/meter & disabled state, legacy over-cap save preservation), shown in HUD tooltips, Kitchen/Waiters/Overview modals, and the Class Upgrade modal.
+- [x] **Strict Ingredient Stock Enforcement:** Removed unlimited fallback tea (`HOUSE_TEA`); chefs cannot cook without stock. Ingredients reserve (`-1`) at cook start, exhausted kitchens shut down (`缺料停炊`, dimmed fire, no steam, idle chefs, crimson table badge & slip link to Suppliers), zero-sale weeks award `0` score, and bottom dock cards display `缺料 0`.
+- [x] **Customer Patience, Angry Storm-Outs & Picky VIPs:** Added waiting patience bars on tables and order slips, warning/angry bubbles (`≤48%` / `≤24%`), shaking `怒` badges, urgency-sorted waiter AI, one-time `+2.5s` calm boost on `催促上菜`, high-paying/impatient **Picky VIP patrons (`貴`, `×1.6` pay + `+15文` tip)**, and direct Restaurant Score penalties when patrons leave disappointed (timeout or out-of-stock).
+- [x] **Spices (`香料`) as the 5th Core Ingredient:** Added `ING_KEYS`, `spice` stock/trends/newspaper stories, `西域香市` (`天香商行` / `大漠盜賊頭目`), `椒麻口水雞` & `十三香小龍蝦`, distinct `#ea580c` table plate rendering, dynamic 5-column Suppliers strip & City Map grid, and backwards-compatible `localStorage` menu migration.
+- [x] **Restaurant Overview Modal (`茶樓總覽`) & Inline Signboard Rename:** Clicking the restaurant nameplate opens an overview modal displaying key stats, capacity & inventory summary (`食材庫存 / 總庫容`), estimated month-end expenses, quick modal links, and an inline signboard rename form (zero native browser dialogs).
+- [x] **Dedicated Inventory Button & Modal (`庫存`):** Added a Top Bar `庫存` button with a pulsing crimson out-of-stock alert dot opening `食材庫存總覽` with total/per-ingredient capacity readouts, empty/low/full/ok status pills, `maxStock`-scaled progress meters, linked dishes, and cap-aware reorder buttons.
+- [x] **Starting Page (`#start-screen`) & In-Game Settings (`設定`):** Added a full-screen title overlay showing existing save summary, `繼續經營`, optional new-game signboard name input, and inline-confirmed new game/overwrite while auto-pausing floor/clock simulation. Added an in-game `設定` modal for `立即存檔`, `儲存並返回首頁`, and inline-confirmed restart.
+- [x] **Classical Chinese Calendar Display:** Added `formatChineseMonth`, `formatChineseWeek`, and `formatChineseDate` rendering `正月`–`臘月`, `元年`/`二年`…, and `第一週`–`第四週` across the HUD, Overview, Newspaper (`客棧風雲報`), Month-End ledger, Events, Settings, Starting Page save summary, and logs.
