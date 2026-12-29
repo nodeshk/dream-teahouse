@@ -1869,6 +1869,7 @@
   }
 
   function isFloorPaused() {
+    if (window.TeahouseTransition && typeof window.TeahouseTransition.isActive === 'function' && window.TeahouseTransition.isActive()) return true;
     const el = document.getElementById('start-screen');
     if (el && el.classList.contains('active')) return true;
     if (window.TeahouseFarm && typeof window.TeahouseFarm.isSudokuActive === 'function' && window.TeahouseFarm.isSudokuActive()) return true;

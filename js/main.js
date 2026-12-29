@@ -352,6 +352,10 @@
     }
   }
 
+  function isTransitionActive() {
+    return Boolean(window.TeahouseTransition && typeof window.TeahouseTransition.isActive === 'function' && window.TeahouseTransition.isActive());
+  }
+
   function renderEventToast() {
     const layer = document.getElementById('event-toast-layer');
     if (!layer) return;
@@ -359,7 +363,7 @@
     const startOpen = Boolean(startScreen && startScreen.classList.contains('active'));
     const modalOpen = document.getElementById('modal-backdrop').classList.contains('active');
     const mapOpen = document.getElementById('city-map-view').classList.contains('active');
-    if (!state.activeEvent || startOpen || modalOpen || mapOpen) {
+    if (!state.activeEvent || startOpen || modalOpen || mapOpen || isTransitionActive()) {
       layer.innerHTML = '';
       return;
     }
@@ -2238,6 +2242,12 @@
             : '<div style="font-size:12px;color:var(--ink-muted);margin-bottom:8px;">將所有銅錢、等級、員工、菜單、供應商與日期重置回開張初始狀態。</div>' +
               '<button type="button" class="btn" data-action="request-restart">重新開始（清除進度）</button>') +
         '</div>' +
+        '<div class="panel-box">' +
+          '<h4>素材鳴謝</h4>' +
+          '<div style="font-size:12px;color:var(--ink-muted);line-height:1.6;">' +
+            '過場文字動畫素材：<strong>文字画像APNGメーカー / くま。TRPG WEBツール観測所</strong>' +
+          '</div>' +
+        '</div>' +
         '<div style="display:flex;justify-content:flex-end;">' +
           '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉</button>' +
         '</div>';
@@ -2672,6 +2682,7 @@
 
   // ── Weekly Cycle, Random Events, Month-End & Newspaper ──
   function handleSimTick(simDt) {
+    if (isTransitionActive()) return;
     const startScreen = document.getElementById('start-screen');
     if (startScreen && startScreen.classList.contains('active')) return;
     const modalOpen = document.getElementById('modal-backdrop').classList.contains('active');
@@ -3160,11 +3171,27 @@
 
   function enterContinuedGame() {
     loadGame();
-    if (window.TeahouseFloor) window.TeahouseFloor.syncStaff();
-    const screen = document.getElementById('start-screen');
-    if (screen) screen.classList.remove('active');
-    renderHUD();
-    spawnFloatingBubble('歡迎回到 ' + state.restaurantName + '！', 0.5, 0.36, 'order');
+    const revealTeahouse = function () {
+      if (window.TeahouseFloor) window.TeahouseFloor.syncStaff();
+      const screen = document.getElementById('start-screen');
+      if (screen) screen.classList.remove('active');
+      renderHUD();
+    };
+    const finishEnter = function () {
+      renderEventToast();
+      spawnFloatingBubble('歡迎回到 ' + state.restaurantName + '！', 0.5, 0.36, 'order');
+    };
+    if (window.TeahouseTransition && typeof window.TeahouseTransition.play === 'function') {
+      window.TeahouseTransition.play('startToTeahouse', {
+        badge: '繼續經營 · ' + state.restClass + '級',
+        subtitle: state.restaurantName + ' ｜ ' + formatChineseDate(state.month, state.week, true),
+        onMidpoint: revealTeahouse,
+        onComplete: finishEnter
+      });
+    } else {
+      revealTeahouse();
+      finishEnter();
+    }
   }
 
   function startFreshGame(customName) {
@@ -3193,13 +3220,29 @@
     }
 
     saveGame();
-    if (window.TeahouseFloor && typeof window.TeahouseFloor.resetFloor === 'function') {
-      window.TeahouseFloor.resetFloor();
+    const revealFresh = function () {
+      if (window.TeahouseFloor && typeof window.TeahouseFloor.resetFloor === 'function') {
+        window.TeahouseFloor.resetFloor();
+      }
+      const screen = document.getElementById('start-screen');
+      if (screen) screen.classList.remove('active');
+      renderHUD();
+    };
+    const finishFresh = function () {
+      renderEventToast();
+      spawnFloatingBubble(state.restaurantName + ' 開張大吉！', 0.5, 0.36, 'coin');
+    };
+    if (window.TeahouseTransition && typeof window.TeahouseTransition.play === 'function') {
+      window.TeahouseTransition.play('startToTeahouse', {
+        badge: '新店開張 · F級',
+        subtitle: state.restaurantName + ' ｜ ' + formatChineseDate(state.month, state.week, true),
+        onMidpoint: revealFresh,
+        onComplete: finishFresh
+      });
+    } else {
+      revealFresh();
+      finishFresh();
     }
-    const screen = document.getElementById('start-screen');
-    if (screen) screen.classList.remove('active');
-    renderHUD();
-    spawnFloatingBubble(state.restaurantName + ' 開張大吉！', 0.5, 0.36, 'coin');
   }
 
   function returnToStartScreen() {
@@ -3661,6 +3704,10 @@
 
     window.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
+        if (isTransitionActive()) {
+          window.TeahouseTransition.skip();
+          return;
+        }
         const startScreen = document.getElementById('start-screen');
         if (startScreen && startScreen.classList.contains('active')) return;
         const backdrop = document.getElementById('modal-backdrop');
@@ -3690,6 +3737,9 @@
   }
   renderHUD();
   renderStartScreen();
+  if (window.TeahouseTransition && typeof window.TeahouseTransition.preload === 'function') {
+    window.TeahouseTransition.preload('startToTeahouse');
+  }
   let bankTickCount = 0;
   window.setInterval(function () {
     const startScreen = document.getElementById('start-screen');

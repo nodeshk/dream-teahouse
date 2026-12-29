@@ -17,6 +17,7 @@
   <script src="./js/bank.js" defer></script>
   <script src="./js/fishpool.js" defer></script>
   <script src="./js/festival.js" defer></script>
+  <script src="./js/transition.js" defer></script>
   <script src="./js/main.js" defer></script>
 </head>
 <body>
@@ -198,7 +199,23 @@
           <button type="button" class="btn btn-wood btn-sm" id="start-cancel-new-btn">取消</button>
         </div>
       </div>
+
+      <div class="start-credit">過場動畫素材製作：文字画像APNGメーカー / くま。TRPG WEBツール観測所</div>
     </div>
   </section>
+
+  <!-- Scene Transition Cut-In Overlay -->
+  <div id="scene-transition" role="presentation" aria-hidden="true">
+    <div class="scene-transition-curtain"></div>
+    <div class="scene-transition-stage">
+      <img id="scene-transition-img" class="scene-transition-apng" alt="夢幻茶樓 開張大吉" decoding="async" />
+      <div id="scene-transition-fallback" class="scene-transition-fallback" hidden></div>
+      <div class="scene-transition-meta" id="scene-transition-meta" hidden>
+        <span class="scene-transition-badge" id="scene-transition-badge" hidden></span>
+        <span class="scene-transition-subtitle" id="scene-transition-subtitle"></span>
+      </div>
+    </div>
+    <div class="scene-transition-skip">點擊畫面或按任意鍵略過</div>
+  </div>
 </body>
 </html>
