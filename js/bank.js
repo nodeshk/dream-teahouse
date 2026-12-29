@@ -105,22 +105,38 @@
     };
   }
 
-  // ── 5-Supplier Stock Market Engine ──
+  // ── 5-Supplier Stock Market Engine (Directly Linked to Newspaper News) ──
   function tickMarket(isMonthEnd) {
     const bk = ensureBankState();
-    const swing = isMonthEnd ? 0.11 : 0.06;
     ING_KEYS.forEach(function (k) {
       const s = bk.stocks[k];
       const base = STOCK_BASE_PRICES[k] || 100;
+      const minPrice = Math.max(1, Math.round(base * 0.45));
+      const maxPrice = Math.round(base * 3.2);
       const trendMult = (state.trends && state.trends.mult && state.trends.mult[k]) || 1.0;
-      const trendBias = trendMult >= 1.3 ? 0.045 : trendMult > 1.05 ? 0.02 : trendMult <= 0.8 ? -0.04 : 0;
-      const meanRev = ((base - s.price) / base) * 0.08;
-      const noise = (Math.random() * 2 - 1) * swing;
-      const pct = trendBias + meanRev + noise;
+
+      let pct = 0;
+      if (trendMult >= 1.3) {
+        // Hot headline news: strictly rise
+        pct = isMonthEnd ? (0.08 + Math.random() * 0.08) : (0.03 + Math.random() * 0.05);
+      } else if (trendMult > 1.05) {
+        // Warm bullish news: strictly rise moderately
+        pct = isMonthEnd ? (0.04 + Math.random() * 0.05) : (0.015 + Math.random() * 0.03);
+      } else if (trendMult < 0.95) {
+        // Cold bearish news: strictly fall
+        pct = isMonthEnd ? -(0.08 + Math.random() * 0.08) : -(0.03 + Math.random() * 0.04);
+      } else {
+        // Neutral news: gentle swing + light mean reversion
+        const meanRev = ((base - s.price) / base) * 0.06;
+        pct = meanRev + (Math.random() * 2 - 1) * 0.03;
+      }
 
       s.prevPrice = s.price;
-      const next = Math.round(s.price * (1 + pct));
-      s.price = Math.max(Math.round(base * 0.45), Math.min(Math.round(base * 3.2), next));
+      let next = Math.round(s.price * (1 + pct));
+      if (trendMult > 1.05 && next <= s.prevPrice && s.prevPrice < maxPrice) next = s.prevPrice + 1;
+      if (trendMult < 0.95 && next >= s.prevPrice && s.prevPrice > minPrice) next = s.prevPrice - 1;
+
+      s.price = Math.max(minPrice, Math.min(maxPrice, next));
       s.history.push(s.price);
       if (s.history.length > 8) s.history.shift();
     });
@@ -271,9 +287,14 @@
 
   function renderStocksTab() {
     const bk = ensureBankState();
+    const headline = (state.trends && state.trends.headline) || '市場平穩運行中';
     return (
+      '<div class="bank-news-banner">' +
+        '<span>📰 本月《客棧風雲報》：' + escapeHtml(headline) + '</span>' +
+        '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="newspaper">查看報紙</button>' +
+      '</div>' +
       '<div class="panel-box">' +
-        '<h4>五行商號股市（股價隨報紙風向與週期波動，可自由買賣）</h4>' +
+        '<h4>五行商號股市（漲跌直接連動《客棧風雲報》新聞風向）</h4>' +
         '<div class="row-list">' +
           ING_KEYS.map(function (k) {
             const sup = state.suppliers[k];
@@ -283,7 +304,8 @@
             const cls = diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat';
             const sign = diff > 0 ? '▲+' : diff < 0 ? '▼' : '';
             const trendMult = (state.trends && state.trends.mult && state.trends.mult[k]) || 1;
-            const trendTag = trendMult >= 1.3 ? '報紙熱賣' : trendMult > 1.05 ? '買氣看漲' : trendMult <= 0.8 ? '行情偏冷' : '平穩';
+            const newsCls = trendMult >= 1.3 ? 'hot' : trendMult > 1.05 ? 'warm' : trendMult < 0.95 ? 'cold' : 'flat';
+            const newsTxt = trendMult >= 1.3 ? '頭條利多 ▲漲' : trendMult > 1.05 ? '報紙利多 ▲漲' : trendMult < 0.95 ? '報紙利空 ▼跌' : '持平盤整';
             const posPnl = st.shares > 0 ? Math.round((st.price - st.avgCost) * st.shares) : 0;
 
             return (
@@ -292,7 +314,8 @@
                   '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
                     '<span class="rank-badge rank-' + escapeHtml(sup.rank) + '">' + escapeHtml(sup.rank) + '</span>' +
                     '<strong>' + escapeHtml(sup.name) + '</strong>' +
-                    '<span style="font-size:11px;color:var(--ink-muted);">（' + escapeHtml(ING_LABELS[k]) + ' · ' + trendTag + '）</span>' +
+                    '<span style="font-size:11px;color:var(--ink-muted);">（' + escapeHtml(ING_LABELS[k]) + '）</span>' +
+                    '<span class="stock-news-pill ' + newsCls + '">' + newsTxt + '</span>' +
                   '</div>' +
                   '<div class="stat-grid">' +
                     '股價：<b>' + escapeHtml(formatCurrency(st.price)) + '</b> ' +

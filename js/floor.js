@@ -11,6 +11,8 @@
   const getClassLimits = TS.getClassLimits;
   const hasDishStock = TS.hasDishStock;
   const consumeDishStock = TS.consumeDishStock;
+  const getKitchenCookSpeedMult = TS.getKitchenCookSpeedMult;
+  const getKitchenQualityMult = TS.getKitchenQualityMult;
 
   const ENTRANCE = { x: 0.50, y: 0.96 };
   const KITCHEN_PASS = { x: 0.21, y: 0.50 };
@@ -133,6 +135,10 @@
 
   function hasDecor(id) {
     return state.decorations.some(function (d) { return d.id === id && d.bought; });
+  }
+
+  function isDecorUpgraded(id) {
+    return state.decorations.some(function (d) { return d.id === id && d.upgraded; });
   }
 
   function getActiveTables() {
@@ -353,7 +359,8 @@
     tbl.stockConsumed = true;
     tbl.noStockTimer = 0;
     tbl.status = 'waiting_food';
-    tbl.cookDuration = 4.2 + Math.random() * 2.0;
+    const cookMult = typeof getKitchenCookSpeedMult === 'function' ? getKitchenCookSpeedMult() : 1;
+    tbl.cookDuration = Math.max(1.8, (4.2 + Math.random() * 2.0) * cookMult);
     tbl.cookTimer = tbl.cookDuration;
     tbl.foodReady = false;
     tbl.assignedWaiterId = null;
@@ -425,7 +432,8 @@
     const payMult = p ? (p.payMult || 1.0) : 1.0;
     const scoreReward = p ? (p.scoreReward || 1) : 1;
 
-    let earned = Math.round(dish.price * payMult);
+    const qualMult = typeof getKitchenQualityMult === 'function' ? getKitchenQualityMult() : 1;
+    let earned = Math.round(dish.price * payMult * qualMult);
     const avgWaiter = state.waiters.length
       ? state.waiters.reduce(function (a, w) { return a + avgStats(w.stats); }, 0) / state.waiters.length
       : 20;
@@ -865,38 +873,40 @@
     ctx.fillRect(0, wallBottom, cw, 24);
     ctx.restore();
 
-    // Owned decoration: ink-wash folding screen
+    // Owned decoration: ink-wash folding screen (gold-rimmed when permanently upgraded via Yamen bounty)
     if (hasDecor('screen')) {
+      const screenUp = isDecorUpgraded('screen');
       const sx = cw * 0.23;
       const sy = wallBottom + 2;
       const pw = 22;
       const ph = 38;
       for (let i = 0; i < 3; i++) {
         const px = sx + i * (pw + 1);
-        ctx.fillStyle = '#F6EBD4';
+        ctx.fillStyle = screenUp ? '#fff8e1' : '#F6EBD4';
         ctx.fillRect(px, sy - ph + 16, pw, ph);
-        ctx.strokeStyle = '#5C3422';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = screenUp ? '#F0CA72' : '#5C3422';
+        ctx.lineWidth = screenUp ? 2.5 : 2;
         ctx.strokeRect(px, sy - ph + 16, pw, ph);
-        ctx.fillStyle = 'rgba(46, 111, 94, 0.45)';
+        ctx.fillStyle = screenUp ? 'rgba(217, 167, 74, 0.58)' : 'rgba(46, 111, 94, 0.45)';
         ctx.beginPath();
         ctx.arc(px + pw / 2, sy - 6 + (i % 2) * 4, 6, Math.PI, 0);
         ctx.fill();
       }
     }
 
-    // Owned decoration: guzheng alcove stand
+    // Owned decoration: guzheng alcove stand (rosewood & gold when upgraded via Yamen bounty)
     if (hasDecor('guzheng')) {
+      const gzUp = isDecorUpgraded('guzheng');
       const gx = cw * 0.72;
       const gy = wallBottom + 18;
-      ctx.fillStyle = '#5C3422';
-      ctx.strokeStyle = '#D9A74A';
-      ctx.lineWidth = 1.5;
+      ctx.fillStyle = gzUp ? '#4a1525' : '#5C3422';
+      ctx.strokeStyle = gzUp ? '#fff4b8' : '#D9A74A';
+      ctx.lineWidth = gzUp ? 2.2 : 1.5;
       ctx.beginPath();
       ctx.roundRect(gx - 28, gy - 8, 56, 14, 4);
       ctx.fill();
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(240, 202, 114, 0.8)';
+      ctx.strokeStyle = gzUp ? '#fff4b8' : 'rgba(240, 202, 114, 0.8)';
       ctx.lineWidth = 1;
       for (let i = 0; i < 4; i++) {
         ctx.beginPath();
@@ -1017,6 +1027,7 @@
 
   function drawLanterns() {
     const extraLantern = hasDecor('lantern');
+    const lanternUp = isDecorUpgraded('lantern');
     const railY = ch * 0.30;
     const count = extraLantern ? 8 : 6;
     for (let i = 1; i <= count; i++) {
@@ -1033,10 +1044,10 @@
       ctx.stroke();
 
       // Warm radial glow
-      const glowRadius = extraLantern ? 50 : 38;
+      const glowRadius = lanternUp ? 58 : (extraLantern ? 50 : 38);
       const glow = ctx.createRadialGradient(lx + sway, ly + 4, 2, lx + sway, ly + 4, glowRadius);
-      glow.addColorStop(0, 'rgba(255, 196, 92, 0.58)');
-      glow.addColorStop(0.5, 'rgba(220, 82, 42, 0.18)');
+      glow.addColorStop(0, lanternUp ? 'rgba(255, 232, 140, 0.72)' : 'rgba(255, 196, 92, 0.58)');
+      glow.addColorStop(0.5, lanternUp ? 'rgba(240, 180, 62, 0.28)' : 'rgba(220, 82, 42, 0.18)');
       glow.addColorStop(1, 'rgba(220, 82, 42, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
@@ -1044,18 +1055,18 @@
       ctx.fill();
 
       // Lantern body
-      ctx.fillStyle = '#B83227';
+      ctx.fillStyle = lanternUp ? '#d03a2a' : '#B83227';
       ctx.beginPath();
       ctx.ellipse(lx + sway, ly + 4, 12, 14, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(240, 202, 114, 0.55)';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = lanternUp ? '#fff4b8' : 'rgba(240, 202, 114, 0.55)';
+      ctx.lineWidth = lanternUp ? 1.6 : 1;
       ctx.beginPath();
       ctx.ellipse(lx + sway, ly + 4, 6, 13.5, 0, 0, Math.PI * 2);
       ctx.stroke();
 
       // Gold caps & swaying tassel
-      ctx.fillStyle = '#D9A74A';
+      ctx.fillStyle = lanternUp ? '#fff0a6' : '#D9A74A';
       ctx.fillRect(lx + sway - 5, ly - 11, 10, 4);
       ctx.fillRect(lx + sway - 5, ly + 16, 10, 4);
       ctx.strokeStyle = '#D9A74A';
@@ -1772,6 +1783,8 @@
     if (window.TeahouseMinesweeper && typeof window.TeahouseMinesweeper.isActive === 'function' && window.TeahouseMinesweeper.isActive()) return true;
     if (window.TeahousePacman && typeof window.TeahousePacman.isActive === 'function' && window.TeahousePacman.isActive()) return true;
     if (window.TeahouseCasino && typeof window.TeahouseCasino.isActive === 'function' && window.TeahouseCasino.isActive()) return true;
+    if (window.TeahouseFishPool && typeof window.TeahouseFishPool.isGameActive === 'function' && window.TeahouseFishPool.isGameActive()) return true;
+    if (window.TeahouseFestival && typeof window.TeahouseFestival.isQuizActive === 'function' && window.TeahouseFestival.isQuizActive()) return true;
     return false;
   }
 

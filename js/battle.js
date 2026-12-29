@@ -6,6 +6,8 @@
   const state = TS.state;
   const calcRank = TS.calcRank;
   const calcStaffSalary = TS.calcStaffSalary;
+  const getStaffProfile = TS.getStaffProfile;
+  const recordWantedBattleWin = TS.recordWantedBattleWin;
   const formatNum = TS.formatNum;
   const addLog = TS.addLog;
 
@@ -302,16 +304,25 @@
           Object.keys(st).forEach(function (k) { deltas[k] += 1; });
         }
 
+        staff.level = Math.max(1, Math.floor(Number(staff.level) || 1));
         staff.exp = Math.max(0, Number(staff.exp) || 0) + expGain;
         let leveledUp = false;
         while (staff.exp >= 100) {
           staff.exp -= 100;
+          staff.level += 1;
           leveledUp = true;
           Object.keys(st).forEach(function (k) { deltas[k] += 2; });
         }
 
+        const caps = getStaffProfile(staff).statCaps;
+        const cappedKeys = [];
         Object.keys(st).forEach(function (k) {
-          st[k] = Math.min(100, (Number(st[k]) || 0) + deltas[k]);
+          const capK = Math.min(100, Number(caps[k]) || 100);
+          const prevVal = Number(st[k]) || 0;
+          const nextVal = Math.min(capK, prevVal + deltas[k]);
+          st[k] = nextVal;
+          deltas[k] = nextVal - prevVal;
+          if (nextVal >= capK) cappedKeys.push(k);
         });
 
         const afterRank = calcRank(st);
@@ -322,43 +333,74 @@
           role: staff.role,
           expGain: expGain,
           expNow: staff.exp,
+          levelNow: staff.level,
           leveledUp: leveledUp,
           beforeRank: beforeRank,
           afterRank: afterRank,
-          deltas: deltas
+          deltas: deltas,
+          cappedKeys: cappedKeys
         });
       });
+
+      const wantedInfo = typeof recordWantedBattleWin === 'function'
+        ? recordWantedBattleWin(b.supplierId)
+        : null;
 
       b.rewards = {
         newlyUnlocked: newlyUnlocked,
         supplierName: s.name,
         cashGain: cashGain,
         scoreGain: scoreGain,
-        unitRewards: unitRewards
+        unitRewards: unitRewards,
+        wantedInfo: wantedInfo
       };
-      b.log.unshift('勝利！' + (newlyUnlocked ? '成功解鎖供應商「' + s.name + '」！' : '') + '賞銀 +' + cashGain + ' 文、評分 +' + scoreGain + '。');
-      addLog('戰勝「' + s.boss + '」，' + (newlyUnlocked ? '解鎖 ' + s.name + '，' : '') + '賞銀 +' + cashGain + ' 文，參戰夥伴獲得 EXP 與四維提升。');
+      const wantedLogNote = wantedInfo
+        ? '｜開封衙門通緝榜進度 +' + wantedInfo.gainedPct + '% → ' + wantedInfo.afterPct + '%' + (wantedInfo.readyCount > 0 ? '（已有 ' + wantedInfo.readyCount + ' 項懸賞可領取！）' : '')
+        : '';
+      b.log.unshift('勝利！' + (newlyUnlocked ? '成功解鎖供應商「' + s.name + '」！' : '') + '賞銀 +' + cashGain + ' 文、評分 +' + scoreGain + '。' + wantedLogNote);
+      addLog('戰勝「' + s.boss + '」，' + (newlyUnlocked ? '解鎖 ' + s.name + '，' : '') + '賞銀 +' + cashGain + ' 文，參戰夥伴獲得 EXP 與四維提升' + wantedLogNote + '。');
     } else {
       state.score = Math.max(0, state.score - 10);
       b.units.filter(function (u) { return u.team === 'ally'; }).forEach(function (u) {
         const staff = u.ref;
+        const st = staff.stats;
+        const beforeRank = calcRank(st);
+        const deltas = {};
+        const caps = getStaffProfile(staff).statCaps;
+        const cappedKeys = [];
+        Object.keys(st).forEach(function (k) { deltas[k] = 0; });
+        staff.level = Math.max(1, Math.floor(Number(staff.level) || 1));
         staff.exp = Math.max(0, Number(staff.exp) || 0) + 15;
-        if (staff.exp >= 100) {
+        let leveledUp = false;
+        while (staff.exp >= 100) {
           staff.exp -= 100;
-          Object.keys(staff.stats).forEach(function (k) {
-            staff.stats[k] = Math.min(100, (Number(staff.stats[k]) || 0) + 2);
+          staff.level += 1;
+          leveledUp = true;
+          Object.keys(st).forEach(function (k) { deltas[k] += 2; });
+        }
+        if (leveledUp) {
+          Object.keys(st).forEach(function (k) {
+            const capK = Math.min(100, Number(caps[k]) || 100);
+            const prevVal = Number(st[k]) || 0;
+            const nextVal = Math.min(capK, prevVal + deltas[k]);
+            st[k] = nextVal;
+            deltas[k] = nextVal - prevVal;
+            if (nextVal >= capK) cappedKeys.push(k);
           });
           staff.salary = calcStaffSalary(staff);
         }
+        const afterRank = calcRank(st);
         unitRewards.push({
           name: staff.name,
           role: staff.role,
           expGain: 15,
           expNow: staff.exp,
-          leveledUp: false,
-          beforeRank: calcRank(staff.stats),
-          afterRank: calcRank(staff.stats),
-          deltas: {}
+          levelNow: staff.level,
+          leveledUp: leveledUp,
+          beforeRank: beforeRank,
+          afterRank: afterRank,
+          deltas: deltas,
+          cappedKeys: cappedKeys
         });
       });
       b.rewards = {
@@ -427,27 +469,42 @@
         '銅錢 +' + formatNum(r.cashGain) + ' 文 ｜ 茶樓評分 +' + r.scoreGain
       : '戰敗收場：茶樓評分 ' + r.scoreGain + '，參戰夥伴獲得安慰經驗。';
 
+    const wantedStripHtml = (b.victory && r.wantedInfo)
+      ? '<div class="battle-wanted-strip' + (r.wantedInfo.readyCount > 0 ? ' ready' : '') + '">' +
+          '<span>⚖️ 開封衙門通緝榜進度：<strong>+' + r.wantedInfo.gainedPct + '%</strong> ➔ <strong>' + r.wantedInfo.afterPct + '%</strong>' +
+            (r.wantedInfo.readyCount > 0 ? ' · <b style="color:#b45309;">🎁 已有 ' + r.wantedInfo.readyCount + ' 項懸賞可領取！</b>' : '') +
+          '</span>' +
+          '<button type="button" class="btn ' + (r.wantedInfo.readyCount > 0 ? 'btn-jade' : 'btn-wood') + ' btn-sm" data-action="open-yamen-wanted">' +
+            (r.wantedInfo.readyCount > 0 ? '前往衙門領賞' : '查看通緝榜') +
+          '</button>' +
+        '</div>'
+      : '';
+
     return (
       '<div class="battle-rewards">' +
         '<div class="reward-unlock-banner"' + (b.victory ? '' : ' style="border-color:var(--crimson);color:var(--crimson);background:rgba(184,50,39,0.1);"') + '>' +
           escapeHtml(bannerText) +
         '</div>' +
+        wantedStripHtml +
         '<div class="reward-unit-list">' +
           r.unitRewards.map(function (u) {
             const rankChanged = u.beforeRank !== u.afterRank;
             const deltaPills = Object.keys(u.deltas).filter(function (k) { return u.deltas[k] > 0; }).map(function (k) {
               return '<span class="stat-delta-pill">' + escapeHtml(STAT_LABELS[k] || k) + ' +' + u.deltas[k] + '</span>';
             }).join('');
+            const cappedNote = (u.cappedKeys && u.cappedKeys.length)
+              ? '<span style="font-size:10px;color:#92400e;margin-left:4px;">部分屬性已達天賦上限</span>'
+              : '';
             return (
               '<div class="reward-unit-row">' +
                 '<div class="reward-unit-head">' +
-                  '<span><strong>' + escapeHtml(u.name) + '</strong>（' + (u.role === 'chef' ? '護衛·廚師' : '先鋒·跑堂') + '） EXP +' + u.expGain + ' → ' + u.expNow + '/100</span>' +
+                  '<span><strong>' + escapeHtml(u.name) + '</strong>（' + (u.role === 'chef' ? '護衛·廚師' : '先鋒·跑堂') + ' · Lv.' + (u.levelNow || 1) + '） EXP +' + u.expGain + ' → ' + u.expNow + '/100</span>' +
                   '<span>' +
-                    (u.leveledUp ? '<span class="rank-up-pill" style="margin-right:4px;">升級 +2全屬性</span>' : '') +
+                    (u.leveledUp ? '<span class="rank-up-pill" style="margin-right:4px;">LEVEL UP! +2全屬性</span>' : '') +
                     (rankChanged ? '<span class="rank-up-pill">晉升 ' + escapeHtml(u.beforeRank) + ' ➔ ' + escapeHtml(u.afterRank) + '</span>' : '<span class="rank-badge rank-' + escapeHtml(u.afterRank) + ' rank-badge-sm">' + escapeHtml(u.afterRank) + '</span>') +
                   '</span>' +
                 '</div>' +
-                (deltaPills ? '<div class="reward-deltas">' + deltaPills + '</div>' : '') +
+                (deltaPills || cappedNote ? '<div class="reward-deltas">' + deltaPills + cappedNote + '</div>' : '') +
               '</div>'
             );
           }).join('') +
