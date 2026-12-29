@@ -19,7 +19,7 @@
   let sudokuState = null;
   let keyListenerAttached = false;
 
-  const CN_SUDOKU_DIGITS = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+  const CN_SUDOKU_DIGITS = ['零', '壹', '貳', '參', '肆', '伍', '陸', '柒', '捌', '玖'];
 
   const BASE_SOLUTION = [
     5, 3, 4, 6, 7, 8, 9, 1, 2,
@@ -744,7 +744,7 @@
       renderNotice(sudokuState.notice) +
       resultHtml +
       '<div class="sudoku-header">' +
-        '<span>規則：每列、每行與每個 3×3 九宮格皆須填入「一～九」且不重複（鍵盤 1–9 對應 一～九）</span>' +
+        '<span>規則：每列、每行與每個 3×3 九宮格皆須填入「壹～玖」且不重複（鍵盤 1–9 對應 壹～玖，0 或退格鍵清除）</span>' +
         '<div class="sudoku-header-stats">' +
           '<span>已填 <strong>' + filled + ' / 81</strong></span>' +
           '<span class="sudoku-timer' + (remSec <= 60 ? ' urgent' : '') + '">剩餘 <b id="sudoku-timer-val">' + formatMMSS(remSec) + '</b></span>' +

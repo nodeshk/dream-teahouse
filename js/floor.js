@@ -1770,6 +1770,8 @@
     if (window.TeahouseFarm && typeof window.TeahouseFarm.isSudokuActive === 'function' && window.TeahouseFarm.isSudokuActive()) return true;
     if (window.TeahouseTetris && typeof window.TeahouseTetris.isActive === 'function' && window.TeahouseTetris.isActive()) return true;
     if (window.TeahouseMinesweeper && typeof window.TeahouseMinesweeper.isActive === 'function' && window.TeahouseMinesweeper.isActive()) return true;
+    if (window.TeahousePacman && typeof window.TeahousePacman.isActive === 'function' && window.TeahousePacman.isActive()) return true;
+    if (window.TeahouseCasino && typeof window.TeahouseCasino.isActive === 'function' && window.TeahouseCasino.isActive()) return true;
     return false;
   }
 

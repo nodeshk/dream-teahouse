@@ -5,7 +5,10 @@
   const RANKS = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS'];
   const RANK_SALARY = { F: 180, E: 220, D: 270, C: 340, B: 430, A: 550, S: 700, SS: 900 };
   const CLASS_SCORE_CAP = { F: 100, E: 180, D: 280, C: 400, B: 550, A: 720, S: 920, SS: 9999 };
-  const CLASS_UPGRADE_COST = { F: 1200, E: 2400, D: 4200, C: 6800, B: 10500, A: 16000, S: 25000 };
+  const CLASS_UPGRADE_COST = { F: 500, E: 750, D: 950, C: 5000, B: 18000, A: 50000, S: 2000000 };
+  const COPPER_PER_SILVER = 1000;
+  const SILVER_PER_GOLD = 1000;
+  const COPPER_PER_GOLD = COPPER_PER_SILVER * SILVER_PER_GOLD;
   const CLASS_RENT = { F: 500, E: 800, D: 1200, C: 1800, B: 2600, A: 3800, S: 5200, SS: 7500 };
   const CLASS_LIMITS = {
     F: { tables: 3, maxChefs: 2, maxWaiters: 3, maxStock: 20, farmSlots: 6 },
@@ -26,6 +29,19 @@
   const TETRIS_SURVIVE_SEC = 300;
   const TETRIS_DROP_MS = 200;
   const SPICE_TETRIS_PER_RANK = 2;
+  const NEWSPAPER_AD_PER_RANK = 5;
+  const BANK_LOANS_PER_RANK = 2;
+  const STOCK_BASE_PRICES = { fish: 120, pig: 95, cow: 180, plant: 70, spice: 150 };
+  const BANK_LOAN_TIERS = {
+    F: { amount: 800, rate: 0.12 },
+    E: { amount: 1500, rate: 0.105 },
+    D: { amount: 3000, rate: 0.09 },
+    C: { amount: 10000, rate: 0.075 },
+    B: { amount: 30000, rate: 0.06 },
+    A: { amount: 100000, rate: 0.045 },
+    S: { amount: 1500000, rate: 0.03 },
+    SS: { amount: 5000000, rate: 0.02 }
+  };
 
   const NEWSPAPER_STORIES = {
     fish: [
@@ -206,6 +222,11 @@
         ready: 0,
         usesByRank: {}
       },
+      newspaperAds: {
+        usesByRank: {},
+        totalAds: 0
+      },
+      bank: createInitialBankState(),
       chefs: [
         { id: 'c1', name: '魯智深', role: 'chef', stats: { spd: 24, skill: 32, knowledge: 22, teamwork: 28 }, salary: 310, exp: 0 },
         { id: 'c2', name: '武松', role: 'chef', stats: { spd: 28, skill: 35, knowledge: 18, teamwork: 24 }, salary: 310, exp: 0 }
@@ -256,6 +277,25 @@
     return plots;
   }
 
+  function createInitialBankState() {
+    const stocks = {};
+    ING_KEYS.forEach(function (k) {
+      const base = STOCK_BASE_PRICES[k] || 100;
+      stocks[k] = {
+        price: base,
+        prevPrice: base,
+        shares: 0,
+        avgCost: 0,
+        history: [base, base, base]
+      };
+    });
+    return {
+      stocks: stocks,
+      loans: [],
+      loanUsesByRank: {}
+    };
+  }
+
   function isDecorUnlocked(decor, restClass) {
     if (!decor) return false;
     const req = decor.unlockRank || decor.rank || 'F';
@@ -304,9 +344,59 @@
     });
   }
 
+  function splitCurrency(totalCopper) {
+    const raw = Math.trunc(Number(totalCopper) || 0);
+    const sign = raw < 0 ? -1 : 1;
+    let abs = Math.abs(raw);
+    const gold = Math.floor(abs / COPPER_PER_GOLD);
+    abs -= gold * COPPER_PER_GOLD;
+    const silver = Math.floor(abs / COPPER_PER_SILVER);
+    const copper = abs - silver * COPPER_PER_SILVER;
+    return { sign: sign, gold: gold, silver: silver, copper: copper };
+  }
+
+  function formatCurrency(totalCopper) {
+    const s = splitCurrency(totalCopper);
+    const parts = [];
+    if (s.gold > 0) parts.push(s.gold.toLocaleString('zh-Hant') + '金');
+    if (s.silver > 0) parts.push(s.silver + '銀');
+    if (s.copper > 0 || !parts.length) parts.push(s.copper + '銅');
+    return (s.sign < 0 ? '-' : '') + parts.join(' ');
+  }
+
+  function getUpgradeCurrencyTier(rank) {
+    const idx = RANKS.indexOf(rank || state.restClass);
+    if (idx < 3) return 'copper'; // F, E, D (< C)
+    if (idx < 6) return 'silver'; // C, B, A (< S)
+    return 'gold'; // S, SS
+  }
+
+  function formatTierCost(copperAmount, rank) {
+    const tier = getUpgradeCurrencyTier(rank);
+    const amt = Math.max(0, Math.round(Number(copperAmount) || 0));
+    if (tier === 'gold') {
+      const g = Math.max(1, Math.round(amt / COPPER_PER_GOLD));
+      return g.toLocaleString('zh-Hant') + '金';
+    }
+    if (tier === 'silver') {
+      const s = Math.max(1, Math.round(amt / COPPER_PER_SILVER));
+      return s.toLocaleString('zh-Hant') + '銀';
+    }
+    return amt.toLocaleString('zh-Hant') + '銅';
+  }
+
   function getDishUpgradeCost(dish) {
-    const lv = Math.max(1, Number(dish.level) || 1);
-    return Math.round(dish.price * 1.8 + lv * 110);
+    const lv = Math.max(1, Number(dish && dish.level) || 1);
+    const rank = (dish && dish.rank) || 'F';
+    const rankIdx = Math.max(0, RANKS.indexOf(rank));
+    const tier = getUpgradeCurrencyTier(rank);
+    if (tier === 'copper') {
+      return Math.min(990, 120 + lv * 75 + rankIdx * 60);
+    }
+    if (tier === 'silver') {
+      return (1 + Math.floor(lv * 0.6) + (rankIdx - 3)) * COPPER_PER_SILVER;
+    }
+    return (1 + Math.floor((lv - 1) / 3) + (rankIdx - 6)) * COPPER_PER_GOLD;
   }
 
   function getDishUpgradeDelta(dish) {
@@ -542,6 +632,61 @@
             ready: isFinite(readyNum) ? Math.max(0, Math.min(FARM_PLOT_READY_CAP, Math.floor(readyNum))) : 0,
             usesByRank: cleanUses
           };
+        } else if (key === 'newspaperAds') {
+          const na = (parsed.newspaperAds && typeof parsed.newspaperAds === 'object') ? parsed.newspaperAds : {};
+          const cleanAdUses = {};
+          if (na.usesByRank && typeof na.usesByRank === 'object') {
+            RANKS.forEach(function (rk) {
+              const u = Number(na.usesByRank[rk]);
+              if (isFinite(u) && u > 0) {
+                cleanAdUses[rk] = Math.min(NEWSPAPER_AD_PER_RANK, Math.floor(u));
+              }
+            });
+          }
+          const totalNum = Number(na.totalAds);
+          state.newspaperAds = {
+            usesByRank: cleanAdUses,
+            totalAds: isFinite(totalNum) && totalNum >= 0 ? Math.floor(totalNum) : 0
+          };
+        } else if (key === 'bank') {
+          const bk = (parsed.bank && typeof parsed.bank === 'object') ? parsed.bank : {};
+          const savedStocks = (bk.stocks && typeof bk.stocks === 'object') ? bk.stocks : {};
+          const normStocks = {};
+          ING_KEYS.forEach(function (k) {
+            const base = STOCK_BASE_PRICES[k] || 100;
+            const s = savedStocks[k] && typeof savedStocks[k] === 'object' ? savedStocks[k] : {};
+            const price = isFinite(Number(s.price)) && Number(s.price) > 0 ? Math.round(Number(s.price)) : base;
+            const prevPrice = isFinite(Number(s.prevPrice)) && Number(s.prevPrice) > 0 ? Math.round(Number(s.prevPrice)) : price;
+            const shares = isFinite(Number(s.shares)) && Number(s.shares) >= 0 ? Math.floor(Number(s.shares)) : 0;
+            const avgCost = isFinite(Number(s.avgCost)) && Number(s.avgCost) >= 0 ? Number(s.avgCost) : 0;
+            const hist = Array.isArray(s.history) && s.history.length
+              ? s.history.slice(-8).map(function (v) { return isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : base; })
+              : [base, prevPrice, price];
+            normStocks[k] = { price: price, prevPrice: prevPrice, shares: shares, avgCost: avgCost, history: hist };
+          });
+          const normLoans = Array.isArray(bk.loans)
+            ? bk.loans.filter(function (l) { return l && isFinite(Number(l.remaining)) && Number(l.remaining) > 0; })
+                .map(function (l) {
+                  return {
+                    id: String(l.id || ('loan_' + Date.now())),
+                    rank: RANKS.indexOf(l.rank) !== -1 ? l.rank : 'F',
+                    principal: Math.max(1, Math.round(Number(l.principal) || Number(l.remaining))),
+                    remaining: Math.max(1, Math.round(Number(l.remaining))),
+                    rate: isFinite(Number(l.rate)) && Number(l.rate) > 0 ? Number(l.rate) : 0.12,
+                    monthTaken: Math.max(1, Math.floor(Number(l.monthTaken) || 1))
+                  };
+                })
+            : [];
+          const cleanLoanUses = {};
+          if (bk.loanUsesByRank && typeof bk.loanUsesByRank === 'object') {
+            RANKS.forEach(function (rk) {
+              const u = Number(bk.loanUsesByRank[rk]);
+              if (isFinite(u) && u > 0) {
+                cleanLoanUses[rk] = Math.min(BANK_LOANS_PER_RANK, Math.floor(u));
+              }
+            });
+          }
+          state.bank = { stocks: normStocks, loans: normLoans, loanUsesByRank: cleanLoanUses };
         } else if ((key === 'chefs' || key === 'waiters') && Array.isArray(parsed[key])) {
           state[key] = parsed[key].map(function (p) {
             const item = Object.assign({}, p);
@@ -581,6 +726,17 @@
     TETRIS_SURVIVE_SEC: TETRIS_SURVIVE_SEC,
     TETRIS_DROP_MS: TETRIS_DROP_MS,
     SPICE_TETRIS_PER_RANK: SPICE_TETRIS_PER_RANK,
+    NEWSPAPER_AD_PER_RANK: NEWSPAPER_AD_PER_RANK,
+    BANK_LOANS_PER_RANK: BANK_LOANS_PER_RANK,
+    BANK_LOAN_TIERS: BANK_LOAN_TIERS,
+    STOCK_BASE_PRICES: STOCK_BASE_PRICES,
+    COPPER_PER_SILVER: COPPER_PER_SILVER,
+    SILVER_PER_GOLD: SILVER_PER_GOLD,
+    COPPER_PER_GOLD: COPPER_PER_GOLD,
+    splitCurrency: splitCurrency,
+    formatCurrency: formatCurrency,
+    getUpgradeCurrencyTier: getUpgradeCurrencyTier,
+    formatTierCost: formatTierCost,
     NEWSPAPER_STORIES: NEWSPAPER_STORIES,
     ING_KEYS: ING_KEYS,
     ING_LABELS: ING_LABELS,

@@ -9,6 +9,9 @@
   const CLASS_LIMITS = TS.CLASS_LIMITS;
   const DISH_MAX_LEVEL = TS.DISH_MAX_LEVEL;
   const SPICE_TETRIS_PER_RANK = TS.SPICE_TETRIS_PER_RANK || 2;
+  const NEWSPAPER_AD_PER_RANK = TS.NEWSPAPER_AD_PER_RANK || 5;
+  const BANK_LOANS_PER_RANK = TS.BANK_LOANS_PER_RANK || 2;
+  const BANK_LOAN_TIERS = TS.BANK_LOAN_TIERS;
   const WEEK_DURATION_SEC = TS.WEEK_DURATION_SEC;
   const NEWSPAPER_STORIES = TS.NEWSPAPER_STORIES;
   const ING_KEYS = TS.ING_KEYS;
@@ -30,6 +33,8 @@
   const consumeDishStock = TS.consumeDishStock;
   const getDishUpgradeCost = TS.getDishUpgradeCost;
   const getDishUpgradeDelta = TS.getDishUpgradeDelta;
+  const formatCurrency = TS.formatCurrency;
+  const formatTierCost = TS.formatTierCost;
   const formatChineseMonth = TS.formatChineseMonth;
   const formatChineseDate = TS.formatChineseDate;
   const formatNum = TS.formatNum;
@@ -76,6 +81,15 @@
     if (window.TeahouseMinesweeper && typeof window.TeahouseMinesweeper.cleanup === 'function') {
       window.TeahouseMinesweeper.cleanup();
     }
+    if (window.TeahousePacman && typeof window.TeahousePacman.cleanup === 'function') {
+      window.TeahousePacman.cleanup();
+    }
+    if (window.TeahouseCasino && typeof window.TeahouseCasino.cleanup === 'function') {
+      window.TeahouseCasino.cleanup();
+    }
+    if (window.TeahouseBank && typeof window.TeahouseBank.cleanup === 'function') {
+      window.TeahouseBank.cleanup();
+    }
   }
 
   // ── Top Bar & Split Bottom Dock Rendering ──
@@ -85,7 +99,11 @@
     const progressPct = Math.min(100, Math.max(4, (Number(state.weekProgress) || 0) * 100));
     document.getElementById('week-progress-fill').style.width = progressPct.toFixed(1) + '%';
 
-    document.getElementById('money-text').textContent = formatNum(state.money);
+    document.getElementById('money-text').textContent = formatCurrency(state.money);
+    const moneyPill = document.getElementById('money-pill');
+    if (moneyPill) {
+      moneyPill.title = '匯率：1 金 = 1,000 銀 ｜ 1 銀 = 1,000 銅 ｜ 總計 ' + formatNum(state.money) + ' 銅';
+    }
     const cap = CLASS_SCORE_CAP[state.restClass] || 100;
     document.getElementById('rest-score-text').textContent = state.score + '/' + cap;
 
@@ -292,6 +310,31 @@
         '</div>';
       grid.appendChild(card);
     });
+
+    // 6th City Map location: Casino (金玉賭坊)
+    const casinoCard = document.createElement('div');
+    casinoCard.className = 'district-card casino-card unlocked';
+    casinoCard.innerHTML =
+      '<div class="district-top">' +
+        '<div class="district-title"><span>🎲</span><span>金玉賭坊</span></div>' +
+        '<span class="rank-badge rank-SS">賭坊</span>' +
+      '</div>' +
+      '<div class="district-meta">' +
+        '城中豪客雲集之所，設三檔雅局！<br/>' +
+        '匯率：<strong>1,000 銅 = 1 銀 ｜ 1,000 銀 = 1 金</strong>' +
+      '</div>' +
+      '<div class="district-quest-box">' +
+        '<strong>三檔賭局門檻：</strong>' +
+        '<div>🃏 廿一點：單局下注 <b>&lt; 50 銅</b>（1–49 銅）</div>' +
+        '<div>🀄 麻將：單局下注 <b>&lt; 50 銀</b>（1–49 銀）</div>' +
+        '<div>♠ 德州撲克：單局下注 <b>&gt; 50 金</b>（≥ 51 金）</div>' +
+      '</div>' +
+      '<div class="district-actions">' +
+        '<button type="button" class="btn btn-wood btn-sm" data-action="open-casino" data-tab="blackjack">廿一點 (&lt;50銅)</button>' +
+        '<button type="button" class="btn btn-jade btn-sm" data-action="open-casino" data-tab="mahjong">麻將 (&lt;50銀)</button>' +
+        '<button type="button" class="btn btn-sm" data-action="open-casino" data-tab="texas">德州撲克 (&gt;50金)</button>' +
+      '</div>';
+    grid.appendChild(casinoCard);
   }
 
   function orderStockFromMap(id) {
@@ -633,7 +676,7 @@
                     (d.unlocked
                       ? (isMax
                           ? '<button type="button" class="btn btn-wood btn-sm" disabled>已滿級</button>'
-                          : '<button type="button" class="btn btn-sm" data-action="upgrade-dish" data-id="' + escapeHtml(d.id) + '"' + (state.money < upCost ? ' disabled' : '') + '>升級 Lv.' + (lv + 1) + ' (+' + upDelta + '文 / ' + formatNum(upCost) + ')</button>') +
+                          : '<button type="button" class="btn btn-sm" data-action="upgrade-dish" data-id="' + escapeHtml(d.id) + '"' + (state.money < upCost ? ' disabled' : '') + '>升級 Lv.' + (lv + 1) + ' (+' + upDelta + '文 / ' + escapeHtml(formatTierCost(upCost, dishRank)) + ')</button>') +
                         '<button type="button" class="btn btn-sm ' + (d.enabled ? 'btn-jade' : 'btn-wood') + '" data-action="toggle-dish" data-id="' + escapeHtml(d.id) + '">' +
                           (d.enabled ? '供應中' : '已下架') +
                         '</button>'
@@ -685,7 +728,8 @@
         return sum + p.salary;
       }, 0);
       const rent = CLASS_RENT[state.restClass];
-      const estExpense = estSalaries + rent + state.pendingSupplierBill;
+      const loanInterest = window.TeahouseBank ? window.TeahouseBank.calcMonthlyLoanInterest() : 0;
+      const estExpense = estSalaries + rent + state.pendingSupplierBill + loanInterest;
       const totalStock = ING_KEYS.reduce(function (sum, k) { return sum + (state.stock[k] || 0); }, 0);
       const totalCap = limits.maxStock * ING_KEYS.length;
       const suppliersList = Object.values(state.suppliers);
@@ -714,7 +758,7 @@
         '<div class="upgrade-grid">' +
           '<div class="upgrade-stat"><span>茶樓評級與評分</span><strong>' + escapeHtml(state.restClass) + ' 級 · ' + state.score + ' / ' + cap + '</strong></div>' +
           '<div class="upgrade-stat"><span>營業時辰</span><strong>' + formatChineseDate(state.month, state.week, true) + '</strong></div>' +
-          '<div class="upgrade-stat"><span>現有銅錢 / 本月營收</span><strong>' + formatNum(state.money) + ' / +' + formatNum(state.monthlyRevenue) + '</strong></div>' +
+          '<div class="upgrade-stat"><span>現有財富 / 本月營收</span><strong>' + escapeHtml(formatCurrency(state.money)) + ' / +' + escapeHtml(formatCurrency(state.monthlyRevenue)) + '</strong></div>' +
           '<div class="upgrade-stat"><span>開放桌數 / 環境值</span><strong>' + limits.tables + ' 桌 · 環境 ' + state.ambience + '</strong></div>' +
           '<div class="upgrade-stat"><span>員工編制</span><strong>廚師 ' + state.chefs.length + '/' + limits.maxChefs + ' ｜ 跑堂 ' + state.waiters.length + '/' + limits.maxWaiters + '</strong></div>' +
           '<div class="upgrade-stat"><span>預估月底支出（薪資+租金+記帳）</span><strong style="color:var(--crimson);">-' + formatNum(estExpense) + ' 文</strong></div>' +
@@ -723,8 +767,10 @@
           '<h4>經營進度一覽</h4>' +
           '<div class="ledger-list">' +
             '<div class="ledger-row"><span>食材庫存 / 總庫容</span><strong>' + totalStock + ' / ' + totalCap + ' 份（單項上限 ' + limits.maxStock + '）</strong></div>' +
+            '<div class="ledger-row"><span>錢莊資產（股市 / 借貸）</span><strong>' + (window.TeahouseBank ? (escapeHtml(formatCurrency(window.TeahouseBank.getPortfolioValue())) + ' / 負債 ' + escapeHtml(formatCurrency(window.TeahouseBank.getTotalDebt()))) : '0銅 / 負債 0銅') + '</strong></div>' +
             '<div class="ledger-row"><span>農田開墾進度</span><strong>' + (window.TeahouseFarm ? (window.TeahouseFarm.getStats().unlockedCount + ' / ' + window.TeahouseFarm.getStats().total + ' 格（每小時 +' + window.TeahouseFarm.getStats().unlockedCount + ' 瓜菜）') : '0 / 36 格') + '</strong></div>' +
             '<div class="ledger-row"><span>香料工坊產能</span><strong>' + (window.TeahouseTetris ? ('每小時 +' + window.TeahouseTetris.getSpiceStats().level + ' 份（完成 ' + window.TeahouseTetris.getSpiceStats().level + ' 次俄羅斯方塊增香）') : '每小時 +0 份') + '</strong></div>' +
+            '<div class="ledger-row"><span>報紙頭版廣告</span><strong>' + (window.TeahousePacman ? ('本級 ' + window.TeahousePacman.getAdStats().usedThisRank + '/' + window.TeahousePacman.getAdStats().maxPerRank + ' 次 · 累計 ' + window.TeahousePacman.getAdStats().totalAds + ' 次') : '本級 0/5 次') + '</strong></div>' +
             '<div class="ledger-row"><span>菜譜解鎖進度</span><strong>' + state.menu.filter(function (d) { return d.unlocked; }).length + ' / ' + state.menu.length + ' 道</strong></div>' +
             '<div class="ledger-row"><span>供應商商路解鎖</span><strong>' + unlockedCount + ' / ' + suppliersList.length + ' 家</strong></div>' +
             '<div class="ledger-row"><span>裝潢添購</span><strong>' + boughtDecor + ' / ' + state.decorations.length + ' 件（已解鎖 ' + unlockedDecor + ' 家供應商）</strong></div>' +
@@ -736,6 +782,7 @@
           '<div class="overview-quick-links">' +
             '<button type="button" class="btn btn-jade btn-sm" data-action="open-class-upgrade">查看評級晉升</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="inventory">庫存</button>' +
+            '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="bank">錢莊</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="farm">農田</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="suppliers">供應商</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="kitchen">廚房</button>' +
@@ -814,6 +861,15 @@
           '</div>' +
           '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉</button>' +
         '</div>';
+    } else if (type === 'bank') {
+      if (window.TeahouseBank) {
+        window.TeahouseBank.open('stocks', {
+          onUpdate: function () {
+            renderHUD();
+            saveGame();
+          }
+        });
+      }
     } else if (type === 'farm') {
       if (window.TeahouseFarm) {
         window.TeahouseFarm.openFarmModal({
@@ -831,7 +887,7 @@
           '<h4>存檔管理（瀏覽器本地存檔）</h4>' +
           '<div style="font-size:13px;line-height:1.65;margin-bottom:10px;">' +
             '目前茶樓：<strong>' + escapeHtml(state.restaurantName) + '</strong>（' + escapeHtml(state.restClass) + ' 級）<br/>' +
-            '目前進度：<b>' + formatChineseDate(state.month, state.week, true) + '</b> ｜ 銅錢 <b>' + formatNum(state.money) + '</b> 文<br/>' +
+            '目前進度：<b>' + formatChineseDate(state.month, state.week, true) + '</b> ｜ 財富 <b>' + escapeHtml(formatCurrency(state.money)) + '</b><br/>' +
             '上次存檔：<strong style="color:var(--jade);">' + escapeHtml(formatSavedTime(state.lastSavedAt)) + '</strong>' +
           '</div>' +
           '<div class="settings-btn-row">' +
@@ -856,9 +912,25 @@
           '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉</button>' +
         '</div>';
     } else if (type === 'newspaper') {
+      const adStats = window.TeahousePacman ? window.TeahousePacman.getAdStats() : null;
       titleEl.textContent = state.restaurantName + ' — 客棧風雲報';
       body.innerHTML =
+        renderNoticeMarkup() +
         renderNewspaperMarkup() +
+        (adStats
+          ? '<div class="panel-box">' +
+              '<h4>頭版廣告（吃豆小精靈 Pac-Man · 每級限登 ' + adStats.maxPerRank + ' 次）</h4>' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;">' +
+                '<div>' +
+                  '本級已登：<strong>' + adStats.usedThisRank + ' / ' + adStats.maxPerRank + ' 次</strong>（累計 ' + adStats.totalAds + ' 次）<br/>' +
+                  '<span style="font-size:12px;color:var(--ink-muted);">通關獎勵：茶樓評分 <b>+' + adStats.scoreReward + '</b>、銅錢 <b>+' + formatNum(adStats.moneyReward) + ' 文</b>（失敗不扣次數）</span>' +
+                '</div>' +
+                (adStats.remainingThisRank > 0
+                  ? '<button type="button" class="btn btn-jade" data-action="newspaper-open-pacman">挑戰小精靈刊登廣告（剩 ' + adStats.remainingThisRank + '/' + adStats.maxPerRank + ' 次）</button>'
+                  : '<button type="button" class="btn btn-wood" disabled>本級廣告已滿 (' + adStats.maxPerRank + '/' + adStats.maxPerRank + ')</button>') +
+              '</div>' +
+            '</div>'
+          : '') +
         '<div style="display:flex;justify-content:flex-end;">' +
           '<button type="button" class="btn btn-jade" data-action="close-modal">知道了</button>' +
         '</div>';
@@ -960,8 +1032,9 @@
       return;
     }
     const cost = getDishUpgradeCost(d);
+    const costLabel = formatTierCost(cost, d.rank);
     if (state.money < cost) {
-      modalNotice = { text: '銅錢不足！升級「' + d.name + '」需要 ' + formatNum(cost) + ' 銅錢。', kind: 'warn' };
+      modalNotice = { text: '財富不足！升級「' + d.name + '」需要 ' + costLabel + '。', kind: 'warn' };
       openModal('kitchen', true);
       return;
     }
@@ -969,8 +1042,8 @@
     state.money -= cost;
     d.level = lv + 1;
     d.price += delta;
-    addLog('菜譜升級！「' + d.name + '」升至 Lv.' + d.level + '，售價提升至 ' + d.price + ' 銅錢（花費 ' + formatNum(cost) + ' 銅錢）。');
-    modalNotice = { text: '「' + d.name + '」升級至 Lv.' + d.level + '！售價 +' + delta + ' 文 → ' + d.price + ' 文。', kind: 'ok' };
+    addLog('菜譜升級！「' + d.name + '」升至 Lv.' + d.level + '，售價提升至 ' + d.price + ' 銅（花費 ' + costLabel + '）。');
+    modalNotice = { text: '「' + d.name + '」升級至 Lv.' + d.level + '！售價 +' + delta + ' 銅 → ' + d.price + ' 銅（花費 ' + costLabel + '）。', kind: 'ok' };
     openModal('kitchen', true);
     renderHUD();
     saveGame();
@@ -1083,6 +1156,7 @@
       state.score = Math.min(cap, state.score + passiveScore);
 
       if (state.week < 4) {
+        if (window.TeahouseBank) window.TeahouseBank.tickMarket(false);
         addLog(formatChineseDate(state.month, state.week) + '結束，口碑評分 +' + passiveScore + '。');
         state.week++;
         spawnFloatingBubble(formatChineseDate(state.month, state.week), 0.5, 0.36, 'order');
@@ -1111,6 +1185,7 @@
     const remainingRatio = Math.max(0.4, 1 - (Number(state.weekProgress) || 0));
     const tableFactor = 0.65 + getClassLimits(state.restClass).tables * 0.12;
     state.weekProgress = 0;
+    if (window.TeahouseBank) window.TeahouseBank.tickMarket(false);
 
     const activeDishes = state.menu.filter(function (d) { return d.unlocked && d.enabled; });
     let revenue = 0;
@@ -1235,7 +1310,8 @@
     const salaryTotal = chefSalary + waiterSalary;
     const rent = CLASS_RENT[state.restClass];
     const suppBill = state.pendingSupplierBill;
-    const totalExpense = salaryTotal + rent + suppBill;
+    const loanInterest = window.TeahouseBank ? window.TeahouseBank.calcMonthlyLoanInterest() : 0;
+    const totalExpense = salaryTotal + rent + suppBill + loanInterest;
     const income = Number(state.monthlyRevenue) || 0;
     const dishesSold = Number(state.monthlyDishesSold) || 0;
     const netProfit = income - totalExpense;
@@ -1274,10 +1350,11 @@
 
     state.month++;
     state.week = 1;
-    addLog(formatChineseMonth(settledMonth, true) + '底結算：營收 +' + formatNum(income) + '，支出 -' + formatNum(totalExpense) + '（薪資' + salaryTotal + '／租金' + rent + '／供應商' + suppBill + '），淨利 ' + (netProfit >= 0 ? '+' : '') + formatNum(netProfit) + '。');
+    if (window.TeahouseBank) window.TeahouseBank.tickMarket(true);
+    addLog(formatChineseMonth(settledMonth, true) + '底結算：營收 +' + formatNum(income) + '，支出 -' + formatNum(totalExpense) + '（薪資' + salaryTotal + '／租金' + rent + '／供應商' + suppBill + (loanInterest > 0 ? '／借貸利息' + loanInterest : '') + '），淨利 ' + (netProfit >= 0 ? '+' : '') + formatNum(netProfit) + '。');
 
     const deficitHtml = state.money < 0
-      ? '<div class="upgrade-warning" style="margin-top:8px;">銅錢出現赤字（' + formatNum(state.money) + ' 銅錢），請儘速接客或調整菜單止損！</div>'
+      ? '<div class="upgrade-warning" style="margin-top:8px;">財富出現赤字（' + escapeHtml(formatCurrency(state.money)) + '），請儘速接客或調整菜單止損！</div>'
       : '';
 
     activeModalType = 'month-end';
@@ -1291,6 +1368,7 @@
           '<div class="ledger-row"><span>跑堂薪資（' + state.waiters.length + ' 人，依 F→SS 等級）</span><span class="ledger-amount neg">-' + formatNum(waiterSalary) + ' 銅錢</span></div>' +
           '<div class="ledger-row"><span>茶樓租金（' + escapeHtml(state.restClass) + ' 級）</span><span class="ledger-amount neg">-' + formatNum(rent) + ' 銅錢</span></div>' +
           '<div class="ledger-row"><span>供應商月底記帳</span><span class="ledger-amount neg">-' + formatNum(suppBill) + ' 銅錢</span></div>' +
+          (loanInterest > 0 ? '<div class="ledger-row"><span>錢莊借貸月息</span><span class="ledger-amount neg">-' + escapeHtml(formatCurrency(loanInterest)) + '</span></div>' : '') +
           '<div class="ledger-row total"><span>本月淨利</span><span class="ledger-amount ' + (netProfit >= 0 ? 'pos' : 'neg') + '">' + (netProfit >= 0 ? '+' : '') + formatNum(netProfit) + ' 銅錢</span></div>' +
         '</div>' +
         deficitHtml +
@@ -1349,7 +1427,7 @@
     if (!scoreReady) {
       statusNote = '<div class="upgrade-warning">評分尚未達標（還差 ' + (cap - state.score) + ' 分），請多招待賓客或完成突發事件與裝潢！</div>';
     } else if (!cashReady) {
-      statusNote = '<div class="upgrade-warning">銅錢不足（還差 ' + formatNum(cost - state.money) + ' 銅錢），存夠後可隨時點擊頂部等級徽章晉升。</div>';
+      statusNote = '<div class="upgrade-warning">財富不足（需 ' + escapeHtml(formatTierCost(cost, state.restClass)) + '，尚差 ' + escapeHtml(formatCurrency(cost - state.money)) + '），存夠後可隨時點擊頂部等級徽章晉升。</div>';
     }
 
     body.innerHTML =
@@ -1361,7 +1439,7 @@
       '</div>' +
       '<div class="upgrade-grid">' +
         '<div class="upgrade-stat"><span>目前評分 / 晉升門檻</span><strong>' + state.score + ' / ' + cap + '</strong></div>' +
-        '<div class="upgrade-stat"><span>晉升所需銅錢 / 現有</span><strong>' + formatNum(cost) + ' / ' + formatNum(state.money) + '</strong></div>' +
+        '<div class="upgrade-stat"><span>晉升費用 / 現有財富</span><strong>' + escapeHtml(formatTierCost(cost, state.restClass)) + ' / ' + escapeHtml(formatCurrency(state.money)) + '</strong></div>' +
         '<div class="upgrade-stat"><span>開放桌數</span><strong>' + curLimits.tables + ' 桌 ➔ ' + nextLimits.tables + ' 桌</strong></div>' +
         '<div class="upgrade-stat"><span>員工編制上限</span><strong>' + curLimits.maxChefs + '廚 ' + curLimits.maxWaiters + '堂 ➔ ' + nextLimits.maxChefs + '廚 ' + nextLimits.maxWaiters + '堂</strong></div>' +
         '<div class="upgrade-stat"><span>單項食材庫容</span><strong>' + curLimits.maxStock + ' 份 ➔ ' + nextLimits.maxStock + ' 份</strong></div>' +
@@ -1377,12 +1455,16 @@
           ? '<div class="upgrade-stat"><span>可挑戰解鎖菜譜</span><strong>' + escapeHtml(newlyChallengeDishes.map(function (d) { return d.name; }).join('、')) + '</strong></div>'
           : '') +
         '<div class="upgrade-stat"><span>香料增香試煉</span><strong>晉升後刷新 ' + SPICE_TETRIS_PER_RANK + ' 次</strong></div>' +
+        '<div class="upgrade-stat"><span>報紙頭版廣告</span><strong>晉升後刷新 ' + NEWSPAPER_AD_PER_RANK + ' 次</strong></div>' +
+        (BANK_LOAN_TIERS && BANK_LOAN_TIERS[state.restClass] && BANK_LOAN_TIERS[nextRank]
+          ? '<div class="upgrade-stat"><span>錢莊借貸額度與利率</span><strong>' + escapeHtml(formatCurrency(BANK_LOAN_TIERS[state.restClass].amount)) + ' (' + (BANK_LOAN_TIERS[state.restClass].rate * 100).toFixed(1).replace(/\.0$/, '') + '%) ➔ ' + escapeHtml(formatCurrency(BANK_LOAN_TIERS[nextRank].amount)) + ' (' + (BANK_LOAN_TIERS[nextRank].rate * 100).toFixed(1).replace(/\.0$/, '') + '%) · 刷新 ' + BANK_LOANS_PER_RANK + ' 次</strong></div>'
+          : '') +
       '</div>' +
       statusNote +
       '<div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">' +
         '<button type="button" class="btn btn-wood" data-action="close-modal">稍後再議</button>' +
         '<button type="button" class="btn btn-jade" data-action="confirm-class-upgrade"' + (canPromote ? '' : ' disabled') + '>' +
-          '支付 ' + formatNum(cost) + ' 銅錢晉升「' + escapeHtml(nextRank) + ' 級」' +
+          '支付 ' + escapeHtml(formatTierCost(cost, state.restClass)) + ' 晉升「' + escapeHtml(nextRank) + ' 級」' +
         '</button>' +
       '</div>';
     document.getElementById('modal-backdrop').classList.add('active');
@@ -1397,8 +1479,9 @@
     }
     const nextRank = RANKS[idx + 1];
     const cost = CLASS_UPGRADE_COST[state.restClass];
+    const costLabel = formatTierCost(cost, state.restClass);
     if (state.money < cost) {
-      modalNotice = { text: '銅錢不足，尚差 ' + formatNum(cost - state.money) + ' 銅錢。', kind: 'warn' };
+      modalNotice = { text: '財富不足，尚差 ' + formatCurrency(cost - state.money) + '（需 ' + costLabel + '）。', kind: 'warn' };
       openClassUpgradeModal(true, true);
       return;
     }
@@ -1415,7 +1498,7 @@
     if (newlyUnlockedDecor.length) extraParts.push('解鎖裝潢供應商：' + newlyUnlockedDecor.map(function (d) { return d.supplier + '（' + d.name + '）'; }).join('、'));
     if (newlyChallengeDishes.length) extraParts.push('開放挑戰菜譜：' + newlyChallengeDishes.map(function (d) { return d.name; }).join('、'));
     const decorLogNote = extraParts.length ? '，並' + extraParts.join('，') : '';
-    addLog('茶樓正式晉升為「' + nextRank + ' 級」（開放 ' + newLimits.tables + ' 桌，編制上限 ' + newLimits.maxChefs + ' 廚 / ' + newLimits.maxWaiters + ' 堂，單項庫容 ' + newLimits.maxStock + ' 份' + decorLogNote + '，費用 ' + formatNum(cost) + ' 銅錢）！');
+    addLog('茶樓正式晉升為「' + nextRank + ' 級」（開放 ' + newLimits.tables + ' 桌，編制上限 ' + newLimits.maxChefs + ' 廚 / ' + newLimits.maxWaiters + ' 堂，單項庫容 ' + newLimits.maxStock + ' 份' + decorLogNote + '，費用 ' + costLabel + '）！');
     modalNotice = {
       text: '恭喜掌櫃！晉升「' + nextRank + ' 級」成功！開放 ' + newLimits.tables + ' 桌、編制擴至 ' + newLimits.maxChefs + ' 廚 / ' + newLimits.maxWaiters + ' 堂、單項庫容升至 ' + newLimits.maxStock + ' 份' + decorLogNote + '。',
       kind: 'ok'
@@ -1488,7 +1571,7 @@
         saveBox.hidden = false;
         saveBox.innerHTML =
           '<div><strong>現有存檔：' + escapeHtml(save.restaurantName) + '</strong> <span class="rank-badge rank-' + escapeHtml(save.restClass) + ' rank-badge-sm">' + escapeHtml(save.restClass) + '</span></div>' +
-          '<div>' + formatChineseDate(save.month, save.week, true) + ' ｜ 銅錢 ' + formatNum(save.money) + ' 文 ｜ 評分 ' + save.score + '</div>' +
+          '<div>' + formatChineseDate(save.month, save.week, true) + ' ｜ 財富 ' + escapeHtml(formatCurrency(save.money)) + ' ｜ 評分 ' + save.score + '</div>' +
           '<div style="font-size:11px;color:var(--ink-muted);">上次存檔：' + escapeHtml(formatSavedTime(save.lastSavedAt)) + '</div>';
       }
       if (contBtn) contBtn.hidden = false;
@@ -1651,6 +1734,30 @@
           }
         });
       }
+    } else if (action === 'newspaper-open-pacman') {
+      if (window.TeahousePacman) {
+        const adStats = window.TeahousePacman.getAdStats();
+        if (adStats.remainingThisRank <= 0) {
+          modalNotice = {
+            text: state.restClass + ' 級的報紙頭版廣告已完成 ' + adStats.maxPerRank + '/' + adStats.maxPerRank + ' 次，請晉升茶樓等級以獲得新次數！',
+            kind: 'warn'
+          };
+          openModal('newspaper', true);
+          return;
+        }
+        cleanupMinigames();
+        window.TeahousePacman.start({
+          onUpdate: function () {
+            renderHUD();
+            saveGame();
+          },
+          onBack: function () {
+            openModal('newspaper', true);
+          }
+        });
+      }
+    } else if (action === 'pacman-dir' || action === 'pacman-retry' || action === 'pacman-back') {
+      if (window.TeahousePacman) window.TeahousePacman.handleAction(action, btn);
     } else if (action === 'spice-harvest') {
       const returnModal = btn.getAttribute('data-return') || 'suppliers';
       if (window.TeahouseTetris) {
@@ -1699,6 +1806,21 @@
       checkClassUpgradePrompt();
     } else if (action === 'confirm-class-upgrade') {
       confirmClassUpgrade();
+    } else if (action === 'open-casino') {
+      if (window.TeahouseCasino) {
+        cleanupMinigames();
+        window.TeahouseCasino.open(btn.getAttribute('data-tab') || 'blackjack', {
+          onUpdate: function () {
+            renderHUD();
+            renderCityMap();
+            saveGame();
+          }
+        });
+      }
+    } else if (action && action.indexOf('casino-') === 0) {
+      if (window.TeahouseCasino) window.TeahouseCasino.handleAction(action, btn);
+    } else if (action && action.indexOf('bank-') === 0) {
+      if (window.TeahouseBank) window.TeahouseBank.handleAction(action, btn);
     } else if (action === 'start-battle') {
       launchBattle(btn.getAttribute('data-id'));
     } else if (action === 'battle-action') {
@@ -1818,12 +1940,21 @@
   }
   renderHUD();
   renderStartScreen();
+  let bankTickCount = 0;
   window.setInterval(function () {
     const startScreen = document.getElementById('start-screen');
     if (startScreen && startScreen.classList.contains('active')) return;
     let changed = false;
     if (window.TeahouseFarm && window.TeahouseFarm.tickGrowth().changed) changed = true;
     if (window.TeahouseTetris && window.TeahouseTetris.tickSpiceGrowth().changed) changed = true;
+    bankTickCount++;
+    if (bankTickCount >= 3) {
+      bankTickCount = 0;
+      if (window.TeahouseBank) {
+        window.TeahouseBank.tickMarket(false);
+        changed = true;
+      }
+    }
     if (changed) {
       renderHUD();
       saveGame();

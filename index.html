@@ -11,6 +11,9 @@
   <script src="./js/farm.js" defer></script>
   <script src="./js/tetris.js" defer></script>
   <script src="./js/minesweeper.js" defer></script>
+  <script src="./js/pacman.js" defer></script>
+  <script src="./js/casino.js" defer></script>
+  <script src="./js/bank.js" defer></script>
   <script src="./js/main.js" defer></script>
 </head>
 <body>
@@ -33,10 +36,11 @@
             <div class="week-progress-fill" id="week-progress-fill"></div>
           </div>
         </div>
-        <div class="pill">
-          <span class="money-label">銅錢</span>
-          <span id="money-text">3,500</span>
-        </div>
+        <button type="button" class="pill pill-money" id="money-pill" data-modal="bank" title="點擊開啟京華錢莊：資產明細、五行股市與借貸">
+          <span class="money-label">財富</span>
+          <span id="money-text">3銀 500銅</span>
+          <span class="edit-hint">錢莊</span>
+        </button>
       </div>
 
       <nav class="hud-group" aria-label="主要功能">
@@ -95,9 +99,9 @@
       <section id="city-map-view" aria-label="城鎮地圖">
         <div class="map-header">
           <div>
-            <strong style="font-size:18px;">城鎮地圖 — 五方食材產地</strong>
+            <strong style="font-size:18px;">城鎮地圖 — 五方食材產地與金玉賭坊</strong>
             <div class="map-subtitle">
-              挑戰各地區事件（FF10 風格 CTB 回合制戰鬥）以解鎖食材供應商，戰勝後可提升廚師與跑堂四維屬性！
+              挑戰地區事件解鎖供應商並提升四維屬性，或前往「金玉賭坊」參與廿一點、麻將與德州撲克！
             </div>
           </div>
           <button type="button" class="btn btn-wood" id="map-close-btn">返回客棧</button>

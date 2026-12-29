@@ -11,6 +11,9 @@
   - `js/farm.js` — `window.TeahouseFarm` 36-square (`6×6`) restaurant farmland for `瓜菜` (`plant`), rank-gated `+6` clickable squares per promotion, hourly automatic crop growth (`+1 瓜菜/小時`), and 5-minute 9×9 Sudoku unlock minigame.
   - `js/tetris.js` — `window.TeahouseTetris` `10×20` Tetris spice-increase trial (`0.2s`/drop speed, survive `5` minutes to gain immediate `香料` stock and permanently add `+1 香料/小時` production via `state.spiceWorkshop`).
   - `js/minesweeper.js` — `window.TeahouseMinesweeper` `20×20` Minesweeper dish-unlock trial (first-click safety, BFS flood-fill, chording, right-click/toggle flagging, rank-scaled mine counts `36 → 68`).
+  - `js/pacman.js` — `window.TeahousePacman` `15×15` Pac-Man newspaper advertisement minigame (`5` completions per restaurant rank, refreshed on promotion; awards rank-scaled score & copper on clear).
+  - `js/casino.js` — `window.TeahouseCasino` City Casino (`金玉賭坊`) featuring Blackjack (`< 50 銅`), Mahjong (`< 50 銀`), and Texas Hold'em (`> 50 金`).
+  - `js/bank.js` — `window.TeahouseBank` Bank modal (`京華錢莊`) opened by clicking the Top Bar wealth pill (`#money-pill`), providing account details, a 5-supplier stock market (`五行商號股市`), and rank-scaled bank loans (`2` loans per rank, amount ↑ / interest rate ↓).
   - `js/main.js` — Starting Page, HUD & dock rendering, management modals (including Restaurant Overview, dedicated Inventory, Farmland, and Settings modals), cap-aware stock ordering, inline staff renaming, smooth weekly simulation clock, Month-End Settlement ledger & `客棧風雲報`, Class Upgrade modal, City Map overworld, and delegated event wiring.
 - **Deployment:** Directly deployable to **GitHub Pages**, **Netlify**, or **Cloudflare Pages** (all relative `./` paths). Future custom PNG sprites and backgrounds should point to `./assets/`.
 - **Aesthetic:** Warm, hand-drawn isometric ancient Chinese inn/teahouse (inspired by *夢幻西餐廳* & *仙劍客棧*):
@@ -39,8 +42,14 @@
   - Resets `pendingSupplierBill`, `monthlyRevenue`, `monthlyDishesSold`, and `weekProgress`, and advances to next month, Week 1.
 - **Month-End Newspaper (`客棧風雲報`):**
   - Publishes curated headlines/sublines and preference multipliers across the **5 core ingredient categories** (`海鮮`, `豬肉`, `牛肉`, `瓜菜`, `香料`): 1 hot (`▲ +40%`), 1 warm (`▲ +15%`), 2 neutral (`持平`), and 1 cold (`▼ -20%`).
+  - **Newspaper Advertisement (`頭版廣告`, `js/pacman.js`):** Allows **`5` successful ads per restaurant rank** (`NEWSPAPER_AD_PER_RANK = 5`, refreshed on promotion; failed runs do not consume uses) via a `15×15` **Pac-Man** minigame (`3` lives, `3` ghosts, power-lantern frightened mode, warp tunnel). Clearing all pellets awards rank-scaled Restaurant Score (`12 + rankIdx × 2`) and copper (`180 + rankIdx × 60`).
 
-## 3. Unified Ranking System (`F → SS`) & Capacity Scaling
+## 3. Unified Ranking System (`F → SS`), 3-Tier Currency & Capacity Scaling
+- **3-Tier Currency System (`1,000 銅 = 1 銀`, `1,000 銀 = 1 金`):** Internally stored in canonical copper integer (`state.money`); displayed via `formatCurrency()` (`X金 Y銀 Z銅`).
+  - **Rank-Tiered Upgrade Currencies:** Upgrades **below `C`** (`F`, `E`, `D`) use **Copper (`銅`)**; upgrades **from `C` to `A`** (below `S`) use **Silver (`銀`)**; upgrades at **`S`–`SS`** use **Gold (`金`)**. Applies to both Class Promotion and Dish Upgrades (`formatTierCost()`).
+  - **Bank (`京華錢莊`, `js/bank.js`):** Opened by clicking the Top Bar wealth pill (`#money-pill`, `data-modal="bank"`). Shows live cash breakdown (`金/銀/銅`), stock portfolio value & P&L, active debt & monthly interest, and Net Worth.
+    - **5-Supplier Stock Market (`五行商號股市`):** Live trading (`買 1/10/100`, `賣 1/10/全賣`) across `浪裡魚行`, `張記肉舖`, `塞北牧場`, `青翠農莊`, and `天香商行` with newspaper-biased fluctuations and SVG sparklines.
+    - **Rank-Scaled Bank Loans (`錢莊借貸`):** Strictly **`2` loans per rank** (`BANK_LOANS_PER_RANK = 2`, refreshed on promotion). Loan amount strictly rises and monthly interest rate strictly falls from **`F` (`800 銅`, `12%`)** through **`SS` (`5 金`, `2%`)** (`E: 1銀500銅 / 10.5%`, `D: 3銀 / 9%`, `C: 10銀 / 7.5%`, `B: 30銀 / 6%`, `A: 100銀 / 4.5%`, `S: 1金500銀 / 3%`). Interest is billed at Month-End settlement; supports half or full repayment.
 - Scale: `F -> E -> D -> C -> B -> A -> S -> SS`
 - Used uniformly across **Restaurant Class**, **Suppliers**, and **Staff**.
 - **Staff Rank Calculation:** Automatically calculated from the clamped `0–100` average of their **4 stats** (each tier spans `12.5` points).
@@ -49,14 +58,14 @@
 
 | Rank | Active Tables | Max Chefs | Max Waiters | Total Staff | Max Stock / Ing. | Farm Slots | Score Cap | Upgrade Cost | Monthly Rent |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **F** | 3 (`1桌`–`3桌`) | 2 | 3 | 5 | 20 (100 total) | 6 (Row 1) | 100 | 1,200 | 500 |
-| **E** | 4 (`1桌`–`4桌`) | 3 | 4 | 7 | 30 (150 total) | 12 (Rows 1–2) | 180 | 2,400 | 800 |
-| **D** | 5 (`1桌`–`5桌`) | 3 | 5 | 8 | 40 (200 total) | 18 (Rows 1–3) | 280 | 4,200 | 1,200 |
-| **C** | 6 (`1桌`–`6桌`) | 4 | 5 | 9 | 55 (275 total) | 24 (Rows 1–4) | 400 | 6,800 | 1,800 |
-| **B** | 7 (`1桌`–`7桌`) | 4 | 6 | 10 | 70 (350 total) | 30 (Rows 1–5) | 550 | 10,500 | 2,600 |
-| **A** | 8 (`1桌`–`8桌`) | 5 | 6 | 11 | 90 (450 total) | 36 (All) | 720 | 16,000 | 3,800 |
-| **S** | 9 (`1桌`–`9桌`) | 5 | 7 | 12 | 115 (575 total) | 36 (All) | 920 | 25,000 | 5,200 |
-| **SS** | 10 (`1桌`–`10桌`) | 6 | 8 | 14 | 150 (750 total) | 36 (All) | 9,999 | — | 7,500 |
+| **F** | 3 (`1桌`–`3桌`) | 2 | 3 | 5 | 20 (100 total) | 6 (Row 1) | 100 | 500 銅 | 500 銅 |
+| **E** | 4 (`1桌`–`4桌`) | 3 | 4 | 7 | 30 (150 total) | 12 (Rows 1–2) | 180 | 750 銅 | 800 銅 |
+| **D** | 5 (`1桌`–`5桌`) | 3 | 5 | 8 | 40 (200 total) | 18 (Rows 1–3) | 280 | 950 銅 | 1,200 銅 |
+| **C** | 6 (`1桌`–`6桌`) | 4 | 5 | 9 | 55 (275 total) | 24 (Rows 1–4) | 400 | 5 銀 | 1,800 銅 |
+| **B** | 7 (`1桌`–`7桌`) | 4 | 6 | 10 | 70 (350 total) | 30 (Rows 1–5) | 550 | 18 銀 | 2,600 銅 |
+| **A** | 8 (`1桌`–`8桌`) | 5 | 6 | 11 | 90 (450 total) | 36 (All) | 720 | 50 銀 | 3,800 銅 |
+| **S** | 9 (`1桌`–`9桌`) | 5 | 7 | 12 | 115 (575 total) | 36 (All) | 920 | 2 金 | 5,200 銅 |
+| **SS** | 10 (`1桌`–`10桌`) | 6 | 8 | 14 | 150 (750 total) | 36 (All) | 9,999 | — | 7,500 銅 |
 
 - **Class Upgrade Modal:** Score rises from satisfied guests, events, decorations, and victories, and drops on event failures, battle defeats, and disappointed storm-outs. Reaching the current cap lights up `#class-pill` and opens the dedicated Class Upgrade modal (auto-prompted once per tier, reopenable anytime via `#class-pill`).
 
@@ -85,7 +94,7 @@
    - **Chef 4 Stats:** `spd`, `skill`, `knowledge`, `teamwork`.
 3. **Restaurant Farmland (`農田`) & 9×9 Sudoku (`js/farm.js`):**
    - **36-square (`6×6`) farmland** dedicated to growing `瓜菜` (`plant`), unlocked **+6 squares (1 row) per rank upgrade** (`F: 6`, `E: 12`, `D: 18`, `C: 24`, `B: 30`, `A/S/SS: 36`).
-   - Clicking an available square launches a **9×9 Sudoku minigame** using **Chinese numerals (`一`–`九`)** with a **5-minute (`05:00`) countdown** (full keyboard `1–9` mapped to `一–九` & click/numpad support; auto-pauses dining hall floor). Solving in time permanently unlocks that square to automatically grow **`+1 瓜菜` every real-time hour**, delivered into pantry stock up to `maxStock` (excess waits safely on the plot for `一鍵收成`).
+   - Clicking an available square launches a **9×9 Sudoku minigame** using **formal Chinese numerals (`壹`–`玖`, `零` for 0)** with a **5-minute (`05:00`) countdown** (full keyboard `1–9` mapped to `壹–玖` & click/numpad support; auto-pauses dining hall floor). Solving in time permanently unlocks that square to automatically grow **`+1 瓜菜` every real-time hour**, delivered into pantry stock up to `maxStock` (excess waits safely on the plot for `一鍵收成`).
 4. **Waiters & Random Events:**
    - **Waiter Roster:** Named after classic **《紅樓夢》** characters (`林黛玉`, `賈寶玉`, `王熙鳳`, `薛寶釵`, `晴雯`, `襲人`, etc.) with **true inline renaming**, `0–100` stat bars, `EXP X/100`, rank-scaled salary, and class cap enforcement (`X/maxWaiters`).
    - **Waiter 4 Stats:** `spd`, `skill`, `management`, `teamwork`.
@@ -112,6 +121,7 @@
   3. `邊關牛市` → **牛肉 (`cow`)** / `塞北牧場` (`C`) — Quest: `狂暴牛王闖關` — Boss: `草原牛王`
   4. `百草菜園` → **瓜菜 (`plant`)** / `青翠農莊` (`E`) — Quest: `山野毒菇作祟` — Boss: `山野毒菇怪`
   5. `西域香市` → **香料 (`spice`)** / `天香商行` (`D`) — Quest: `香道商隊遇劫` — Boss: `大漠盜賊頭目`
+  6. `金玉賭坊` (**City Casino**, `js/casino.js`) — Three-tier wagering hall: **廿一點 Blackjack (`< 50 銅`, 1–49 銅)**, **麻將 Mahjong (`< 50 銀`, 1–49 銀, 136-tile with pung/tsumo/ron/tenpai hints)**, and **德州撲克 Texas Hold'em (`> 50 金`, ≥ 51 金, full 5-card community showdown)**.
 - **FF10-Style Turn-Based CTB Battle (`js/battle.js`):**
   - Right-side **CTB Turn Order Bar** dynamically displays the next 8 turns sorted by each alive unit's `spd`-based ticks, with role-colored borders.
   - **Chefs = Defenders (護衛 / 坦克, up to 2):** High HP/DEF; `護衛` (taunt + 60% damage reduction + +15 SP + +10 HP), `鐵鍋震擊` (20 SP, damages & delays boss CTB by +24), `鐵鏟重擊` (basic attack + +20 SP).
