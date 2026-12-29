@@ -9,6 +9,8 @@
   const avgStats = TS.avgStats;
   const addLog = TS.addLog;
   const getClassLimits = TS.getClassLimits;
+  const hasDishStock = TS.hasDishStock;
+  const consumeDishStock = TS.consumeDishStock;
 
   const ENTRANCE = { x: 0.50, y: 0.96 };
   const KITCHEN_PASS = { x: 0.21, y: 0.50 };
@@ -245,13 +247,13 @@
   // ── Dish Selection ──
   function hasAnyCookableDish() {
     return state.menu.some(function (d) {
-      return d.enabled && (state.stock[d.cat] || 0) > 0;
+      return d.unlocked && d.enabled && hasDishStock(d);
     });
   }
 
   function pickDishForPatron() {
-    const enabled = state.menu.filter(function (d) { return d.enabled; });
-    const inStock = enabled.filter(function (d) { return (state.stock[d.cat] || 0) > 0; });
+    const enabled = state.menu.filter(function (d) { return d.unlocked && d.enabled; });
+    const inStock = enabled.filter(function (d) { return hasDishStock(d); });
     if (!inStock.length) return null;
 
     let totalWeight = 0;
@@ -346,7 +348,7 @@
       return false;
     }
 
-    state.stock[dish.cat] = Math.max(0, (state.stock[dish.cat] || 0) - 1);
+    consumeDishStock(dish, 1);
     tbl.dish = dish;
     tbl.stockConsumed = true;
     tbl.noStockTimer = 0;
@@ -430,8 +432,8 @@
     const tip = Math.floor(4 + avgWaiter * 0.18 + Math.random() * 6) + (isPicky ? 15 : 0);
     earned += tip;
 
-    if (!tbl.stockConsumed && dish.cat && state.stock[dish.cat] > 0) {
-      state.stock[dish.cat] -= 1;
+    if (!tbl.stockConsumed) {
+      consumeDishStock(dish, 1);
     }
     const liveDish = state.menu.find(function (d) { return d.id === dish.id; });
     if (liveDish) liveDish.sold += 1;
@@ -1762,9 +1764,13 @@
     }
   }
 
-  function isTitleScreenOpen() {
+  function isFloorPaused() {
     const el = document.getElementById('start-screen');
-    return Boolean(el && el.classList.contains('active'));
+    if (el && el.classList.contains('active')) return true;
+    if (window.TeahouseFarm && typeof window.TeahouseFarm.isSudokuActive === 'function' && window.TeahouseFarm.isSudokuActive()) return true;
+    if (window.TeahouseTetris && typeof window.TeahouseTetris.isActive === 'function' && window.TeahouseTetris.isActive()) return true;
+    if (window.TeahouseMinesweeper && typeof window.TeahouseMinesweeper.isActive === 'function' && window.TeahouseMinesweeper.isActive()) return true;
+    return false;
   }
 
   function loop(ts) {
@@ -1772,7 +1778,7 @@
     const rawDt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
     lastTs = ts;
 
-    const simScale = isTitleScreenOpen() ? 0 : (state.speed === 0 ? 0 : state.speed === 2 ? 2 : 1);
+    const simScale = isFloorPaused() ? 0 : (state.speed === 0 ? 0 : state.speed === 2 ? 2 : 1);
     if (simScale > 0) {
       const simDt = rawDt * simScale;
       updateSimulation(simDt);

@@ -8,27 +8,34 @@
   const CLASS_UPGRADE_COST = { F: 1200, E: 2400, D: 4200, C: 6800, B: 10500, A: 16000, S: 25000 };
   const CLASS_RENT = { F: 500, E: 800, D: 1200, C: 1800, B: 2600, A: 3800, S: 5200, SS: 7500 };
   const CLASS_LIMITS = {
-    F: { tables: 3, maxChefs: 2, maxWaiters: 3, maxStock: 20 },
-    E: { tables: 4, maxChefs: 3, maxWaiters: 4, maxStock: 30 },
-    D: { tables: 5, maxChefs: 3, maxWaiters: 5, maxStock: 40 },
-    C: { tables: 6, maxChefs: 4, maxWaiters: 5, maxStock: 55 },
-    B: { tables: 7, maxChefs: 4, maxWaiters: 6, maxStock: 70 },
-    A: { tables: 8, maxChefs: 5, maxWaiters: 6, maxStock: 90 },
-    S: { tables: 9, maxChefs: 5, maxWaiters: 7, maxStock: 115 },
-    SS: { tables: 10, maxChefs: 6, maxWaiters: 8, maxStock: 150 }
+    F: { tables: 3, maxChefs: 2, maxWaiters: 3, maxStock: 20, farmSlots: 6 },
+    E: { tables: 4, maxChefs: 3, maxWaiters: 4, maxStock: 30, farmSlots: 12 },
+    D: { tables: 5, maxChefs: 3, maxWaiters: 5, maxStock: 40, farmSlots: 18 },
+    C: { tables: 6, maxChefs: 4, maxWaiters: 5, maxStock: 55, farmSlots: 24 },
+    B: { tables: 7, maxChefs: 4, maxWaiters: 6, maxStock: 70, farmSlots: 30 },
+    A: { tables: 8, maxChefs: 5, maxWaiters: 6, maxStock: 90, farmSlots: 36 },
+    S: { tables: 9, maxChefs: 5, maxWaiters: 7, maxStock: 115, farmSlots: 36 },
+    SS: { tables: 10, maxChefs: 6, maxWaiters: 8, maxStock: 150, farmSlots: 36 }
   };
   const DISH_MAX_LEVEL = 10;
   const WEEK_DURATION_SEC = 18;
+  const FARM_TOTAL_PLOTS = 36;
+  const FARM_GROW_INTERVAL_MS = 3600000;
+  const FARM_SUDOKU_LIMIT_SEC = 300;
+  const FARM_PLOT_READY_CAP = 24;
+  const TETRIS_SURVIVE_SEC = 300;
+  const TETRIS_DROP_MS = 200;
+  const SPICE_TETRIS_PER_RANK = 2;
 
   const NEWSPAPER_STORIES = {
     fish: [
       {
-        headline: '江南江鮮大豐收！京華食客爭嚐西湖名魚',
-        subline: '漁船滿載入港，各家酒樓鮮魚菜品一位難求，掌櫃不妨趁勢備足魚貨。'
+        headline: '江南海味大豐收！京華食客爭嚐名鮮',
+        subline: '漁船滿載入港，各家酒樓海鮮菜品一位難求，掌櫃不妨趁勢備足海貨。'
       },
       {
-        headline: '太白樓詩會點評：鮮魚料理奪得本月魁首',
-        subline: '文人墨客盛讚魚鮮甘甜，城中茶樓鮮魚銷量直線攀升。'
+        headline: '太白樓詩會點評：海鮮料理奪得本月魁首',
+        subline: '文人墨客盛讚海鮮甘甜，城中茶樓海鮮銷量直線攀升。'
       }
     ],
     pig: [
@@ -53,12 +60,12 @@
     ],
     plant: [
       {
-        headline: '國子監雅集倡導清淡養生，時令蔬果大行其道',
-        subline: '清爽翠綠的時蔬與麻婆豆腐意外成為老少皆宜的熱門首選。'
+        headline: '國子監雅集倡導清淡養生，時令瓜菜大行其道',
+        subline: '清爽翠綠的瓜菜與麻婆豆腐意外成為老少皆宜的熱門首選。'
       },
       {
-        headline: '百草農莊雨潤豐收，鮮嫩蔬果引爆清雅食尚',
-        subline: '講究鮮脆原味的賓客倍增，蔬果料理迎來本季最旺買氣。'
+        headline: '百草農莊雨潤豐收，鮮嫩瓜菜引爆清雅食尚',
+        subline: '講究鮮脆原味的賓客倍增，瓜菜料理迎來本季最旺買氣。'
       }
     ],
     spice: [
@@ -74,7 +81,7 @@
   };
 
   const ING_KEYS = ['fish', 'pig', 'cow', 'plant', 'spice'];
-  const ING_LABELS = { fish: '鮮魚', pig: '豬肉', cow: '牛肉', plant: '蔬果', spice: '香料' };
+  const ING_LABELS = { fish: '海鮮', pig: '豬肉', cow: '牛肉', plant: '瓜菜', spice: '香料' };
 
   const SPEED_MODES = [
     { value: 1, label: '1x', icon: '▶' },
@@ -166,30 +173,39 @@
         mult: { fish: 1.0, pig: 1.0, cow: 1.0, plant: 1.0, spice: 1.0 }
       },
       suppliers: {
-        fish: { id: 'fish', icon: '⚓', district: '南灣碼頭', name: '浪裡魚行', rank: 'D', unlocked: false, unitCost: 38, qty: 10, boss: '漁霸黑龍', bossHp: 120, bossAtk: 18, bossSpd: 16, questTitle: '碼頭漁霸之亂', questDesc: '擊敗霸佔碼頭的「漁霸黑龍」，即可暢通鮮魚水路供應！' },
+        fish: { id: 'fish', icon: '⚓', district: '南灣碼頭', name: '浪裡魚行', rank: 'D', unlocked: false, unitCost: 38, qty: 10, boss: '漁霸黑龍', bossHp: 120, bossAtk: 18, bossSpd: 16, questTitle: '碼頭漁霸之亂', questDesc: '擊敗霸佔碼頭的「漁霸黑龍」，即可暢通海鮮水路供應！' },
         pig: { id: 'pig', icon: '🏮', district: '青石市集', name: '張記肉舖', rank: 'E', unlocked: false, unitCost: 32, qty: 10, boss: '市集惡霸', bossHp: 100, bossAtk: 15, bossSpd: 14, questTitle: '市集惡霸收租', questDesc: '驅離橫行青石街的「市集惡霸」，協助張記肉舖恢復供貨！' },
         cow: { id: 'cow', icon: '⛰', district: '邊關牛市', name: '塞北牧場', rank: 'C', unlocked: false, unitCost: 52, qty: 10, boss: '草原牛王', bossHp: 155, bossAtk: 22, bossSpd: 12, questTitle: '狂暴牛王闖關', questDesc: '制伏受驚狂奔的「草原牛王」，打通塞北上等牛肉商道！' },
-        plant: { id: 'plant', icon: '🌿', district: '百草菜園', name: '青翠農莊', rank: 'E', unlocked: false, unitCost: 20, qty: 12, boss: '山野毒菇怪', bossHp: 95, bossAtk: 14, bossSpd: 18, questTitle: '山野毒菇作祟', questDesc: '清除侵擾田畦的「山野毒菇怪」，確保時令蔬果源源不斷！' },
+        plant: { id: 'plant', icon: '🌿', district: '百草菜園', name: '青翠農莊', rank: 'E', unlocked: false, unitCost: 20, qty: 12, boss: '山野毒菇怪', bossHp: 95, bossAtk: 14, bossSpd: 18, questTitle: '山野毒菇作祟', questDesc: '清除侵擾田畦的「山野毒菇怪」，確保時令瓜菜源源不斷！' },
         spice: { id: 'spice', icon: '🌶', district: '西域香市', name: '天香商行', rank: 'D', unlocked: false, unitCost: 35, qty: 10, boss: '大漠盜賊頭目', bossHp: 130, bossAtk: 19, bossSpd: 17, questTitle: '香道商隊遇劫', questDesc: '擊退劫持香料商隊的「大漠盜賊頭目」，即可解鎖西域香料穩定供貨！' }
       },
       decorations: [
-        { id: 'lantern', supplier: '蘇州花燈坊', rank: 'E', name: '大紅宮燈', cost: 450, ambience: 8, scoreBonus: 10, bought: false },
-        { id: 'screen', supplier: '江南屏風社', rank: 'D', name: '山水屏風', cost: 900, ambience: 14, scoreBonus: 18, bought: false },
-        { id: 'guzheng', supplier: '姑蘇雅樂齋', rank: 'C', name: '古箏雅座', cost: 1600, ambience: 22, scoreBonus: 28, bought: false },
-        { id: 'porcelain', supplier: '景德鎮茶器坊', rank: 'B', name: '青花名瓷茶具', cost: 2400, ambience: 30, scoreBonus: 40, bought: false }
+        { id: 'lantern', supplier: '蘇州花燈坊', rank: 'F', unlockRank: 'F', name: '大紅宮燈', cost: 450, ambience: 8, scoreBonus: 10, bought: false },
+        { id: 'screen', supplier: '江南屏風社', rank: 'D', unlockRank: 'D', name: '山水屏風', cost: 900, ambience: 14, scoreBonus: 18, bought: false },
+        { id: 'guzheng', supplier: '姑蘇雅樂齋', rank: 'B', unlockRank: 'B', name: '古箏雅座', cost: 1600, ambience: 22, scoreBonus: 28, bought: false },
+        { id: 'porcelain', supplier: '景德鎮茶器坊', rank: 'S', unlockRank: 'S', name: '青花名瓷茶具', cost: 2400, ambience: 30, scoreBonus: 40, bought: false }
       ],
       menu: [
-        { id: 'd1', name: '西湖醋魚', cat: 'fish', price: 145, level: 1, enabled: true, sold: 0 },
-        { id: 'd2', name: '水煮魚', cat: 'fish', price: 165, level: 1, enabled: true, sold: 0 },
-        { id: 'd3', name: '東坡肉', cat: 'pig', price: 138, level: 1, enabled: true, sold: 0 },
-        { id: 'd4', name: '糖醋排骨', cat: 'pig', price: 128, level: 1, enabled: true, sold: 0 },
-        { id: 'd5', name: '紅燒牛肉麵', cat: 'cow', price: 150, level: 1, enabled: true, sold: 0 },
-        { id: 'd6', name: '蔥爆牛肉', cat: 'cow', price: 160, level: 1, enabled: true, sold: 0 },
-        { id: 'd7', name: '麻婆豆腐', cat: 'plant', price: 96, level: 1, enabled: true, sold: 0 },
-        { id: 'd8', name: '清炒時蔬', cat: 'plant', price: 82, level: 1, enabled: true, sold: 0 },
-        { id: 'd9', name: '椒麻口水雞', cat: 'spice', price: 142, level: 1, enabled: true, sold: 0 },
-        { id: 'd10', name: '十三香小龍蝦', cat: 'spice', price: 168, level: 1, enabled: true, sold: 0 }
+        { id: 'd8', name: '清炒時蔬', rank: 'F', cat: 'plant', ingredients: ['plant'], complexity: '簡易快炒', price: 82, level: 1, unlocked: true, enabled: true, sold: 0 },
+        { id: 'd7', name: '麻婆豆腐', rank: 'F', cat: 'plant', ingredients: ['plant', 'spice'], complexity: '家常辣炒', price: 102, level: 1, unlocked: true, enabled: true, sold: 0 },
+        { id: 'd4', name: '糖醋排骨', rank: 'E', cat: 'pig', ingredients: ['pig', 'spice'], complexity: '掛糊收汁', price: 132, level: 1, unlocked: false, enabled: false, sold: 0 },
+        { id: 'd3', name: '東坡肉', rank: 'D', cat: 'pig', ingredients: ['pig', 'plant', 'spice'], complexity: '文火慢燉', price: 158, level: 1, unlocked: false, enabled: false, sold: 0 },
+        { id: 'd9', name: '椒麻口水雞', rank: 'C', cat: 'spice', ingredients: ['spice', 'plant'], complexity: '秘製淋汁', price: 162, level: 1, unlocked: false, enabled: false, sold: 0 },
+        { id: 'd5', name: '紅燒牛肉麵', rank: 'C', cat: 'cow', ingredients: ['cow', 'plant', 'spice'], complexity: '熬湯紅燒', price: 178, level: 1, unlocked: false, enabled: false, sold: 0 },
+        { id: 'd6', name: '蔥爆牛肉', rank: 'B', cat: 'cow', ingredients: ['cow', 'plant', 'spice'], complexity: '猛火搶鍋', price: 195, level: 1, unlocked: false, enabled: false, sold: 0 },
+        { id: 'd1', name: '西湖醋魚', rank: 'A', cat: 'fish', ingredients: ['fish', 'plant', 'spice'], complexity: '精準控火', price: 220, level: 1, unlocked: false, enabled: false, sold: 0 },
+        { id: 'd2', name: '水煮魚', rank: 'S', cat: 'fish', ingredients: ['fish', 'plant', 'spice', 'pig'], complexity: '熱油熗鍋', price: 255, level: 1, unlocked: false, enabled: false, sold: 0 },
+        { id: 'd10', name: '十三香小龍蝦', rank: 'SS', cat: 'spice', ingredients: ['fish', 'spice', 'plant', 'pig', 'cow'], complexity: '皇家秘製', price: 320, level: 1, unlocked: false, enabled: false, sold: 0 }
       ],
+      farm: {
+        plots: createInitialFarmPlots()
+      },
+      spiceWorkshop: {
+        level: 0,
+        lastGrowthAt: 0,
+        ready: 0,
+        usesByRank: {}
+      },
       chefs: [
         { id: 'c1', name: '魯智深', role: 'chef', stats: { spd: 24, skill: 32, knowledge: 22, teamwork: 28 }, salary: 310, exp: 0 },
         { id: 'c2', name: '武松', role: 'chef', stats: { spd: 28, skill: 35, knowledge: 18, teamwork: 24 }, salary: 310, exp: 0 }
@@ -230,6 +246,62 @@
   function getClassLimits(rank) {
     const key = rank || state.restClass;
     return CLASS_LIMITS[key] || CLASS_LIMITS.F;
+  }
+
+  function createInitialFarmPlots() {
+    const plots = [];
+    for (let i = 0; i < FARM_TOTAL_PLOTS; i++) {
+      plots.push({ unlocked: false, lastGrowthAt: 0, ready: 0 });
+    }
+    return plots;
+  }
+
+  function isDecorUnlocked(decor, restClass) {
+    if (!decor) return false;
+    const req = decor.unlockRank || decor.rank || 'F';
+    const curIdx = RANKS.indexOf(restClass || state.restClass);
+    const reqIdx = RANKS.indexOf(req);
+    return curIdx >= (reqIdx < 0 ? 0 : reqIdx);
+  }
+
+  function getDishIngredients(dish) {
+    if (dish && Array.isArray(dish.ingredients) && dish.ingredients.length) {
+      return dish.ingredients;
+    }
+    return dish && dish.cat ? [dish.cat] : [];
+  }
+
+  function isDishRankReached(dish, restClass) {
+    const req = (dish && dish.rank) || 'F';
+    const curIdx = RANKS.indexOf(restClass || state.restClass);
+    const reqIdx = RANKS.indexOf(req);
+    return curIdx >= (reqIdx < 0 ? 0 : reqIdx);
+  }
+
+  function hasDishStock(dish) {
+    const ings = getDishIngredients(dish);
+    if (!ings.length) return false;
+    return ings.every(function (k) {
+      return (state.stock[k] || 0) > 0;
+    });
+  }
+
+  function getDishMinStock(dish) {
+    const ings = getDishIngredients(dish);
+    if (!ings.length) return 0;
+    let minVal = Infinity;
+    ings.forEach(function (k) {
+      const q = Math.max(0, Number(state.stock[k]) || 0);
+      if (q < minVal) minVal = q;
+    });
+    return minVal === Infinity ? 0 : minVal;
+  }
+
+  function consumeDishStock(dish, count) {
+    const qty = Math.max(1, Number(count) || 1);
+    getDishIngredients(dish).forEach(function (k) {
+      state.stock[k] = Math.max(0, (Number(state.stock[k]) || 0) - qty);
+    });
   }
 
   function getDishUpgradeCost(dish) {
@@ -380,7 +452,9 @@
         } else if (key === 'suppliers' && typeof parsed.suppliers === 'object') {
           const mergedSuppliers = {};
           Object.keys(defaults.suppliers).forEach(function (sid) {
-            mergedSuppliers[sid] = Object.assign({}, defaults.suppliers[sid], parsed.suppliers[sid] || {});
+            mergedSuppliers[sid] = Object.assign({}, defaults.suppliers[sid], parsed.suppliers[sid] || {}, {
+              questDesc: defaults.suppliers[sid].questDesc
+            });
           });
           state.suppliers = mergedSuppliers;
         } else if (key === 'pendingSupplierBill') {
@@ -406,14 +480,68 @@
             if (d && d.id) byId[d.id] = Object.assign({}, d, { level: Math.max(1, Number(d.level) || 1) });
           });
           const merged = defaults.menu.map(function (def) {
-            return byId[def.id] ? Object.assign({}, def, byId[def.id]) : Object.assign({}, def);
+            const saved = byId[def.id];
+            if (!saved) return Object.assign({}, def);
+            const unlocked = typeof saved.unlocked === 'boolean' ? saved.unlocked : def.unlocked;
+            return Object.assign({}, def, saved, {
+              rank: def.rank,
+              cat: def.cat,
+              ingredients: def.ingredients.slice(),
+              complexity: def.complexity,
+              unlocked: unlocked,
+              enabled: unlocked ? Boolean(saved.enabled) : false
+            });
           });
           parsed.menu.forEach(function (d) {
             if (d && d.id && !defaults.menu.some(function (def) { return def.id === d.id; })) {
-              merged.push(Object.assign({}, d, { level: Math.max(1, Number(d.level) || 1) }));
+              const unlocked = typeof d.unlocked === 'boolean' ? d.unlocked : true;
+              merged.push(Object.assign({}, d, {
+                level: Math.max(1, Number(d.level) || 1),
+                rank: d.rank || 'F',
+                ingredients: Array.isArray(d.ingredients) && d.ingredients.length ? d.ingredients.slice() : (d.cat ? [d.cat] : []),
+                complexity: d.complexity || '特色料理',
+                unlocked: unlocked,
+                enabled: unlocked ? Boolean(d.enabled) : false
+              }));
             }
           });
           state.menu = merged;
+        } else if (key === 'farm') {
+          const savedPlots = (parsed.farm && Array.isArray(parsed.farm.plots)) ? parsed.farm.plots : [];
+          state.farm = {
+            plots: defaults.farm.plots.map(function (def, idx) {
+              const p = savedPlots[idx];
+              if (!p || typeof p !== 'object') return def;
+              const unlocked = Boolean(p.unlocked);
+              const ts = Number(p.lastGrowthAt);
+              const readyNum = Number(p.ready);
+              return {
+                unlocked: unlocked,
+                lastGrowthAt: isFinite(ts) && ts >= 0 ? ts : 0,
+                ready: isFinite(readyNum) ? Math.max(0, Math.min(FARM_PLOT_READY_CAP, Math.floor(readyNum))) : 0
+              };
+            })
+          };
+        } else if (key === 'spiceWorkshop') {
+          const sw = (parsed.spiceWorkshop && typeof parsed.spiceWorkshop === 'object') ? parsed.spiceWorkshop : {};
+          const lv = Number(sw.level);
+          const ts = Number(sw.lastGrowthAt);
+          const readyNum = Number(sw.ready);
+          const cleanUses = {};
+          if (sw.usesByRank && typeof sw.usesByRank === 'object') {
+            RANKS.forEach(function (rk) {
+              const u = Number(sw.usesByRank[rk]);
+              if (isFinite(u) && u > 0) {
+                cleanUses[rk] = Math.min(SPICE_TETRIS_PER_RANK, Math.floor(u));
+              }
+            });
+          }
+          state.spiceWorkshop = {
+            level: isFinite(lv) && lv >= 0 ? Math.floor(lv) : 0,
+            lastGrowthAt: isFinite(ts) && ts >= 0 ? ts : 0,
+            ready: isFinite(readyNum) ? Math.max(0, Math.min(FARM_PLOT_READY_CAP, Math.floor(readyNum))) : 0,
+            usesByRank: cleanUses
+          };
         } else if ((key === 'chefs' || key === 'waiters') && Array.isArray(parsed[key])) {
           state[key] = parsed[key].map(function (p) {
             const item = Object.assign({}, p);
@@ -446,6 +574,13 @@
     CLASS_LIMITS: CLASS_LIMITS,
     DISH_MAX_LEVEL: DISH_MAX_LEVEL,
     WEEK_DURATION_SEC: WEEK_DURATION_SEC,
+    FARM_TOTAL_PLOTS: FARM_TOTAL_PLOTS,
+    FARM_GROW_INTERVAL_MS: FARM_GROW_INTERVAL_MS,
+    FARM_SUDOKU_LIMIT_SEC: FARM_SUDOKU_LIMIT_SEC,
+    FARM_PLOT_READY_CAP: FARM_PLOT_READY_CAP,
+    TETRIS_SURVIVE_SEC: TETRIS_SURVIVE_SEC,
+    TETRIS_DROP_MS: TETRIS_DROP_MS,
+    SPICE_TETRIS_PER_RANK: SPICE_TETRIS_PER_RANK,
     NEWSPAPER_STORIES: NEWSPAPER_STORIES,
     ING_KEYS: ING_KEYS,
     ING_LABELS: ING_LABELS,
@@ -459,6 +594,12 @@
     calcRank: calcRank,
     calcStaffSalary: calcStaffSalary,
     getClassLimits: getClassLimits,
+    isDecorUnlocked: isDecorUnlocked,
+    getDishIngredients: getDishIngredients,
+    isDishRankReached: isDishRankReached,
+    hasDishStock: hasDishStock,
+    getDishMinStock: getDishMinStock,
+    consumeDishStock: consumeDishStock,
     getDishUpgradeCost: getDishUpgradeCost,
     getDishUpgradeDelta: getDishUpgradeDelta,
     formatChineseMonth: formatChineseMonth,

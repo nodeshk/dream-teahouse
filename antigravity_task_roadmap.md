@@ -19,7 +19,7 @@
   - Date pill in classical Chinese style (`正月 第一週`) + week progress bar
   - Copper/Cash pill (`銅錢`)
   - Clickable Restaurant Score & `F → SS` Class Badge pill
-  - Round antique-gold icon buttons: `供應商`, `庫存`, `廚房`, `跑堂`, `報紙`, `城鎮地圖`, `速度` (`1x / 2x / 暫停`), `設定`, plus `結算本週 ▶`
+  - Round antique-gold icon buttons: `供應商`, `庫存`, `農田`, `廚房`, `跑堂`, conditional `突發事件` (`#event-hud-btn`, shown only when an event is active), `報紙`, `城鎮地圖`, `速度` (`1x / 2x / 暫停`), `設定`, plus `結算本週 ▶`
 - [x] Build the **Split Bottom Dock**:
   - Left: Dish cards showing stock badge, `Lv.X` badge, and newspaper trend arrow (`▲` / `▼`)
   - Right: Chibi staff portrait cards with task icon orb and `F → SS` rank badge
@@ -40,8 +40,8 @@
 **Goal:** Build the 3 core management modals and unified `F → SS` ranking system.
 - [x] Implement unified rank calculation (`F, E, D, C, B, A, S, SS`) from each staff member's 4 stats (`0–100` scale) with rank-scaled salaries (`RANK_SALARY`).
 - [x] **Modal 1 — Suppliers (供應商與裝潢):**
-  - Core ingredients: **鮮魚 (Fish), 豬肉 (Pig), 牛肉 (Cow), 蔬果 (Plant), 香料 (Spice)**.
-  - Separate Resource Suppliers (initially locked until City Map quests are solved) and ranked Decoration Suppliers (`蘇州花燈坊`, `江南屏風社`, `姑蘇雅樂齋`, `景德鎮茶器坊`) with passive ambience & score bonuses.
+  - Core ingredients: **海鮮 (`fish`), 豬肉 (`pig`), 牛肉 (`cow`), 瓜菜 (`plant`), 香料 (`spice`)**.
+  - Separate Resource Suppliers (initially locked until City Map quests are solved) and Decoration Suppliers unlocked every 2 restaurant ranks (`F`: `蘇州花燈坊`, `D`: `江南屏風社`, `B`: `姑蘇雅樂齋`, `S`: `景德鎮茶器坊`) with passive ambience & score bonuses.
   - All supplier and decoration orders accrue to `pendingSupplierBill` for month-end billing.
 - [x] **Modal 2 — Kitchen, Menu & Chefs (廚房、菜單與廚師):**
   - 10 classic Chinese dishes mapped to the 5 core ingredients (`西湖醋魚`, `水煮魚`, `東坡肉`, `糖醋排骨`, `紅燒牛肉麵`, `蔥爆牛肉`, `麻婆豆腐`, `清炒時蔬`, `椒麻口水雞`, `十三香小龍蝦`).
@@ -51,7 +51,7 @@
 - [x] **Modal 3 — Waiters & Random Events (跑堂管理與突發事件):**
   - Waiters use **《紅樓夢》** names with true **inline renaming**, `0–100` stat bars, and `EXP X/100`.
   - Waiter 4 stats: `spd`, `skill`, `management`, `teamwork`.
-  - Display active random event choices, `巡視前廳` patrol trigger, and event log.
+  - Display active random event choices and event log (sudden-event buttons appear only when an event is active).
 
 ---
 
@@ -61,7 +61,7 @@
 - [x] At **Month-End (after Week 4)**:
   - Render itemized financial ledger (`monthlyRevenue`, chef salaries, waiter salaries, class-scaled rent, `pendingSupplierBill`, net profit, deficit warning).
   - Deduct salaries, rent, and accrued supplier bills; reset `pendingSupplierBill`, `monthlyRevenue`, `monthlyDishesSold`, and `weekProgress`; advance to next month, Week 1.
-- [x] Publish the **Month-End Newspaper (`客棧風雲報`)** modal with curated headlines/sublines and multipliers across `鮮魚`, `豬肉`, `牛肉`, `蔬果`, and `香料`.
+- [x] Publish the **Month-End Newspaper (`客棧風雲報`)** modal with curated headlines/sublines and multipliers across `海鮮`, `豬肉`, `牛肉`, `瓜菜`, and `香料`.
 - [x] Trigger a dedicated **Class Upgrade Modal** when `score` reaches the current class cap (and keep `#class-pill.upgrade-ready` clickable if deferred).
 
 ---
@@ -70,11 +70,11 @@
 **Goal:** Add the overworld exploration map and risk/reward restaurant events.
 - [x] Add an illustrated parchment **City Map (城鎮地圖)** view toggled from the top HUD bar (`返回客棧` / `城鎮地圖`) with SVG river, trade roads, compass rose, unlock progress bar, and quick restocking for unlocked districts.
 - [x] Create 5 districts tied to the 5 core ingredients:
-  1. `南灣碼頭` (Fish — `鮮魚`)
-  2. `青石市集` (Pig — `豬肉`)
-  3. `邊關牛市` (Cow — `牛肉`)
-  4. `百草菜園` (Plant — `蔬果`)
-  5. `西域香市` (Spice — `香料`)
+  1. `南灣碼頭` (`fish` — `海鮮`)
+  2. `青石市集` (`pig` — `豬肉`)
+  3. `邊關牛市` (`cow` — `牛肉`)
+  4. `百草菜園` (`plant` — `瓜菜`)
+  5. `西域香市` (`spice` — `香料`)
 - [x] Gate each district's Resource Supplier behind solving that district's quest/event.
 - [x] Expand to **7 Random Restaurant Events** with 6 staff stat checks, paid options, safe choices, live best-candidate previews, stage toast alert banner, and direct Restaurant Score deduction on failure.
 
@@ -104,3 +104,7 @@
 - [x] **Dedicated Inventory Button & Modal (`庫存`):** Added a Top Bar `庫存` button with a pulsing crimson out-of-stock alert dot opening `食材庫存總覽` with total/per-ingredient capacity readouts, empty/low/full/ok status pills, `maxStock`-scaled progress meters, linked dishes, and cap-aware reorder buttons.
 - [x] **Starting Page (`#start-screen`) & In-Game Settings (`設定`):** Added a full-screen title overlay showing existing save summary, `繼續經營`, optional new-game signboard name input, and inline-confirmed new game/overwrite while auto-pausing floor/clock simulation. Added an in-game `設定` modal for `立即存檔`, `儲存並返回首頁`, and inline-confirmed restart.
 - [x] **Classical Chinese Calendar Display:** Added `formatChineseMonth`, `formatChineseWeek`, and `formatChineseDate` rendering `正月`–`臘月`, `元年`/`二年`…, and `第一週`–`第四週` across the HUD, Overview, Newspaper (`客棧風雲報`), Month-End ledger, Events, Settings, Starting Page save summary, and logs.
+- [x] **Decoration Supplier Unlock Cadence (Every 2 Ranks):** Gated the 4 Decoration Suppliers across `F → D → B → S` (`isDecorUnlocked` helper, `unlockRank` fields) with locked button/notice enforcement in `openModal('suppliers')` & `buyDecor()`, unlock counts in Overview, and unlock previews/announcements in the Class Upgrade modal.
+- [x] **Restaurant Farmland (`農田`) + 5-Minute 9×9 Sudoku (`js/farm.js`):** Added a 36-square (`6×6`) farmland for `瓜菜` (`plant`) unlocking `+6` clickable squares per rank (`F: 6 → A: 36`). Clicking an available square opens a 9×9 Sudoku minigame displaying Chinese numerals (`一`–`九`, 5-minute limit, keyboard `1–9` + numpad, auto-paused dining hall); winning permanently unlocks `+1 瓜菜/小時` auto-growth with `maxStock`-safe auto-harvest & `一鍵收成`.
+- [x] **Ranked Multi-Ingredient Dishes (`F → SS`) + `20×20` Minesweeper Unlock (`js/minesweeper.js`):** Ranked all 10 dishes `F → SS` by complexity and ingredient involvement (`1–5` ingredients), starting with only 2 `F`-rank dishes unlocked (`清炒時蔬`, `麻婆豆腐`). Reaching a dish's rank enables a `20×20` Minesweeper trial (first-click safe, flood-fill, chording, right-click/toggle flags, `36–68` mines) to unlock & enable it; multi-ingredient stock is checked and deducted across all required ingredients.
+- [x] **Spice Workshop (`香料增香`) + 5-Minute `10×20` Tetris (`js/tetris.js`):** Repurposed the `10×20` Tetris trial (`0.2s`/drop, survive `5` minutes) for increasing `香料` (`spice`), accessible strictly from **Suppliers** (not Inventory) and limited to **`2` completions per rank** (`SPICE_TETRIS_PER_RANK = 2`, refreshed on promotion; failed runs do not consume attempts). Winning grants immediate spice (`+10 + floor(lines/2)`) and permanently adds `+1 香料/小時` auto-production (`state.spiceWorkshop`, persisted and `maxStock`-safe).

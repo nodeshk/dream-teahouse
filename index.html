@@ -8,6 +8,9 @@
   <script src="./js/state.js" defer></script>
   <script src="./js/floor.js" defer></script>
   <script src="./js/battle.js" defer></script>
+  <script src="./js/farm.js" defer></script>
+  <script src="./js/tetris.js" defer></script>
+  <script src="./js/minesweeper.js" defer></script>
   <script src="./js/main.js" defer></script>
 </head>
 <body>
@@ -45,6 +48,10 @@
           <span class="hud-icon-circle" aria-hidden="true">庫</span>
           <span class="hud-icon-label">庫存</span>
         </button>
+        <button type="button" class="btn-hud-icon jade" data-modal="farm" title="茶樓農田：挑戰數獨開墾農地，每小時自動種植瓜菜">
+          <span class="hud-icon-circle" aria-hidden="true">田</span>
+          <span class="hud-icon-label">農田</span>
+        </button>
         <button type="button" class="btn-hud-icon" data-modal="kitchen">
           <span class="hud-icon-circle" aria-hidden="true">廚</span>
           <span class="hud-icon-label">廚房</span>
@@ -52,6 +59,10 @@
         <button type="button" class="btn-hud-icon" data-modal="waiters">
           <span class="hud-icon-circle" aria-hidden="true">堂</span>
           <span class="hud-icon-label">跑堂</span>
+        </button>
+        <button type="button" class="btn-hud-icon crimson has-alert" id="event-hud-btn" hidden title="處理進行中的突發事件">
+          <span class="hud-icon-circle" aria-hidden="true">事</span>
+          <span class="hud-icon-label">突發事件</span>
         </button>
         <button type="button" class="btn-hud-icon" data-modal="newspaper">
           <span class="hud-icon-circle" aria-hidden="true">報</span>
