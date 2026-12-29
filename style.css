@@ -3838,6 +3838,21 @@ canvas#gameCanvas.table-hover {
   box-shadow: 0 0 6px rgba(240, 202, 114, 0.45);
 }
 
+.staff-fire-confirm {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1.5px solid var(--crimson);
+  background: rgba(184, 50, 39, 0.1);
+  color: #7c1d15;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 @media (max-width: 960px) {
   .fest-options-grid { grid-template-columns: 1fr; }
   #pacman-canvas {

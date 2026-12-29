@@ -21,7 +21,9 @@
     SS: { tables: 10, maxChefs: 6, maxWaiters: 8, maxStock: 150, farmSlots: 36 }
   };
   const DISH_MAX_LEVEL = 10;
-  const KITCHEN_EQUIPMENT_MAX_LEVEL = 5;
+  const KITCHEN_EQUIPMENT_MAX_LEVEL = 10;
+  const KITCHEN_EQUIP_UPGRADES_PER_RANK = 2;
+  const GUILD_MONTHLY_CANDIDATES = 3;
   const WEEK_DURATION_SEC = 18;
   const FARM_TOTAL_PLOTS = 36;
   const FARM_GROW_INTERVAL_MS = 3600000;
@@ -156,52 +158,14 @@
     { value: 0, label: '暫停', icon: '⏸' }
   ];
 
-  const WATER_MARGIN_POOL = ['宋江', '林沖', '燕青', '孫二娘', '李逵', '張青', '顧大嫂', '柴進', '花榮', '吳用'];
-  const WATER_MARGIN_INMATES = [
-    { name: '宋江', title: '及時雨', crime: '私放晁蓋，聚眾梁山', bail: 700, stats: { spd: 22, skill: 26, knowledge: 30, teamwork: 34 } },
-    { name: '林沖', title: '豹子頭', crime: '誤入白虎堂，怒殺陸謙', bail: 750, stats: { spd: 32, skill: 34, knowledge: 24, teamwork: 28 } },
-    { name: '燕青', title: '浪子', crime: '夜闖東京，抗拒官府', bail: 720, stats: { spd: 36, skill: 30, knowledge: 26, teamwork: 30 } },
-    { name: '孫二娘', title: '母夜叉', crime: '十字坡黑店案', bail: 680, stats: { spd: 26, skill: 36, knowledge: 24, teamwork: 22 } },
-    { name: '李逵', title: '黑旋風', crime: '劫法場鬧江州', bail: 580, stats: { spd: 30, skill: 24, knowledge: 14, teamwork: 24 } },
-    { name: '張青', title: '菜園子', crime: '包庇江湖逃犯', bail: 600, stats: { spd: 24, skill: 28, knowledge: 26, teamwork: 26 } },
-    { name: '顧大嫂', title: '母大蟲', crime: '登州劫牢案', bail: 640, stats: { spd: 26, skill: 30, knowledge: 22, teamwork: 28 } },
-    { name: '柴進', title: '小旋風', crime: '收容欽犯，私藏兵器', bail: 680, stats: { spd: 22, skill: 24, knowledge: 34, teamwork: 30 } },
-    { name: '花榮', title: '小李廣', crime: '清風寨反官兵', bail: 720, stats: { spd: 34, skill: 32, knowledge: 24, teamwork: 28 } },
-    { name: '吳用', title: '智多星', crime: '智取生辰綱主謀', bail: 780, stats: { spd: 24, skill: 28, knowledge: 42, teamwork: 34 } }
-  ];
-  const RED_CHAMBER_POOL = ['薛寶釵', '晴雯', '襲人', '史湘雲', '紫鵑', '探春', '迎春', '惜春', '香菱', '平兒'];
-
-  const STAFF_PROFILES = {
-    // ── 《水滸傳》廚師 (13) ──
-    '魯智深': { nickname: '花和尚', origin: '《水滸傳》', intro: '原為渭州提轄，力能倒拔垂楊柳，性情豪爽仗義；入廚後擅以重鐵大鍋旺火快炒，護衛前廳寸步不讓。', statCaps: { spd: 78, skill: 90, knowledge: 68, teamwork: 92 } },
-    '武松': { nickname: '行者', origin: '《水滸傳》', intro: '景陽岡打虎英雄，膽識過人且刀法凌厲；切配雕花乾脆俐落，遇惡客鬧事更是鎮場第一好手。', statCaps: { spd: 88, skill: 94, knowledge: 64, teamwork: 76 } },
-    '宋江': { nickname: '及時雨', origin: '《水滸傳》', intro: '鄆城押司出身，疏財仗義、最重同袍情誼；調度後廚默契極佳，能將眾好漢之力凝聚一處。', statCaps: { spd: 72, skill: 80, knowledge: 88, teamwork: 96 } },
-    '林沖': { nickname: '豹子頭', origin: '《水滸傳》', intro: '原八十萬禁軍教頭，槍法與廚藝皆嚴謹沉穩；刀工精準、火候穩定，乃後廚中流砥柱。', statCaps: { spd: 90, skill: 95, knowledge: 78, teamwork: 86 } },
-    '燕青': { nickname: '浪子', origin: '《水滸傳》', intro: '聰敏機警、多才多藝，相撲吹彈樣樣精通；出菜身法極快，擅長精巧細膩的京師名菜。', statCaps: { spd: 95, skill: 88, knowledge: 84, teamwork: 88 } },
-    '孫二娘': { nickname: '母夜叉', origin: '《水滸傳》', intro: '原十字坡客棧女掌櫃，熟諳老火滷味與秘製肉包；下手果決，火候與調味別具江湖奇香。', statCaps: { spd: 82, skill: 92, knowledge: 76, teamwork: 72 } },
-    '李逵': { nickname: '黑旋風', origin: '《水滸傳》', intro: '手持雙板斧、嫉惡如仇的莽撞漢子；剁餡猛火勢如破竹，惟不耐繁複古譜，學識上限較低。', statCaps: { spd: 88, skill: 82, knowledge: 42, teamwork: 76 } },
-    '張青': { nickname: '菜園子', origin: '《水滸傳》', intro: '種菜出身的江湖好漢，熟知時令鮮蔬與草木之性；性情敦厚穩重，各項本領均衡紮實。', statCaps: { spd: 76, skill: 82, knowledge: 84, teamwork: 82 } },
-    '顧大嫂': { nickname: '母大蟲', origin: '《水滸傳》', intro: '登州開酒店出身，豪邁潑辣、嗓門洪亮；擅長大鍋硬菜與統籌後廚雜務，最不怕客潮湧至。', statCaps: { spd: 80, skill: 86, knowledge: 72, teamwork: 86 } },
-    '柴進': { nickname: '小旋風', origin: '《水滸傳》', intro: '後周皇裔、素好結交天下豪傑；見識廣博，深諳宮廷御膳與名茶禮數，惟親手操刀略遜武將。', statCaps: { spd: 72, skill: 78, knowledge: 94, teamwork: 90 } },
-    '花榮': { nickname: '小李廣', origin: '《水滸傳》', intro: '百步穿楊神箭手，眼明手快、心細如髮；擺盤調味分毫不差，出菜速度在後廚名列前茅。', statCaps: { spd: 94, skill: 90, knowledge: 78, teamwork: 84 } },
-    '吳用': { nickname: '智多星', origin: '《水滸傳》', intro: '梁山軍師，足智多謀、博覽群書；精通各路古籍名菜配方與工序排程，能以巧勁補體力之不足。', statCaps: { spd: 74, skill: 82, knowledge: 98, teamwork: 94 } },
-    '盧俊義': { nickname: '玉麒麟', origin: '《水滸傳》', intro: '河北第一名士，棍棒天下無雙、氣度雍容；中秋燈謎顯真才，入廚後四維皆達絕頂，乃傳奇大廚。', statCaps: { spd: 100, skill: 100, knowledge: 100, teamwork: 100 } },
-    // ── 《紅樓夢》跑堂 (14) ──
-    '林黛玉': { nickname: '瀟湘妃子', origin: '《紅樓夢》', intro: '寄居榮府的詩詞奇才，品味孤高清雅；泡茶點香技藝絕佳，惟體質纖弱，不喜繁瑣庶務管理。', statCaps: { spd: 84, skill: 94, management: 72, teamwork: 76 } },
-    '賈寶玉': { nickname: '怡紅公子', origin: '《紅樓夢》', intro: '銜玉而生、溫潤多情，最善體貼賓客心意；與同僚相處融洽，能令雅座賓至如歸，惟無心算計經營。', statCaps: { spd: 84, skill: 82, management: 70, teamwork: 94 } },
-    '王熙鳳': { nickname: '鳳辣子', origin: '《紅樓夢》', intro: '榮國府總管管家，口齒伶俐、雷厲風行；控場調度與帳目管理冠絕前廳，獨步江湖的女強人。', statCaps: { spd: 92, skill: 86, management: 96, teamwork: 78 } },
-    '薛寶釵': { nickname: '蘅蕪君', origin: '《紅樓夢》', intro: '端莊大方、通達人情世故，深諳待客之道與持家理財；前廳管理與團隊協作皆屬上乘之材。', statCaps: { spd: 82, skill: 88, management: 94, teamwork: 92 } },
-    '晴雯': { nickname: '芙蓉仙子', origin: '《紅樓夢》', intro: '心靈手巧、性情率真剛烈，奉茶手勢靈動飄逸；速度與技藝天賦極高，惟脾氣直爽較不擅圓融協作。', statCaps: { spd: 94, skill: 92, management: 68, teamwork: 70 } },
-    '襲人': { nickname: '花解語', origin: '《紅樓夢》', intro: '溫柔賢淑、細心周到，處處為茶樓與賓客著想；團隊配合默契極高，是最可靠的前廳支柱。', statCaps: { spd: 82, skill: 84, management: 84, teamwork: 94 } },
-    '史湘雲': { nickname: '枕霞舊友', origin: '《紅樓夢》', intro: '豪爽活潑、醉臥芍藥茵的才女；腳程輕快、言笑晏晏，最能炒熱大堂氣氛，令食客流連忘返。', statCaps: { spd: 92, skill: 86, management: 74, teamwork: 88 } },
-    '紫鵑': { nickname: '慧心巧婢', origin: '《紅樓夢》', intro: '黛玉身邊最貼心的慧心侍女，察言觀色細膩入微；危機應對穩妥得體，深得挑剔茶客信賴。', statCaps: { spd: 84, skill: 86, management: 82, teamwork: 90 } },
-    '探春': { nickname: '蕉下客', origin: '《紅樓夢》', intro: '精明能幹、志向高遠，曾興利除弊整頓大觀園；管理天賦卓越，善於梳理堂口秩序與提升營收。', statCaps: { spd: 86, skill: 86, management: 94, teamwork: 86 } },
-    '迎春': { nickname: '二木頭', origin: '《紅樓夢》', intro: '溫順恬靜、與世無爭，待客和氣不急不躁；雖不擅快節奏搶單與強勢控場，仍能安穩照料雅座。', statCaps: { spd: 66, skill: 72, management: 60, teamwork: 78 } },
-    '惜春': { nickname: '藕榭居士', origin: '《紅樓夢》', intro: '孤介清高、擅長工筆丹青，對茶席擺設講究美感；技藝獨具匠心，惟性喜清靜，不愛繁雜交際。', statCaps: { spd: 74, skill: 88, management: 66, teamwork: 68 } },
-    '香菱': { nickname: '慕雅女史', origin: '《紅樓夢》', intro: '勤奮好學、癡迷吟詩品茗，雖歷經坎坷仍赤誠待人；勤能補拙，技藝與團隊成長空間頗為紮實。', statCaps: { spd: 80, skill: 86, management: 72, teamwork: 86 } },
-    '平兒': { nickname: '俏平兒', origin: '《紅樓夢》', intro: '王熙鳳得力助手，處事公道圓融、八面玲瓏；既懂高超管理手腕，又深得上下人心，全能賢才。', statCaps: { spd: 88, skill: 86, management: 92, teamwork: 92 } },
-    '賈元春': { nickname: '貴妃掌茶', origin: '《紅樓夢》', intro: '賢德貴妃親臨中秋雅集，儀態萬方、御賜茗禮冠絕京華；四維上限皆達滿值，乃傳世 SS 級前廳之首。', statCaps: { spd: 100, skill: 100, management: 100, teamwork: 100 } }
-  };
+  const ROSTER = window.TeahouseRoster || {};
+  const WATER_MARGIN_ALL = ROSTER.WATER_MARGIN_ALL || [];
+  const RED_CHAMBER_ALL = ROSTER.RED_CHAMBER_ALL || [];
+  const WATER_MARGIN_POOL = ROSTER.WATER_MARGIN_POOL || [];
+  const WATER_MARGIN_INMATES = ROSTER.WATER_MARGIN_INMATES || [];
+  const RED_CHAMBER_POOL = ROSTER.RED_CHAMBER_POOL || [];
+  const RED_CHAMBER_RECRUITS = ROSTER.RED_CHAMBER_RECRUITS || [];
+  const STAFF_PROFILES = ROSTER.STAFF_PROFILES || {};
 
   function getStaffProfile(member) {
     const m = member || {};
@@ -325,7 +289,9 @@
         { id: 'porcelain', supplier: '景德鎮茶器坊', rank: 'S', unlockRank: 'S', name: '青花名瓷茶具', cost: 2400, ambience: 30, scoreBonus: 40, bought: false, upgraded: false, upgradeName: '', upgradeAmbience: 0 }
       ],
       wantedBoard: createInitialWantedBoard(),
+      guildOffer: null,
       kitchenEquipment: createInitialKitchenEquipment(),
+      equipmentUpgradesByRank: {},
       menu: [
         { id: 'd8', name: '清炒時蔬', rank: 'F', cat: 'plant', ingredients: ['plant'], complexity: '簡易快炒', price: 82, level: 1, unlocked: true, enabled: true, sold: 0 },
         { id: 'd7', name: '麻婆豆腐', rank: 'F', cat: 'plant', ingredients: ['plant', 'spice'], complexity: '家常辣炒', price: 102, level: 1, unlocked: true, enabled: true, sold: 0 },
@@ -365,13 +331,13 @@
         ssWaiterHired: false
       },
       chefs: [
-        { id: 'c1', name: '魯智深', profileKey: '魯智深', role: 'chef', level: 1, stats: { spd: 24, skill: 32, knowledge: 22, teamwork: 28 }, salary: 310, exp: 0 },
-        { id: 'c2', name: '武松', profileKey: '武松', role: 'chef', level: 1, stats: { spd: 28, skill: 35, knowledge: 18, teamwork: 24 }, salary: 310, exp: 0 }
+        { id: 'c1', name: '白勝', profileKey: '白勝', role: 'chef', level: 1, stats: { spd: 18, skill: 20, knowledge: 14, teamwork: 18 }, salary: 260, exp: 0 },
+        { id: 'c2', name: '王定六', profileKey: '王定六', role: 'chef', level: 1, stats: { spd: 22, skill: 18, knowledge: 14, teamwork: 16 }, salary: 260, exp: 0 }
       ],
       waiters: [
-        { id: 'w1', name: '林黛玉', profileKey: '林黛玉', role: 'waiter', level: 1, stats: { spd: 32, skill: 28, management: 22, teamwork: 24 }, salary: 270, exp: 0 },
-        { id: 'w2', name: '賈寶玉', profileKey: '賈寶玉', role: 'waiter', level: 1, stats: { spd: 30, skill: 24, management: 26, teamwork: 30 }, salary: 270, exp: 0 },
-        { id: 'w3', name: '王熙鳳', profileKey: '王熙鳳', role: 'waiter', level: 1, stats: { spd: 36, skill: 30, management: 40, teamwork: 26 }, salary: 270, exp: 0 }
+        { id: 'w1', name: '小紅', profileKey: '小紅', role: 'waiter', level: 1, stats: { spd: 20, skill: 18, management: 16, teamwork: 18 }, salary: 220, exp: 0 },
+        { id: 'w2', name: '秋紋', profileKey: '秋紋', role: 'waiter', level: 1, stats: { spd: 18, skill: 20, management: 14, teamwork: 20 }, salary: 220, exp: 0 },
+        { id: 'w3', name: '麝月', profileKey: '麝月', role: 'waiter', level: 1, stats: { spd: 18, skill: 18, management: 18, teamwork: 20 }, salary: 220, exp: 0 }
       ],
       eventLog: ['茶樓開張，歡迎掌櫃蒞臨。'],
       lastSavedAt: null,
@@ -416,11 +382,23 @@
 
   function createInitialKitchenEquipment() {
     return [
-      { id: 'stove', icon: '🔥', name: '磚砌猛火灶', category: '灶具', level: 1, maxLevel: KITCHEN_EQUIPMENT_MAX_LEVEL, baseCost: 450, desc: '強化灶火熱力，縮短每道菜品烹調時間（每級 -7% 烹調時間）。' },
-      { id: 'wok', icon: '🍳', name: '玄鐵大炒鍋', category: '鍋具', level: 1, maxLevel: KITCHEN_EQUIPMENT_MAX_LEVEL, baseCost: 520, desc: '鍋氣醇厚均勻，提升堂食菜品收益（每級 +4% 售價加成）。' },
-      { id: 'cleaver', icon: '🔪', name: '精鋼片菜刀', category: '刀工案板', level: 1, maxLevel: KITCHEN_EQUIPMENT_MAX_LEVEL, baseCost: 400, desc: '切配俐落迅速，加快備料出菜節奏（每級 -5% 烹調時間）。' },
-      { id: 'pantry', icon: '🧊', name: '冰窖保鮮櫃', category: '儲鮮設備', level: 1, maxLevel: KITCHEN_EQUIPMENT_MAX_LEVEL, baseCost: 480, desc: '鎖住食材鮮度，額外提升菜品鮮美收益（每級 +3% 售價加成）。' }
+      { id: 'stove', icon: '🔥', name: '磚砌猛火灶', category: '灶具', level: 1, maxLevel: KITCHEN_EQUIPMENT_MAX_LEVEL, baseCost: 450, desc: '強化灶火熱力，縮短每道菜品烹調時間（每級 -4% 烹調時間）。' },
+      { id: 'wok', icon: '🍳', name: '玄鐵大炒鍋', category: '鍋具', level: 1, maxLevel: KITCHEN_EQUIPMENT_MAX_LEVEL, baseCost: 520, desc: '鍋氣醇厚均勻，提升堂食菜品收益（每級 +3% 售價加成）。' },
+      { id: 'cleaver', icon: '🔪', name: '精鋼片菜刀', category: '刀工案板', level: 1, maxLevel: KITCHEN_EQUIPMENT_MAX_LEVEL, baseCost: 400, desc: '切配俐落迅速，加快備料出菜節奏（每級 -3% 烹調時間）。' },
+      { id: 'pantry', icon: '🧊', name: '冰窖保鮮櫃', category: '儲鮮設備', level: 1, maxLevel: KITCHEN_EQUIPMENT_MAX_LEVEL, baseCost: 480, desc: '鎖住食材鮮度，額外提升菜品鮮美收益（每級 +2% 售價加成）。' }
     ];
+  }
+
+  function getEquipmentUpgradeStats() {
+    if (!state.equipmentUpgradesByRank || typeof state.equipmentUpgradesByRank !== 'object') {
+      state.equipmentUpgradesByRank = {};
+    }
+    const used = Math.max(0, Math.min(KITCHEN_EQUIP_UPGRADES_PER_RANK, Math.floor(Number(state.equipmentUpgradesByRank[state.restClass]) || 0)));
+    return {
+      usedThisRank: used,
+      maxPerRank: KITCHEN_EQUIP_UPGRADES_PER_RANK,
+      remainingThisRank: Math.max(0, KITCHEN_EQUIP_UPGRADES_PER_RANK - used)
+    };
   }
 
   function getKitchenEquipmentUpgradeCost(eq) {
@@ -435,7 +413,7 @@
     const cleaver = list.find(function (e) { return e.id === 'cleaver'; });
     const stoveLv = Math.max(1, Number(stove && stove.level) || 1);
     const cleaverLv = Math.max(1, Number(cleaver && cleaver.level) || 1);
-    return Math.max(0.5, 1 - (stoveLv - 1) * 0.07 - (cleaverLv - 1) * 0.05);
+    return Math.max(0.4, 1 - (stoveLv - 1) * 0.04 - (cleaverLv - 1) * 0.03);
   }
 
   function getKitchenQualityMult() {
@@ -444,7 +422,42 @@
     const pantry = list.find(function (e) { return e.id === 'pantry'; });
     const wokLv = Math.max(1, Number(wok && wok.level) || 1);
     const pantryLv = Math.max(1, Number(pantry && pantry.level) || 1);
-    return 1 + (wokLv - 1) * 0.04 + (pantryLv - 1) * 0.03;
+    return 1 + (wokLv - 1) * 0.03 + (pantryLv - 1) * 0.02;
+  }
+
+  function pickRandomSample(arr, count) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy.slice(0, Math.max(0, count));
+  }
+
+  function createMonthlyGuildOffer(month, chefsList, waitersList) {
+    const curChefs = Array.isArray(chefsList) ? chefsList : [];
+    const curWaiters = Array.isArray(waitersList) ? waitersList : [];
+    const availWaiters = RED_CHAMBER_RECRUITS.filter(function (rec) {
+      return !curWaiters.some(function (w) { return w.profileKey === rec.name || w.name === rec.name; });
+    }).map(function (rec) { return rec.name; });
+    const availChefs = WATER_MARGIN_INMATES.filter(function (inm) {
+      return !curChefs.some(function (c) { return c.profileKey === inm.name || c.name === inm.name; });
+    }).map(function (inm) { return inm.name; });
+    return {
+      month: Math.max(1, Math.floor(Number(month) || 1)),
+      waiters: pickRandomSample(availWaiters, GUILD_MONTHLY_CANDIDATES),
+      chefs: pickRandomSample(availChefs, GUILD_MONTHLY_CANDIDATES)
+    };
+  }
+
+  function ensureMonthlyGuildOffer() {
+    const curMonth = Math.max(1, Math.floor(Number(state.month) || 1));
+    if (!state.guildOffer || typeof state.guildOffer !== 'object' || Number(state.guildOffer.month) !== curMonth) {
+      state.guildOffer = createMonthlyGuildOffer(curMonth, state.chefs, state.waiters);
+    }
+    return state.guildOffer;
   }
 
   function createInitialWantedBoard() {
@@ -821,6 +834,25 @@
             defeats: defeats,
             claimedIds: claimedIds
           };
+        } else if (key === 'guildOffer') {
+          const go = (parsed.guildOffer && typeof parsed.guildOffer === 'object') ? parsed.guildOffer : null;
+          if (go && isFinite(Number(go.month))) {
+            const validW = RED_CHAMBER_RECRUITS.map(function (r) { return r.name; });
+            const validC = WATER_MARGIN_INMATES.map(function (c) { return c.name; });
+            const wList = Array.isArray(go.waiters)
+              ? go.waiters.filter(function (n, idx, arr) { return validW.indexOf(n) !== -1 && arr.indexOf(n) === idx; }).slice(0, GUILD_MONTHLY_CANDIDATES)
+              : [];
+            const cList = Array.isArray(go.chefs)
+              ? go.chefs.filter(function (n, idx, arr) { return validC.indexOf(n) !== -1 && arr.indexOf(n) === idx; }).slice(0, GUILD_MONTHLY_CANDIDATES)
+              : [];
+            state.guildOffer = {
+              month: Math.max(1, Math.floor(Number(go.month))),
+              waiters: wList,
+              chefs: cList
+            };
+          } else {
+            state.guildOffer = null;
+          }
         } else if (key === 'kitchenEquipment' && Array.isArray(parsed.kitchenEquipment)) {
           const byId = {};
           parsed.kitchenEquipment.forEach(function (item) {
@@ -830,9 +862,21 @@
             const saved = byId[def.id];
             const lv = saved ? Math.floor(Number(saved.level) || 1) : def.level;
             return Object.assign({}, def, {
-              level: Math.max(1, Math.min(def.maxLevel, lv))
+              level: Math.max(1, Math.min(KITCHEN_EQUIPMENT_MAX_LEVEL, lv)),
+              maxLevel: KITCHEN_EQUIPMENT_MAX_LEVEL
             });
           });
+        } else if (key === 'equipmentUpgradesByRank') {
+          const cleanEqUses = {};
+          if (parsed.equipmentUpgradesByRank && typeof parsed.equipmentUpgradesByRank === 'object') {
+            RANKS.forEach(function (rk) {
+              const u = Number(parsed.equipmentUpgradesByRank[rk]);
+              if (isFinite(u) && u > 0) {
+                cleanEqUses[rk] = Math.min(KITCHEN_EQUIP_UPGRADES_PER_RANK, Math.floor(u));
+              }
+            });
+          }
+          state.equipmentUpgradesByRank = cleanEqUses;
         } else if (key === 'menu' && Array.isArray(parsed.menu)) {
           const byId = {};
           parsed.menu.forEach(function (d) {
@@ -1020,6 +1064,10 @@
     CLASS_LIMITS: CLASS_LIMITS,
     DISH_MAX_LEVEL: DISH_MAX_LEVEL,
     KITCHEN_EQUIPMENT_MAX_LEVEL: KITCHEN_EQUIPMENT_MAX_LEVEL,
+    KITCHEN_EQUIP_UPGRADES_PER_RANK: KITCHEN_EQUIP_UPGRADES_PER_RANK,
+    GUILD_MONTHLY_CANDIDATES: GUILD_MONTHLY_CANDIDATES,
+    ensureMonthlyGuildOffer: ensureMonthlyGuildOffer,
+    getEquipmentUpgradeStats: getEquipmentUpgradeStats,
     getKitchenEquipmentUpgradeCost: getKitchenEquipmentUpgradeCost,
     getKitchenCookSpeedMult: getKitchenCookSpeedMult,
     getKitchenQualityMult: getKitchenQualityMult,
@@ -1054,9 +1102,12 @@
     ING_KEYS: ING_KEYS,
     ING_LABELS: ING_LABELS,
     SPEED_MODES: SPEED_MODES,
+    WATER_MARGIN_ALL: WATER_MARGIN_ALL,
+    RED_CHAMBER_ALL: RED_CHAMBER_ALL,
     WATER_MARGIN_POOL: WATER_MARGIN_POOL,
     WATER_MARGIN_INMATES: WATER_MARGIN_INMATES,
     RED_CHAMBER_POOL: RED_CHAMBER_POOL,
+    RED_CHAMBER_RECRUITS: RED_CHAMBER_RECRUITS,
     STAFF_PROFILES: STAFF_PROFILES,
     getStaffProfile: getStaffProfile,
     RANDOM_EVENTS: RANDOM_EVENTS,
