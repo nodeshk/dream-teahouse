@@ -23,6 +23,104 @@
   const DISH_MAX_LEVEL = 10;
   const KITCHEN_EQUIPMENT_MAX_LEVEL = 10;
   const KITCHEN_EQUIP_UPGRADES_PER_RANK = 2;
+  const KITCHEN_ROLE_KEYS = ['wok', 'prep', 'sauce', 'pass'];
+  const KITCHEN_ROLES = {
+    wok: {
+      id: 'wok',
+      name: '炒鍋',
+      icon: '🔥',
+      primaryStat: 'skill',
+      secondaryStat: 'spd',
+      statLabel: '技藝 / 速度',
+      desc: '掌管猛火快炒、嗆鍋與主菜收汁，核心影響烹調速度。'
+    },
+    prep: {
+      id: 'prep',
+      name: '執碼',
+      icon: '🔪',
+      primaryStat: 'spd',
+      secondaryStat: 'skill',
+      statLabel: '速度 / 技藝',
+      desc: '負責洗切配料、刀工切片與醃製備料，大幅縮短前置時間。'
+    },
+    sauce: {
+      id: 'sauce',
+      name: '打荷',
+      icon: '🏺',
+      primaryStat: 'knowledge',
+      secondaryStat: 'skill',
+      statLabel: '學識 / 技藝',
+      desc: '專司高湯慢燉、醬料調配與香料掌控，複雜名菜必備崗位。'
+    },
+    pass: {
+      id: 'pass',
+      name: '傳菜口',
+      icon: '🛎️',
+      primaryStat: 'teamwork',
+      secondaryStat: 'spd',
+      statLabel: '團隊 / 速度',
+      desc: '掌理擺盤出餐與喊單交接，直接加速跑堂取菜與上菜速度。'
+    }
+  };
+  const KITCHEN_ROLE_SEATS = {
+    F: { wok: 2, prep: 1, sauce: 1, pass: 1 },
+    E: { wok: 2, prep: 2, sauce: 1, pass: 1 },
+    D: { wok: 2, prep: 2, sauce: 2, pass: 1 },
+    C: { wok: 2, prep: 2, sauce: 2, pass: 2 },
+    B: { wok: 3, prep: 2, sauce: 2, pass: 2 },
+    A: { wok: 3, prep: 3, sauce: 2, pass: 2 },
+    S: { wok: 3, prep: 3, sauce: 3, pass: 2 },
+    SS: { wok: 4, prep: 3, sauce: 3, pass: 3 }
+  };
+  const WAITER_ROLE_KEYS = ['greet', 'serve', 'tea', 'cashier'];
+  const WAITER_ROLES = {
+    greet: {
+      id: 'greet',
+      name: '迎賓知客',
+      icon: '👋',
+      primaryStat: 'teamwork',
+      secondaryStat: 'management',
+      statLabel: '團隊 / 管理',
+      desc: '招呼入座並協助點菜，提升點單速度與賓客耐心。'
+    },
+    serve: {
+      id: 'serve',
+      name: '跑堂端菜',
+      icon: '🍵',
+      primaryStat: 'spd',
+      secondaryStat: 'skill',
+      statLabel: '速度 / 技藝',
+      desc: '專責傳遞菜餚，直接加速取菜與上菜服務速度。'
+    },
+    tea: {
+      id: 'tea',
+      name: '茶藝奉茶',
+      icon: '🫖',
+      primaryStat: 'skill',
+      secondaryStat: 'teamwork',
+      statLabel: '技藝 / 團隊',
+      desc: '斟茶侍席舒緩客情，全面加成點單、端菜速度與耐心。'
+    },
+    cashier: {
+      id: 'cashier',
+      name: '帳房收銀',
+      icon: '🧮',
+      primaryStat: 'management',
+      secondaryStat: 'spd',
+      statLabel: '管理 / 速度',
+      desc: '結算銀兩與清理桌面，直接加速結帳翻桌效率。'
+    }
+  };
+  const WAITER_ROLE_SEATS = {
+    F: { greet: 1, serve: 2, tea: 1, cashier: 1 },
+    E: { greet: 2, serve: 2, tea: 1, cashier: 1 },
+    D: { greet: 2, serve: 2, tea: 2, cashier: 1 },
+    C: { greet: 2, serve: 3, tea: 2, cashier: 2 },
+    B: { greet: 2, serve: 3, tea: 2, cashier: 2 },
+    A: { greet: 3, serve: 3, tea: 2, cashier: 2 },
+    S: { greet: 3, serve: 4, tea: 3, cashier: 2 },
+    SS: { greet: 3, serve: 4, tea: 3, cashier: 3 }
+  };
   const GUILD_MONTHLY_CANDIDATES = 3;
   const WEEK_DURATION_SEC = 18;
   const FARM_TOTAL_PLOTS = 36;
@@ -213,8 +311,8 @@
     const base = key
       ? STAFF_PROFILES[key]
       : (m.role === 'chef'
-          ? { nickname: '梁山新秀', origin: '《水滸傳》', intro: '慕名投奔茶樓的江湖好漢，勤練火候與刀工，誓要在京師食界闖出名堂。', statCaps: { spd: 80, skill: 82, knowledge: 74, teamwork: 80 } }
-          : { nickname: '大觀新秀', origin: '《紅樓夢》', intro: '出身書香門第的茶樓新進跑堂，溫文有禮、手腳麻利，正虛心磨練茶藝與堂口禮數。', statCaps: { spd: 82, skill: 80, management: 78, teamwork: 82 } });
+          ? { nickname: '梁山新秀', origin: '《水滸傳》', gender: 'M', intro: '慕名投奔茶樓的江湖好漢，勤練火候與刀工，誓要在九龍城食界闖出名堂。', statCaps: { spd: 80, skill: 82, knowledge: 74, teamwork: 80 } }
+          : { nickname: '大觀新秀', origin: '《紅樓夢》', gender: 'F', intro: '出身書香門第的茶樓新進跑堂，溫文有禮、手腳麻利，正虛心磨練茶藝與堂口禮數。', statCaps: { spd: 82, skill: 80, management: 78, teamwork: 82 } });
     const statCaps = Object.assign({}, base.statCaps);
     if (m.stats && typeof m.stats === 'object') {
       Object.keys(m.stats).forEach(function (k) {
@@ -227,6 +325,7 @@
       key: key || m.name || '',
       nickname: base.nickname,
       origin: base.origin,
+      gender: base.gender || (m.role === 'chef' ? 'M' : 'F'),
       intro: base.intro,
       statCaps: statCaps,
       maxRank: calcRank(statCaps)
@@ -331,16 +430,16 @@
       kitchenEquipment: createInitialKitchenEquipment(),
       equipmentUpgradesByRank: {},
       menu: [
-        { id: 'd8', name: '清炒時蔬', rank: 'F', cat: 'plant', ingredients: ['plant'], complexity: '簡易快炒', price: 82, level: 1, unlocked: true, enabled: true, sold: 0 },
-        { id: 'd7', name: '麻婆豆腐', rank: 'F', cat: 'plant', ingredients: ['plant', 'spice'], complexity: '家常辣炒', price: 102, level: 1, unlocked: true, enabled: true, sold: 0 },
-        { id: 'd4', name: '糖醋排骨', rank: 'E', cat: 'pig', ingredients: ['pig', 'spice'], complexity: '掛糊收汁', price: 132, level: 1, unlocked: false, enabled: false, sold: 0 },
-        { id: 'd3', name: '東坡肉', rank: 'D', cat: 'pig', ingredients: ['pig', 'plant', 'spice'], complexity: '文火慢燉', price: 158, level: 1, unlocked: false, enabled: false, sold: 0 },
-        { id: 'd9', name: '椒麻口水雞', rank: 'C', cat: 'spice', ingredients: ['spice', 'plant'], complexity: '秘製淋汁', price: 162, level: 1, unlocked: false, enabled: false, sold: 0 },
-        { id: 'd5', name: '紅燒牛肉麵', rank: 'C', cat: 'cow', ingredients: ['cow', 'plant', 'spice'], complexity: '熬湯紅燒', price: 178, level: 1, unlocked: false, enabled: false, sold: 0 },
-        { id: 'd6', name: '蔥爆牛肉', rank: 'B', cat: 'cow', ingredients: ['cow', 'plant', 'spice'], complexity: '猛火搶鍋', price: 195, level: 1, unlocked: false, enabled: false, sold: 0 },
-        { id: 'd1', name: '西湖醋魚', rank: 'A', cat: 'fish', ingredients: ['fish', 'plant', 'spice'], complexity: '精準控火', price: 220, level: 1, unlocked: false, enabled: false, sold: 0 },
-        { id: 'd2', name: '水煮魚', rank: 'S', cat: 'fish', ingredients: ['fish', 'plant', 'spice', 'pig'], complexity: '熱油熗鍋', price: 255, level: 1, unlocked: false, enabled: false, sold: 0 },
-        { id: 'd10', name: '十三香小龍蝦', rank: 'SS', cat: 'spice', ingredients: ['fish', 'spice', 'plant', 'pig', 'cow'], complexity: '皇家秘製', price: 320, level: 1, unlocked: false, enabled: false, sold: 0 }
+        { id: 'd8', name: '清炒時蔬', rank: 'F', cat: 'plant', ingredients: ['plant'], requiredRoles: ['wok'], complexity: '簡易快炒', price: 82, level: 1, unlocked: true, enabled: true, sold: 0 },
+        { id: 'd7', name: '麻婆豆腐', rank: 'F', cat: 'plant', ingredients: ['plant', 'spice'], requiredRoles: ['wok', 'prep'], complexity: '家常辣炒', price: 102, level: 1, unlocked: true, enabled: true, sold: 0 },
+        { id: 'd4', name: '糖醋排骨', rank: 'E', cat: 'pig', ingredients: ['pig', 'spice'], requiredRoles: ['wok', 'prep'], complexity: '掛糊收汁', price: 132, level: 1, unlocked: false, enabled: false, sold: 0 },
+        { id: 'd3', name: '東坡肉', rank: 'D', cat: 'pig', ingredients: ['pig', 'plant', 'spice'], requiredRoles: ['wok', 'sauce'], complexity: '文火慢燉', price: 158, level: 1, unlocked: false, enabled: false, sold: 0 },
+        { id: 'd9', name: '椒麻口水雞', rank: 'C', cat: 'spice', ingredients: ['spice', 'plant'], requiredRoles: ['prep', 'sauce'], complexity: '秘製淋汁', price: 162, level: 1, unlocked: false, enabled: false, sold: 0 },
+        { id: 'd5', name: '紅燒牛肉麵', rank: 'C', cat: 'cow', ingredients: ['cow', 'plant', 'spice'], requiredRoles: ['wok', 'prep', 'sauce'], complexity: '熬湯紅燒', price: 178, level: 1, unlocked: false, enabled: false, sold: 0 },
+        { id: 'd6', name: '蔥爆牛肉', rank: 'B', cat: 'cow', ingredients: ['cow', 'plant', 'spice'], requiredRoles: ['wok', 'prep', 'pass'], complexity: '猛火搶鍋', price: 195, level: 1, unlocked: false, enabled: false, sold: 0 },
+        { id: 'd1', name: '西湖醋魚', rank: 'A', cat: 'fish', ingredients: ['fish', 'plant', 'spice'], requiredRoles: ['wok', 'prep', 'sauce'], complexity: '精準控火', price: 220, level: 1, unlocked: false, enabled: false, sold: 0 },
+        { id: 'd2', name: '水煮魚', rank: 'S', cat: 'fish', ingredients: ['fish', 'plant', 'spice', 'pig'], requiredRoles: ['wok', 'prep', 'sauce', 'pass'], complexity: '熱油熗鍋', price: 255, level: 1, unlocked: false, enabled: false, sold: 0 },
+        { id: 'd10', name: '十三香小龍蝦', rank: 'SS', cat: 'spice', ingredients: ['fish', 'spice', 'plant', 'pig', 'cow'], requiredRoles: ['wok', 'prep', 'sauce', 'pass'], complexity: '皇家秘製', price: 320, level: 1, unlocked: false, enabled: false, sold: 0 }
       ],
       farm: {
         plots: createInitialFarmPlots()
@@ -371,13 +470,13 @@
         poetryTickets: 0
       },
       chefs: [
-        { id: 'c1', name: '白勝', profileKey: '白勝', role: 'chef', level: 1, stats: { spd: 18, skill: 20, knowledge: 14, teamwork: 18 }, salary: 260, exp: 0 },
-        { id: 'c2', name: '王定六', profileKey: '王定六', role: 'chef', level: 1, stats: { spd: 22, skill: 18, knowledge: 14, teamwork: 16 }, salary: 260, exp: 0 }
+        { id: 'c1', name: '白勝', profileKey: '白勝', role: 'chef', kitchenRole: 'wok', level: 1, stats: { spd: 18, skill: 20, knowledge: 14, teamwork: 18 }, salary: 260, exp: 0 },
+        { id: 'c2', name: '王定六', profileKey: '王定六', role: 'chef', kitchenRole: 'prep', level: 1, stats: { spd: 22, skill: 18, knowledge: 14, teamwork: 16 }, salary: 260, exp: 0 }
       ],
       waiters: [
-        { id: 'w1', name: '傻大姐', profileKey: '傻大姐', role: 'waiter', level: 1, stats: { spd: 20, skill: 16, management: 12, teamwork: 22 }, salary: 220, exp: 0 },
-        { id: 'w2', name: '墜兒', profileKey: '墜兒', role: 'waiter', level: 1, stats: { spd: 24, skill: 18, management: 14, teamwork: 16 }, salary: 220, exp: 0 },
-        { id: 'w3', name: '焦大', profileKey: '焦大', role: 'waiter', level: 1, stats: { spd: 20, skill: 18, management: 16, teamwork: 20 }, salary: 220, exp: 0 }
+        { id: 'w1', name: '傻大姐', profileKey: '傻大姐', role: 'waiter', waiterRole: 'greet', level: 1, stats: { spd: 20, skill: 16, management: 12, teamwork: 22 }, salary: 220, exp: 0 },
+        { id: 'w2', name: '墜兒', profileKey: '墜兒', role: 'waiter', waiterRole: 'serve', level: 1, stats: { spd: 24, skill: 18, management: 14, teamwork: 16 }, salary: 220, exp: 0 },
+        { id: 'w3', name: '焦大', profileKey: '焦大', role: 'waiter', waiterRole: 'cashier', level: 1, stats: { spd: 20, skill: 18, management: 16, teamwork: 20 }, salary: 220, exp: 0 }
       ],
       eventLog: ['茶樓開張，歡迎掌櫃蒞臨。'],
       lastSavedAt: null,
@@ -463,6 +562,297 @@
     const wokLv = Math.max(1, Number(wok && wok.level) || 1);
     const pantryLv = Math.max(1, Number(pantry && pantry.level) || 1);
     return 1 + (wokLv - 1) * 0.03 + (pantryLv - 1) * 0.02;
+  }
+
+  function getKitchenRoleSeats(rank) {
+    return KITCHEN_ROLE_SEATS[rank || state.restClass] || KITCHEN_ROLE_SEATS.F;
+  }
+
+  function getChefRoleScore(chef, roleId) {
+    const role = KITCHEN_ROLES[roleId];
+    if (!chef || !role || !chef.stats) return 0;
+    const p = Math.max(0, Math.min(100, Number(chef.stats[role.primaryStat]) || 0));
+    const s = Math.max(0, Math.min(100, Number(chef.stats[role.secondaryStat]) || 0));
+    return p * 0.65 + s * 0.35;
+  }
+
+  function getKitchenRoleCounts(excludeChefId) {
+    const counts = { wok: 0, prep: 0, sauce: 0, pass: 0 };
+    (Array.isArray(state.chefs) ? state.chefs : []).forEach(function (c) {
+      if (!c || (excludeChefId && c.id === excludeChefId)) return;
+      if (counts[c.kitchenRole] !== undefined) counts[c.kitchenRole] += 1;
+    });
+    return counts;
+  }
+
+  function pickBestKitchenRoleForChef(chef, seats, counts) {
+    const useSeats = seats || getKitchenRoleSeats(state.restClass);
+    const useCounts = counts || getKitchenRoleCounts(chef && chef.id);
+    const openRoles = KITCHEN_ROLE_KEYS.filter(function (rk) {
+      return (useCounts[rk] || 0) < (useSeats[rk] || 1);
+    });
+    if (!openRoles.length) return 'wok';
+    const emptyOpen = openRoles.filter(function (rk) { return (useCounts[rk] || 0) === 0; });
+    const pool = emptyOpen.length ? emptyOpen : openRoles;
+    let bestRole = pool[0];
+    let bestScore = -1;
+    pool.forEach(function (rk) {
+      const sc = getChefRoleScore(chef, rk);
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestRole = rk;
+      }
+    });
+    return bestRole;
+  }
+
+  function ensureChefKitchenRoles() {
+    if (!Array.isArray(state.chefs)) return;
+    const seats = getKitchenRoleSeats(state.restClass);
+    const counts = { wok: 0, prep: 0, sauce: 0, pass: 0 };
+    const needAssign = [];
+    state.chefs.forEach(function (c) {
+      if (!c) return;
+      const rk = c.kitchenRole;
+      if (rk && KITCHEN_ROLES[rk] && counts[rk] < (seats[rk] || 1)) {
+        counts[rk] += 1;
+      } else {
+        c.kitchenRole = '';
+        needAssign.push(c);
+      }
+    });
+    needAssign.forEach(function (c) {
+      const picked = pickBestKitchenRoleForChef(c, seats, counts);
+      c.kitchenRole = picked;
+      counts[picked] = (counts[picked] || 0) + 1;
+    });
+  }
+
+  function setChefKitchenRole(chefId, roleId) {
+    if (!KITCHEN_ROLES[roleId]) return { ok: false, reason: '無效的後廚崗位。' };
+    ensureChefKitchenRoles();
+    const chef = (Array.isArray(state.chefs) ? state.chefs : []).find(function (c) { return c.id === chefId; });
+    if (!chef) return { ok: false, reason: '找不到指定廚師。' };
+    if (chef.kitchenRole === roleId) return { ok: true, unchanged: true, chef: chef, role: KITCHEN_ROLES[roleId] };
+    const seats = getKitchenRoleSeats(state.restClass);
+    const counts = getKitchenRoleCounts(chef.id);
+    if ((counts[roleId] || 0) >= (seats[roleId] || 1)) {
+      return { ok: false, reason: '「' + KITCHEN_ROLES[roleId].name + '」席位已滿（' + counts[roleId] + '/' + seats[roleId] + '），請先調動其他廚師或晉升茶樓等級。' };
+    }
+    chef.kitchenRole = roleId;
+    return { ok: true, chef: chef, role: KITCHEN_ROLES[roleId] };
+  }
+
+  function getDishRequiredRoles(dish) {
+    if (dish && Array.isArray(dish.requiredRoles) && dish.requiredRoles.length) {
+      const clean = dish.requiredRoles.filter(function (rk, idx, arr) {
+        return Boolean(KITCHEN_ROLES[rk]) && arr.indexOf(rk) === idx;
+      });
+      if (clean.length) return clean;
+    }
+    return ['wok'];
+  }
+
+  function getDishCookSpeedInfo(dish) {
+    ensureChefKitchenRoles();
+    const req = getDishRequiredRoles(dish);
+    const missingRoles = [];
+    let effSum = 0;
+    req.forEach(function (rk) {
+      const assigned = (Array.isArray(state.chefs) ? state.chefs : [])
+        .filter(function (c) { return c && c.kitchenRole === rk; })
+        .sort(function (a, b) { return getChefRoleScore(b, rk) - getChefRoleScore(a, rk); });
+      if (!assigned.length) {
+        missingRoles.push(rk);
+        effSum += 0.45;
+      } else {
+        let roleEff = 0.85 + (getChefRoleScore(assigned[0], rk) / 100) * 0.55;
+        for (let i = 1; i < assigned.length; i++) {
+          roleEff += 0.25 + (getChefRoleScore(assigned[i], rk) / 100) * 0.15;
+        }
+        effSum += roleEff;
+      }
+    });
+    const rawFactor = req.length ? (effSum / req.length) : 1;
+    const stationFactor = Math.max(0.40, Math.min(2.20, rawFactor));
+    const equipMult = getKitchenCookSpeedMult();
+    const durationMult = Math.max(0.32, Math.min(2.25, equipMult / stationFactor));
+    return {
+      requiredRoles: req,
+      missingRoles: missingRoles,
+      coveredCount: req.length - missingRoles.length,
+      totalRequired: req.length,
+      stationFactor: stationFactor,
+      durationMult: durationMult,
+      speedPct: Math.round((1 / durationMult) * 100)
+    };
+  }
+
+  function getKitchenDeliverySpeedMult(dish) {
+    ensureChefKitchenRoles();
+    const chefs = Array.isArray(state.chefs) ? state.chefs : [];
+    const passChefs = chefs.filter(function (c) { return c && c.kitchenRole === 'pass'; });
+    let mult = 1;
+    if (passChefs.length > 0) {
+      passChefs.forEach(function (c) {
+        mult += 0.16 + (getChefRoleScore(c, 'pass') / 100) * 0.20;
+      });
+    } else {
+      const avgTw = chefs.length
+        ? chefs.reduce(function (sum, c) { return sum + (Number(c && c.stats && c.stats.teamwork) || 0); }, 0) / chefs.length
+        : 20;
+      mult = 0.94 + (avgTw / 100) * 0.10;
+      if (dish && getDishRequiredRoles(dish).indexOf('pass') !== -1) {
+        mult *= 0.78;
+      }
+    }
+    return Math.max(0.70, Math.min(1.85, mult));
+  }
+
+  function getKitchenOverviewStats() {
+    ensureChefKitchenRoles();
+    const seats = getKitchenRoleSeats(state.restClass);
+    const counts = getKitchenRoleCounts();
+    const deliveryMult = getKitchenDeliverySpeedMult(null);
+    const enabledDishes = (Array.isArray(state.menu) ? state.menu : []).filter(function (d) { return d.unlocked && d.enabled; });
+    let sumCookPct = 0;
+    let coveredDishes = 0;
+    enabledDishes.forEach(function (d) {
+      const info = getDishCookSpeedInfo(d);
+      sumCookPct += info.speedPct;
+      if (info.missingRoles.length === 0) coveredDishes += 1;
+    });
+    return {
+      seats: seats,
+      counts: counts,
+      deliveryMult: deliveryMult,
+      deliveryPct: Math.round(deliveryMult * 100),
+      avgCookPct: enabledDishes.length ? Math.round(sumCookPct / enabledDishes.length) : 100,
+      coveredDishes: coveredDishes,
+      enabledDishes: enabledDishes.length
+    };
+  }
+
+  function getWaiterRoleSeats(rank) {
+    return WAITER_ROLE_SEATS[rank || state.restClass] || WAITER_ROLE_SEATS.F;
+  }
+
+  function getWaiterRoleScore(waiter, roleId) {
+    const role = WAITER_ROLES[roleId];
+    if (!waiter || !role || !waiter.stats) return 0;
+    const p = Math.max(0, Math.min(100, Number(waiter.stats[role.primaryStat]) || 0));
+    const s = Math.max(0, Math.min(100, Number(waiter.stats[role.secondaryStat]) || 0));
+    return p * 0.65 + s * 0.35;
+  }
+
+  function getWaiterRoleCounts(excludeWaiterId) {
+    const counts = { greet: 0, serve: 0, tea: 0, cashier: 0 };
+    (Array.isArray(state.waiters) ? state.waiters : []).forEach(function (w) {
+      if (!w || (excludeWaiterId && w.id === excludeWaiterId)) return;
+      if (counts[w.waiterRole] !== undefined) counts[w.waiterRole] += 1;
+    });
+    return counts;
+  }
+
+  function pickBestWaiterRoleForStaff(waiter, seats, counts) {
+    const useSeats = seats || getWaiterRoleSeats(state.restClass);
+    const useCounts = counts || getWaiterRoleCounts(waiter && waiter.id);
+    const openRoles = WAITER_ROLE_KEYS.filter(function (rk) {
+      return (useCounts[rk] || 0) < (useSeats[rk] || 1);
+    });
+    if (!openRoles.length) return 'serve';
+    const emptyOpen = openRoles.filter(function (rk) { return (useCounts[rk] || 0) === 0; });
+    const pool = emptyOpen.length ? emptyOpen : openRoles;
+    let bestRole = pool[0];
+    let bestScore = -1;
+    pool.forEach(function (rk) {
+      const sc = getWaiterRoleScore(waiter, rk);
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestRole = rk;
+      }
+    });
+    return bestRole;
+  }
+
+  function ensureWaiterRoles() {
+    if (!Array.isArray(state.waiters)) return;
+    const seats = getWaiterRoleSeats(state.restClass);
+    const counts = { greet: 0, serve: 0, tea: 0, cashier: 0 };
+    const needAssign = [];
+    state.waiters.forEach(function (w) {
+      if (!w) return;
+      const rk = w.waiterRole;
+      if (rk && WAITER_ROLES[rk] && counts[rk] < (seats[rk] || 1)) {
+        counts[rk] += 1;
+      } else {
+        w.waiterRole = '';
+        needAssign.push(w);
+      }
+    });
+    needAssign.forEach(function (w) {
+      const picked = pickBestWaiterRoleForStaff(w, seats, counts);
+      w.waiterRole = picked;
+      counts[picked] = (counts[picked] || 0) + 1;
+    });
+  }
+
+  function setWaiterRole(waiterId, roleId) {
+    if (!WAITER_ROLES[roleId]) return { ok: false, reason: '無效的外堂崗位。' };
+    ensureWaiterRoles();
+    const waiter = (Array.isArray(state.waiters) ? state.waiters : []).find(function (w) { return w.id === waiterId; });
+    if (!waiter) return { ok: false, reason: '找不到指定跑堂。' };
+    if (waiter.waiterRole === roleId) return { ok: true, unchanged: true, waiter: waiter, role: WAITER_ROLES[roleId] };
+    const seats = getWaiterRoleSeats(state.restClass);
+    const counts = getWaiterRoleCounts(waiter.id);
+    if ((counts[roleId] || 0) >= (seats[roleId] || 1)) {
+      return { ok: false, reason: '「' + WAITER_ROLES[roleId].name + '」席位已滿（' + counts[roleId] + '/' + seats[roleId] + '），請先調動其他跑堂或晉升茶樓等級。' };
+    }
+    waiter.waiterRole = roleId;
+    return { ok: true, waiter: waiter, role: WAITER_ROLES[roleId] };
+  }
+
+  function getWaiterServiceStats() {
+    ensureWaiterRoles();
+    const seats = getWaiterRoleSeats(state.restClass);
+    const counts = getWaiterRoleCounts();
+    const factors = {};
+    let coveredRoles = 0;
+    WAITER_ROLE_KEYS.forEach(function (rk) {
+      const assigned = (Array.isArray(state.waiters) ? state.waiters : [])
+        .filter(function (w) { return w && w.waiterRole === rk; })
+        .sort(function (a, b) { return getWaiterRoleScore(b, rk) - getWaiterRoleScore(a, rk); });
+      if (!assigned.length) {
+        factors[rk] = 0.72;
+      } else {
+        coveredRoles += 1;
+        let f = 0.95 + (getWaiterRoleScore(assigned[0], rk) / 100) * 0.45;
+        for (let i = 1; i < assigned.length; i++) {
+          f += 0.20 + (getWaiterRoleScore(assigned[i], rk) / 100) * 0.14;
+        }
+        factors[rk] = f;
+      }
+    });
+    const orderSpeedMult = Math.max(0.65, Math.min(1.95, 0.65 * factors.greet + 0.35 * factors.tea));
+    const serveSpeedMult = Math.max(0.65, Math.min(2.00, 0.70 * factors.serve + 0.30 * factors.tea));
+    const billSpeedMult = Math.max(0.65, Math.min(1.95, 0.75 * factors.cashier + 0.25 * factors.greet));
+    const patienceMult = Math.max(0.85, Math.min(1.55, 0.85 + 0.15 * factors.greet + 0.12 * factors.tea));
+    const overallServePct = Math.round(((orderSpeedMult + serveSpeedMult + billSpeedMult) / 3) * 100);
+    return {
+      seats: seats,
+      counts: counts,
+      factors: factors,
+      orderSpeedMult: orderSpeedMult,
+      serveSpeedMult: serveSpeedMult,
+      billSpeedMult: billSpeedMult,
+      patienceMult: patienceMult,
+      orderPct: Math.round(orderSpeedMult * 100),
+      servePct: Math.round(serveSpeedMult * 100),
+      billPct: Math.round(billSpeedMult * 100),
+      patienceBonusPct: Math.round((patienceMult - 1) * 100),
+      overallServePct: overallServePct,
+      coveredRoles: coveredRoles
+    };
   }
 
   function pickRandomSample(arr, count) {
@@ -1001,6 +1391,7 @@
               rank: def.rank,
               cat: def.cat,
               ingredients: def.ingredients.slice(),
+              requiredRoles: def.requiredRoles.slice(),
               complexity: def.complexity,
               unlocked: unlocked,
               enabled: unlocked ? Boolean(saved.enabled) : false
@@ -1013,6 +1404,7 @@
                 level: Math.max(1, Number(d.level) || 1),
                 rank: d.rank || 'F',
                 ingredients: Array.isArray(d.ingredients) && d.ingredients.length ? d.ingredients.slice() : (d.cat ? [d.cat] : []),
+                requiredRoles: Array.isArray(d.requiredRoles) && d.requiredRoles.length ? d.requiredRoles.slice() : ['wok'],
                 complexity: d.complexity || '特色料理',
                 unlocked: unlocked,
                 enabled: unlocked ? Boolean(d.enabled) : false
@@ -1163,9 +1555,17 @@
             item.exp = Math.max(0, Number(item.exp) || 0);
             item.level = Math.max(1, Math.floor(Number(item.level) || 1));
             item.profileKey = item.profileKey || item.name;
+            if (key === 'chefs' && (!item.kitchenRole || !KITCHEN_ROLES[item.kitchenRole])) {
+              item.kitchenRole = '';
+            }
+            if (key === 'waiters' && (!item.waiterRole || !WAITER_ROLES[item.waiterRole])) {
+              item.waiterRole = '';
+            }
             item.salary = calcStaffSalary(item);
             return item;
           });
+          if (key === 'chefs') ensureChefKitchenRoles();
+          if (key === 'waiters') ensureWaiterRoles();
         } else if (key === 'activeEvent') {
           state.activeEvent = (parsed.activeEvent && typeof parsed.activeEvent === 'object' && Array.isArray(parsed.activeEvent.options))
             ? parsed.activeEvent
@@ -1192,6 +1592,27 @@
     DISH_MAX_LEVEL: DISH_MAX_LEVEL,
     KITCHEN_EQUIPMENT_MAX_LEVEL: KITCHEN_EQUIPMENT_MAX_LEVEL,
     KITCHEN_EQUIP_UPGRADES_PER_RANK: KITCHEN_EQUIP_UPGRADES_PER_RANK,
+    KITCHEN_ROLE_KEYS: KITCHEN_ROLE_KEYS,
+    KITCHEN_ROLES: KITCHEN_ROLES,
+    KITCHEN_ROLE_SEATS: KITCHEN_ROLE_SEATS,
+    getKitchenRoleSeats: getKitchenRoleSeats,
+    getChefRoleScore: getChefRoleScore,
+    getKitchenRoleCounts: getKitchenRoleCounts,
+    ensureChefKitchenRoles: ensureChefKitchenRoles,
+    setChefKitchenRole: setChefKitchenRole,
+    getDishRequiredRoles: getDishRequiredRoles,
+    getDishCookSpeedInfo: getDishCookSpeedInfo,
+    getKitchenDeliverySpeedMult: getKitchenDeliverySpeedMult,
+    getKitchenOverviewStats: getKitchenOverviewStats,
+    WAITER_ROLE_KEYS: WAITER_ROLE_KEYS,
+    WAITER_ROLES: WAITER_ROLES,
+    WAITER_ROLE_SEATS: WAITER_ROLE_SEATS,
+    getWaiterRoleSeats: getWaiterRoleSeats,
+    getWaiterRoleScore: getWaiterRoleScore,
+    getWaiterRoleCounts: getWaiterRoleCounts,
+    ensureWaiterRoles: ensureWaiterRoles,
+    setWaiterRole: setWaiterRole,
+    getWaiterServiceStats: getWaiterServiceStats,
     GUILD_MONTHLY_CANDIDATES: GUILD_MONTHLY_CANDIDATES,
     ensureMonthlyGuildOffer: ensureMonthlyGuildOffer,
     getEquipmentUpgradeStats: getEquipmentUpgradeStats,

@@ -274,9 +274,11 @@
     member.salary = calcStaffSalary(member);
     if (isChef) {
       state.chefs.push(member);
+      if (typeof TS.ensureChefKitchenRoles === 'function') TS.ensureChefKitchenRoles();
       fv.ssChefHired = FESTIVAL_SS_CHEFS.every(function (c) { return isStaffHired('chef', c.name); });
     } else {
       state.waiters.push(member);
+      if (typeof TS.ensureWaiterRoles === 'function') TS.ensureWaiterRoles();
       fv.ssWaiterHired = FESTIVAL_SS_WAITERS.every(function (w) { return isStaffHired('waiter', w.name); });
     }
 
@@ -312,6 +314,7 @@
               '<span class="rank-badge rank-' + escapeHtml(curRank) + ' rank-badge-sm">' + escapeHtml(curRank) + '</span>' +
               '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(ch.title) + '</span></span>' +
               '<strong>' + escapeHtml(ch.name) + '</strong>' +
+              '<span class="gender-badge gender-' + (ch.gender === 'F' ? 'F' : 'M') + '" title="' + (ch.gender === 'F' ? '女性' : '男性') + '">' + (ch.gender === 'F' ? '♀ 女' : '♂ 男') + '</span>' +
               '<span class="staff-cap-tag">潛力 SS</span>' +
               '<span style="font-size:11px;color:var(--ink-muted);">' + escapeHtml(metaTag) + '</span>' +
             '</div>' +

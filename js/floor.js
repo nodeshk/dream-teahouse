@@ -13,6 +13,10 @@
   const consumeDishStock = TS.consumeDishStock;
   const getKitchenCookSpeedMult = TS.getKitchenCookSpeedMult;
   const getKitchenQualityMult = TS.getKitchenQualityMult;
+  const KITCHEN_ROLES = TS.KITCHEN_ROLES || {};
+  const getDishCookSpeedInfo = TS.getDishCookSpeedInfo;
+  const getKitchenDeliverySpeedMult = TS.getKitchenDeliverySpeedMult;
+  const getWaiterServiceStats = TS.getWaiterServiceStats;
 
   const ENTRANCE = { x: 0.50, y: 0.96 };
   const KITCHEN_PASS = { x: 0.21, y: 0.50 };
@@ -189,6 +193,7 @@
       if (existing) {
         existing.name = w.name;
         existing.spd = (w.stats && w.stats.spd) || 28;
+        existing.waiterRole = w.waiterRole || 'serve';
         existing.ref = w;
       } else {
         const wp = IDLE_WAYPOINTS[idx % IDLE_WAYPOINTS.length];
@@ -196,6 +201,7 @@
           id: w.id,
           name: w.name,
           spd: (w.stats && w.stats.spd) || 28,
+          waiterRole: w.waiterRole || 'serve',
           ref: w,
           x: wp.x,
           y: wp.y,
@@ -290,7 +296,9 @@
     const isPicky = Math.random() < pickyChance;
     const pool = isPicky ? PICKY_PATRON_TYPES : PATRON_TYPES;
     const archetype = pool[Math.floor(Math.random() * pool.length)];
-    const maxPatience = isPicky ? (11.5 + Math.random() * 2.0) : (19.0 + Math.random() * 3.5);
+    const basePatience = isPicky ? (11.5 + Math.random() * 2.0) : (19.0 + Math.random() * 3.5);
+    const svcMult = typeof getWaiterServiceStats === 'function' ? getWaiterServiceStats().patienceMult : 1;
+    const maxPatience = basePatience * svcMult;
     const seatIdx = Math.floor(Math.random() * 2); // left or right stool looks best for seated patrons
     const seat = SEAT_OFFSETS[seatIdx];
     const p = {
@@ -360,8 +368,9 @@
     tbl.stockConsumed = true;
     tbl.noStockTimer = 0;
     tbl.status = 'waiting_food';
-    const cookMult = typeof getKitchenCookSpeedMult === 'function' ? getKitchenCookSpeedMult() : 1;
-    tbl.cookDuration = Math.max(1.8, (4.2 + Math.random() * 2.0) * cookMult);
+    const cookInfo = typeof getDishCookSpeedInfo === 'function' ? getDishCookSpeedInfo(dish) : null;
+    const durationMult = cookInfo ? cookInfo.durationMult : (typeof getKitchenCookSpeedMult === 'function' ? getKitchenCookSpeedMult() : 1);
+    tbl.cookDuration = Math.max(1.4, (4.2 + Math.random() * 2.0) * durationMult);
     tbl.cookTimer = tbl.cookDuration;
     tbl.foodReady = false;
     tbl.assignedWaiterId = null;
@@ -569,7 +578,9 @@
         }
       } else if (tbl.status === 'paying') {
         tbl.payWaitTimer += simDt;
-        if (tbl.payWaitTimer >= 12) {
+        const billMult = typeof getWaiterServiceStats === 'function' ? getWaiterServiceStats().billSpeedMult : 1;
+        const autoPayDelay = Math.max(5.5, Math.min(16, 12 / billMult));
+        if (tbl.payWaitTimer >= autoPayDelay) {
           settleTable(tbl, '櫃檯');
         }
       }
@@ -586,30 +597,44 @@
 
   function findNextTaskForWaiter(w) {
     const active = getActiveTables();
-    // Priority 1: Deliver ready food (most impatient table first)
-    let candidates = sortByUrgency(active.filter(function (t) {
+    const role = w.waiterRole || 'serve';
+    const readyFoods = sortByUrgency(active.filter(function (t) {
       return t.status === 'waiting_food' && t.foodReady && !t.assignedWaiterId;
     }));
-    if (candidates.length) {
-      candidates[0].assignedWaiterId = w.id;
-      return { type: 'pickup_food', tableId: candidates[0].id };
-    }
-    // Priority 2: Take order (most impatient table first)
-    candidates = sortByUrgency(active.filter(function (t) {
+    const waitingOrders = sortByUrgency(active.filter(function (t) {
       return t.status === 'seated_waiting_order' && !t.assignedWaiterId;
     }));
-    if (candidates.length) {
-      candidates[0].assignedWaiterId = w.id;
-      return { type: 'take_order', tableId: candidates[0].id };
-    }
-    // Priority 3: Collect bill
-    const best = active.find(function (t) {
+    const payingTables = active.filter(function (t) {
       return t.status === 'paying' && !t.assignedWaiterId;
     });
-    if (best) {
-      best.assignedWaiterId = w.id;
-      return { type: 'collect_bill', tableId: best.id };
+
+    function assign(tbl, type) {
+      tbl.assignedWaiterId = w.id;
+      return { type: type, tableId: tbl.id };
     }
+
+    if (role === 'cashier') {
+      if (payingTables.length) return assign(payingTables[0], 'collect_bill');
+      if (readyFoods.length) return assign(readyFoods[0], 'pickup_food');
+      if (waitingOrders.length) return assign(waitingOrders[0], 'take_order');
+      return null;
+    }
+
+    if (role === 'greet' || role === 'tea') {
+      const urgentFood = readyFoods.find(function (t) {
+        return t.patron && t.patron.maxPatience > 0 && (t.patron.patience / t.patron.maxPatience) < 0.45;
+      });
+      if (urgentFood) return assign(urgentFood, 'pickup_food');
+      if (waitingOrders.length) return assign(waitingOrders[0], 'take_order');
+      if (readyFoods.length) return assign(readyFoods[0], 'pickup_food');
+      if (payingTables.length) return assign(payingTables[0], 'collect_bill');
+      return null;
+    }
+
+    // Default ('serve'): deliver ready food -> take order -> collect bill
+    if (readyFoods.length) return assign(readyFoods[0], 'pickup_food');
+    if (waitingOrders.length) return assign(waitingOrders[0], 'take_order');
+    if (payingTables.length) return assign(payingTables[0], 'collect_bill');
     return null;
   }
 
@@ -623,6 +648,11 @@
   }
 
   function updateWaiters(simDt) {
+    const svc = typeof getWaiterServiceStats === 'function' ? getWaiterServiceStats() : null;
+    const orderMult = svc ? svc.orderSpeedMult : 1;
+    const serveMult = svc ? svc.serveSpeedMult : 1;
+    const billMult = svc ? svc.billSpeedMult : 1;
+
     waiters.forEach(function (w) {
       const moveSpeed = 0.13 + (w.spd || 28) * 0.0022;
 
@@ -650,7 +680,8 @@
           w.ty = KITCHEN_PASS.y;
           w.moving = true;
           w.bobPhase += simDt * 12;
-          if (moveToward(w, w.tx, w.ty, moveSpeed, simDt)) {
+          const pickDelivMult = typeof getKitchenDeliverySpeedMult === 'function' ? getKitchenDeliverySpeedMult(tbl.dish) : 1;
+          if (moveToward(w, w.tx, w.ty, moveSpeed * pickDelivMult * serveMult, simDt)) {
             w.carryingDish = tbl.dish;
             w.task.type = 'deliver_food';
             if (selectedTableId === tbl.id) renderOrderSlip();
@@ -664,7 +695,8 @@
           w.ty = tbl.y + 0.048;
           w.moving = true;
           w.bobPhase += simDt * 12;
-          if (moveToward(w, w.tx, w.ty, moveSpeed, simDt)) {
+          const dropDelivMult = typeof getKitchenDeliverySpeedMult === 'function' ? getKitchenDeliverySpeedMult(tbl.dish) : 1;
+          if (moveToward(w, w.tx, w.ty, moveSpeed * dropDelivMult * serveMult, simDt)) {
             const dishName = (w.carryingDish && w.carryingDish.name) || (tbl.dish && tbl.dish.name) || '招牌菜';
             tbl.status = 'eating';
             tbl.eatDuration = 6.5 + Math.random() * 2.5;
@@ -687,7 +719,7 @@
           w.ty = tbl.y + 0.048;
           w.moving = true;
           w.bobPhase += simDt * 12;
-          if (moveToward(w, w.tx, w.ty, moveSpeed, simDt)) {
+          if (moveToward(w, w.tx, w.ty, moveSpeed * orderMult, simDt)) {
             w.task = null;
             startCookingForTable(tbl, w.name);
           }
@@ -700,7 +732,7 @@
           w.ty = tbl.y + 0.048;
           w.moving = true;
           w.bobPhase += simDt * 12;
-          if (moveToward(w, w.tx, w.ty, moveSpeed, simDt)) {
+          if (moveToward(w, w.tx, w.ty, moveSpeed * billMult, simDt)) {
             w.task = null;
             settleTable(tbl, w.name);
           }
@@ -1686,6 +1718,21 @@
         '<div class="slip-progress"><div class="slip-progress-fill ' + pCls + '" style="width:' + pPct.toFixed(0) + '%"></div></div>';
     }
 
+    let kitchenRoleHtml = '';
+    if (tbl.dish && typeof getDishCookSpeedInfo === 'function') {
+      const ci = getDishCookSpeedInfo(tbl.dish);
+      const dm = typeof getKitchenDeliverySpeedMult === 'function' ? Math.round(getKitchenDeliverySpeedMult(tbl.dish) * 100) : 100;
+      const sm = typeof getWaiterServiceStats === 'function' ? getWaiterServiceStats().servePct : 100;
+      const roleLabels = ci.requiredRoles.map(function (rk) {
+        const meta = KITCHEN_ROLES[rk] || { icon: '👨‍🍳', name: rk };
+        const miss = ci.missingRoles.indexOf(rk) !== -1;
+        return '<span class="dish-role-tag' + (miss ? ' missing' : '') + '">' + escapeHtml(meta.icon + meta.name) + (miss ? '(缺)' : '') + '</span>';
+      }).join(' ');
+      kitchenRoleHtml =
+        '<div class="order-slip-row"><span>崗位</span><strong style="display:flex;flex-wrap:wrap;gap:2px;justify-content:flex-end;">' + roleLabels + '</strong></div>' +
+        '<div class="order-slip-row"><span>效率</span><strong>烹調 ' + ci.speedPct + '% · 傳菜 ' + dm + '% · 服務 ' + sm + '%</strong></div>';
+    }
+
     slipEl.innerHTML =
       '<div class="order-slip-head">' +
         '<div class="order-slip-title">第 ' + tbl.id + ' 桌 · 點菜單</div>' +
@@ -1700,6 +1747,7 @@
         '<div class="order-slip-row"><span>餐點</span><strong>' + escapeHtml(dishText) + '</strong></div>' +
         '<div class="order-slip-row"><span>價銀</span><strong>' + escapeHtml(priceText) + '</strong></div>' +
         '<div class="order-slip-row"><span>跑堂</span><strong>' + escapeHtml(waiterText) + '</strong></div>' +
+        kitchenRoleHtml +
         progressHtml +
         patienceHtml +
         (actionHtml ? '<div class="order-slip-actions">' + actionHtml + '</div>' : '') +

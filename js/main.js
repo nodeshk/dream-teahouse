@@ -54,6 +54,25 @@
   const getKitchenEquipmentUpgradeCost = TS.getKitchenEquipmentUpgradeCost;
   const getKitchenCookSpeedMult = TS.getKitchenCookSpeedMult;
   const getKitchenQualityMult = TS.getKitchenQualityMult;
+  const KITCHEN_ROLE_KEYS = TS.KITCHEN_ROLE_KEYS || ['wok', 'prep', 'sauce', 'pass'];
+  const KITCHEN_ROLES = TS.KITCHEN_ROLES || {};
+  const getKitchenRoleSeats = TS.getKitchenRoleSeats;
+  const getChefRoleScore = TS.getChefRoleScore;
+  const getKitchenRoleCounts = TS.getKitchenRoleCounts;
+  const ensureChefKitchenRoles = TS.ensureChefKitchenRoles;
+  const setChefKitchenRole = TS.setChefKitchenRole;
+  const getDishRequiredRoles = TS.getDishRequiredRoles;
+  const getDishCookSpeedInfo = TS.getDishCookSpeedInfo;
+  const getKitchenDeliverySpeedMult = TS.getKitchenDeliverySpeedMult;
+  const getKitchenOverviewStats = TS.getKitchenOverviewStats;
+  const WAITER_ROLE_KEYS = TS.WAITER_ROLE_KEYS || ['greet', 'serve', 'tea', 'cashier'];
+  const WAITER_ROLES = TS.WAITER_ROLES || {};
+  const getWaiterRoleSeats = TS.getWaiterRoleSeats;
+  const getWaiterRoleScore = TS.getWaiterRoleScore;
+  const getWaiterRoleCounts = TS.getWaiterRoleCounts;
+  const ensureWaiterRoles = TS.ensureWaiterRoles;
+  const setWaiterRole = TS.setWaiterRole;
+  const getWaiterServiceStats = TS.getWaiterServiceStats;
   const formatCurrency = TS.formatCurrency;
   const formatTierCost = TS.formatTierCost;
   const CN_MONTHS = TS.CN_MONTHS;
@@ -92,6 +111,11 @@
         "'": '&#39;'
       }[ch];
     });
+  }
+
+  function renderGenderBadge(gender) {
+    const g = gender === 'F' ? 'F' : 'M';
+    return '<span class="gender-badge gender-' + g + '" title="' + (g === 'F' ? '女性' : '男性') + '">' + (g === 'F' ? '♀ 女' : '♂ 男') + '</span>';
   }
 
   function getSpeedMeta(speed) {
@@ -254,7 +278,7 @@
     const staffDock = document.getElementById('dock-staff');
     const maxTotalStaff = limits.maxChefs + limits.maxWaiters;
     const curTotalStaff = state.chefs.length + state.waiters.length;
-    staffDock.innerHTML = '<div class="dock-label" title="當值夥伴 ' + curTotalStaff + '/' + maxTotalStaff + '（' + state.restClass + '級上限）">當值夥伴</div>';
+    staffDock.innerHTML = '<div class="dock-label" title="值班伙計 ' + curTotalStaff + '/' + maxTotalStaff + '（' + state.restClass + '級上限）">值班伙計</div>';
     state.chefs.concat(state.waiters).forEach(function (p) {
       const r = calcRank(p.stats);
       const prof = getStaffProfile(p);
@@ -266,10 +290,11 @@
       el.className = 'staff-card';
       el.setAttribute('role', 'button');
       el.setAttribute('tabindex', '0');
+      el.setAttribute('data-gender', prof.gender);
       el.title = '點擊查看「' + prof.nickname + '」' + p.name + ' 人物卡（Lv.' + lv + ' · 潛力 ' + prof.maxRank + '）';
       el.innerHTML =
         '<div class="staff-dock-nick"><span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(prof.nickname) + '</span></span></div>' +
-        '<div class="staff-avatar-wrap">' +
+        '<div class="staff-avatar-wrap" data-gender="' + escapeHtml(prof.gender) + '">' +
           '<div class="staff-avatar ' + escapeHtml(p.role) + '">' + escapeHtml(p.name.slice(0, 1)) + '</div>' +
           '<span class="staff-task-orb" title="' + orbTitle + '">' + orbIcon + '</span>' +
         '</div>' +
@@ -350,8 +375,8 @@
     if (summaryBar) {
       const festActive = isMidAutumnFestival(state.month);
       summaryBar.innerHTML =
-        '<span>供應商進度：<strong>' + unlockedCount + ' / ' + suppliers.length + '</strong> 已解鎖</span>' +
-        '<span>出戰編隊：<strong>' + escapeHtml(partyNames || '無') + '</strong></span>' +
+        '<span class="map-supplier-progress">供應商進度：<strong>' + unlockedCount + ' / ' + suppliers.length + '</strong> 已解鎖</span>' +
+        '<span class="map-party-info">出戰編隊：<strong>' + escapeHtml(partyNames || '無') + '</strong></span>' +
         (festActive ? '<span class="map-festival-pill">🏮 中秋節盛會進行中！怡紅院開放燈謎與對詩</span>' : '') +
         (mapNotice ? '<span class="map-notice">' + escapeHtml(mapNotice) + '</span>' : '');
     }
@@ -709,6 +734,46 @@
         '</div>'
       : '';
 
+    const chefStationBadge = (role === 'chef' && KITCHEN_ROLES[p.kitchenRole])
+      ? '<span class="dish-role-tag">' + escapeHtml(KITCHEN_ROLES[p.kitchenRole].icon + ' ' + KITCHEN_ROLES[p.kitchenRole].name) + '</span>'
+      : ((role === 'waiter' && WAITER_ROLES[p.waiterRole])
+        ? '<span class="dish-role-tag">' + escapeHtml(WAITER_ROLES[p.waiterRole].icon + ' ' + WAITER_ROLES[p.waiterRole].name) + '</span>'
+        : '');
+    let rolePickerHtml = '';
+    if (role === 'chef' && typeof getKitchenRoleSeats === 'function' && typeof getKitchenRoleCounts === 'function') {
+      const rSeats = getKitchenRoleSeats(state.restClass);
+      const rCounts = getKitchenRoleCounts();
+      rolePickerHtml =
+        '<div class="kitchen-role-picker">' +
+          '<span class="kitchen-role-picker-label">指派崗位：</span>' +
+          KITCHEN_ROLE_KEYS.map(function (rk) {
+            const meta = KITCHEN_ROLES[rk];
+            const isCur = p.kitchenRole === rk;
+            const occ = rCounts[rk] || 0;
+            const cap = rSeats[rk] || 1;
+            const full = !isCur && occ >= cap;
+            const fitScore = typeof getChefRoleScore === 'function' ? Math.round(getChefRoleScore(p, rk)) : 0;
+            return '<button type="button" class="kitchen-role-btn' + (isCur ? ' active' : '') + '" data-action="set-kitchen-role" data-id="' + escapeHtml(p.id) + '" data-krole="' + escapeHtml(rk) + '"' + (full ? ' disabled' : '') + ' title="' + escapeHtml(meta.name + ' · 契合度 ' + fitScore) + '">' + escapeHtml(meta.icon + meta.name) + ' ' + occ + '/' + cap + '</button>';
+          }).join('') +
+        '</div>';
+    } else if (role === 'waiter' && typeof getWaiterRoleSeats === 'function' && typeof getWaiterRoleCounts === 'function') {
+      const wSeats = getWaiterRoleSeats(state.restClass);
+      const wCounts = getWaiterRoleCounts();
+      rolePickerHtml =
+        '<div class="kitchen-role-picker">' +
+          '<span class="kitchen-role-picker-label">指派崗位：</span>' +
+          WAITER_ROLE_KEYS.map(function (rk) {
+            const meta = WAITER_ROLES[rk];
+            const isCur = p.waiterRole === rk;
+            const occ = wCounts[rk] || 0;
+            const cap = wSeats[rk] || 1;
+            const full = !isCur && occ >= cap;
+            const fitScore = typeof getWaiterRoleScore === 'function' ? Math.round(getWaiterRoleScore(p, rk)) : 0;
+            return '<button type="button" class="kitchen-role-btn' + (isCur ? ' active' : '') + '" data-action="set-waiter-role" data-id="' + escapeHtml(p.id) + '" data-wrole="' + escapeHtml(rk) + '"' + (full ? ' disabled' : '') + ' title="' + escapeHtml(meta.name + ' · 契合度 ' + fitScore) + '">' + escapeHtml(meta.icon + meta.name) + ' ' + occ + '/' + cap + '</button>';
+          }).join('') +
+        '</div>';
+    }
+
     return (
       '<div class="staff-card-row">' +
         '<div class="staff-card-top">' +
@@ -716,6 +781,8 @@
             '<span class="rank-badge rank-' + escapeHtml(r) + '">' + escapeHtml(r) + '</span>' +
             '<span class="staff-nickname-badge"><span class="staff-nickname-shine">' + escapeHtml(prof.nickname) + '</span></span>' +
             nameBlock +
+            renderGenderBadge(prof.gender) +
+            chefStationBadge +
             '<span class="staff-lv-pill">Lv.' + lv + '</span>' +
             '<span class="staff-cap-tag">潛力 ' + escapeHtml(prof.maxRank) + '</span>' +
             '<span class="staff-sub-meta">均分 ' + avg + ' ｜ EXP ' + (Number(p.exp) || 0) + '/100 ｜ 月薪 ' + escapeHtml(formatCurrency(salary)) + '</span>' +
@@ -723,6 +790,7 @@
           actionBlock +
         '</div>' +
         fireConfirmBlock +
+        rolePickerHtml +
         renderStatBarsMarkup(role, p.stats, prof.statCaps) +
       '</div>'
     );
@@ -776,17 +844,18 @@
 
     body.innerHTML =
       '<div class="char-card-hero ' + (isChef ? 'chef' : 'waiter') + '">' +
-        '<div class="char-card-avatar-wrap">' +
-          '<div class="char-card-avatar ' + (isChef ? 'chef' : 'waiter') + '">' + escapeHtml(p.name.slice(0, 1)) + '</div>' +
+        '<div class="char-card-avatar-wrap" data-gender="' + escapeHtml(prof.gender) + '">' +
+          '<div class="char-card-avatar ' + (isChef ? 'chef' : 'waiter') + '" data-gender="' + escapeHtml(prof.gender) + '">' + escapeHtml(p.name.slice(0, 1)) + '</div>' +
           '<span class="char-card-orb">' + (isChef ? '🔥' : '🍵') + '</span>' +
         '</div>' +
         '<div class="char-card-identity">' +
           '<div class="char-card-nick-row">' +
             '<span class="staff-nickname-badge lg"><span class="staff-nickname-shine">' + escapeHtml(prof.nickname) + '</span></span>' +
-            '<span class="char-card-origin">' + escapeHtml(prof.origin) + ' · ' + (isChef ? '護衛·廚師' : '先鋒·跑堂') + '</span>' +
+            '<span class="char-card-origin">' + escapeHtml(prof.origin) + ' · ' + (isChef ? ('護衛·廚師' + (KITCHEN_ROLES[p.kitchenRole] ? (' · ' + KITCHEN_ROLES[p.kitchenRole].icon + KITCHEN_ROLES[p.kitchenRole].name) : '')) : ('先鋒·跑堂' + (WAITER_ROLES[p.waiterRole] ? (' · ' + WAITER_ROLES[p.waiterRole].icon + WAITER_ROLES[p.waiterRole].name) : ''))) + '</span>' +
           '</div>' +
           '<div class="char-card-name-row">' +
             '<strong class="char-card-name">' + escapeHtml(p.name) + '</strong>' +
+            renderGenderBadge(prof.gender) +
             '<span class="staff-lv-pill lg">Lv.' + lv + '</span>' +
           '</div>' +
           '<div class="char-card-rank-row">' +
@@ -1059,6 +1128,7 @@
           '</div>' +
         '</div>';
     } else if (type === 'kitchen') {
+      if (typeof ensureChefKitchenRoles === 'function') ensureChefKitchenRoles();
       const kLimits = getClassLimits(state.restClass);
       const chefFull = state.chefs.length >= kLimits.maxChefs;
       const eqList = Array.isArray(state.kitchenEquipment) ? state.kitchenEquipment : [];
@@ -1067,9 +1137,40 @@
       const maxEqLv = eqList.reduce(function (sum, eq) { return sum + (Number(eq.maxLevel) || KITCHEN_EQUIPMENT_MAX_LEVEL); }, 0);
       const speedBonusPct = Math.round((1 - getKitchenCookSpeedMult()) * 100);
       const qualityBonusPct = Math.round((getKitchenQualityMult() - 1) * 100);
-      titleEl.textContent = '廚房 — 廚師與設備狀況';
+      const kOverview = typeof getKitchenOverviewStats === 'function' ? getKitchenOverviewStats() : { seats: {}, counts: {}, deliveryPct: 100, avgCookPct: 100, coveredDishes: 0, enabledDishes: 0 };
+      const roleCardsHtml = KITCHEN_ROLE_KEYS.map(function (rk) {
+        const meta = KITCHEN_ROLES[rk];
+        const cap = (kOverview.seats && kOverview.seats[rk]) || 1;
+        const assigned = state.chefs.filter(function (c) { return c.kitchenRole === rk; });
+        const chipsHtml = assigned.length
+          ? assigned.map(function (c) {
+              const fit = typeof getChefRoleScore === 'function' ? Math.round(getChefRoleScore(c, rk)) : 0;
+              return '<span class="kitchen-role-chip">' + escapeHtml(c.name) + ' <small>(' + fit + ')</small></span>';
+            }).join('')
+          : '<span class="stock-empty-tag">目前空缺</span>';
+        return (
+          '<div class="kitchen-role-card' + (assigned.length === 0 ? ' empty' : '') + '">' +
+            '<div class="kitchen-role-head">' +
+              '<div class="kitchen-role-title"><span>' + escapeHtml(meta.icon) + '</span><span>' + escapeHtml(meta.name) + '</span></div>' +
+              '<span class="inv-status-pill ' + (assigned.length >= cap ? 'full' : (assigned.length > 0 ? 'ok' : 'empty')) + '">' + assigned.length + ' / ' + cap + ' 席</span>' +
+            '</div>' +
+            '<div class="kitchen-role-meta">主副屬性：<b>' + escapeHtml(meta.statLabel) + '</b><br/>' + escapeHtml(meta.desc) + '</div>' +
+            '<div class="kitchen-role-chefs">' + chipsHtml + '</div>' +
+          '</div>'
+        );
+      }).join('');
+      titleEl.textContent = '廚房 — 崗位席位、廚師與設備狀況';
       body.innerHTML =
         renderNoticeMarkup() +
+        '<div class="panel-box">' +
+          '<h4>後廚崗位與席位編排（' + escapeHtml(state.restClass) + ' 級 · 依崗位計算烹調與傳菜速度）</h4>' +
+          '<div class="inv-summary-bar" style="margin-bottom:10px;">' +
+            '<div class="upgrade-stat"><span>啟用菜譜崗位覆蓋</span><strong style="color:' + (kOverview.coveredDishes === kOverview.enabledDishes ? 'var(--jade)' : 'var(--crimson)') + ';">' + kOverview.coveredDishes + ' / ' + kOverview.enabledDishes + ' 道</strong></div>' +
+            '<div class="upgrade-stat"><span>啟用菜品平均烹調效率</span><strong>' + kOverview.avgCookPct + '%</strong></div>' +
+            '<div class="upgrade-stat"><span>傳菜口傳遞速度</span><strong style="color:var(--jade);">' + kOverview.deliveryPct + '%</strong></div>' +
+          '</div>' +
+          '<div class="kitchen-roles-grid">' + roleCardsHtml + '</div>' +
+        '</div>' +
         '<div class="panel-box">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">' +
             '<h4 style="margin:0;">廚師狀況（' + state.chefs.length + '/' + kLimits.maxChefs + ' 人 · 《水滸傳》名錄 · 護衛／坦克）</h4>' +
@@ -1167,6 +1268,13 @@
                 const qty = state.stock[k] || 0;
                 return '<span class="dish-ing-tag' + (qty <= 0 ? ' missing' : '') + '">' + escapeHtml(ING_LABELS[k]) + ' ' + qty + '</span>';
               }).join('');
+              const cookInfo = typeof getDishCookSpeedInfo === 'function' ? getDishCookSpeedInfo(d) : { requiredRoles: ['wok'], missingRoles: [], speedPct: 100 };
+              const delivPct = typeof getKitchenDeliverySpeedMult === 'function' ? Math.round(getKitchenDeliverySpeedMult(d) * 100) : 100;
+              const roleTags = cookInfo.requiredRoles.map(function (rk) {
+                const meta = KITCHEN_ROLES[rk] || { icon: '👨‍🍳', name: rk };
+                const miss = cookInfo.missingRoles.indexOf(rk) !== -1;
+                return '<span class="dish-role-tag' + (miss ? ' missing' : '') + '">' + escapeHtml(meta.icon + ' ' + meta.name) + (miss ? '（缺崗）' : '') + '</span>';
+              }).join('');
               return (
                 '<div class="list-item">' +
                   '<div>' +
@@ -1176,8 +1284,10 @@
                     ' <span class="dish-complexity-tag">' + escapeHtml(d.complexity || '特色料理') + '</span>' +
                     (trendTxt ? '<span style="font-size:11px;font-weight:800;color:' + (mult > 1.05 ? 'var(--crimson)' : '#475569') + ';">' + trendTxt + '</span>' : '') +
                     (d.unlocked && !canCook ? ' <span class="stock-empty-tag">缺料無法製作</span>' : '') +
+                    (d.unlocked && cookInfo.missingRoles.length > 0 ? ' <span class="stock-empty-tag">缺崗減速</span>' : '') +
                     '<div class="dish-ing-list">' + ingTags + '</div>' +
-                    '<div class="stat-grid">售價 ' + d.price + ' 銅錢 ｜ ' + (d.unlocked ? '可做 ' + minStock + ' 份 ｜ 累計售出 ' + d.sold + ' 份' : (rankReady ? '已達解鎖等級，可挑戰 20×20 踩地雷解鎖' : '🔒 需茶樓達 ' + escapeHtml(dishRank) + ' 級後挑戰解鎖')) + '</div>' +
+                    '<div class="dish-role-list"><span style="font-size:10px;font-weight:800;color:var(--ink-muted);">所需崗位 (' + cookInfo.requiredRoles.length + ')：</span>' + roleTags + '</div>' +
+                    '<div class="stat-grid">售價 ' + d.price + ' 銅錢 ｜ 烹調效率 <b>' + cookInfo.speedPct + '%</b> · 傳菜 <b>' + delivPct + '%</b> ｜ ' + (d.unlocked ? '可做 ' + minStock + ' 份 ｜ 累計售出 ' + d.sold + ' 份' : (rankReady ? '已達解鎖等級，可挑戰 20×20 踩地雷解鎖' : '🔒 需茶樓達 ' + escapeHtml(dishRank) + ' 級後挑戰解鎖')) + '</div>' +
                   '</div>' +
                   '<div class="list-actions">' +
                     (d.unlocked
@@ -1218,12 +1328,46 @@
           '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉</button>' +
         '</div>';
     } else if (type === 'waiters') {
+      if (typeof ensureWaiterRoles === 'function') ensureWaiterRoles();
       const wLimits = getClassLimits(state.restClass);
       const waiterFull = state.waiters.length >= wLimits.maxWaiters;
       const boughtDecorCount = state.decorations.filter(function (d) { return d.bought; }).length;
-      titleEl.textContent = '外堂 — 跑堂與裝潢狀況';
+      const wSvc = typeof getWaiterServiceStats === 'function'
+        ? getWaiterServiceStats()
+        : { seats: {}, counts: {}, orderPct: 100, servePct: 100, billPct: 100, patienceBonusPct: 0, overallServePct: 100, coveredRoles: 0 };
+      const wRoleCardsHtml = WAITER_ROLE_KEYS.map(function (rk) {
+        const meta = WAITER_ROLES[rk];
+        const cap = (wSvc.seats && wSvc.seats[rk]) || 1;
+        const assigned = state.waiters.filter(function (w) { return w.waiterRole === rk; });
+        const chipsHtml = assigned.length
+          ? assigned.map(function (w) {
+              const fit = typeof getWaiterRoleScore === 'function' ? Math.round(getWaiterRoleScore(w, rk)) : 0;
+              return '<span class="kitchen-role-chip">' + escapeHtml(w.name) + ' <small>(' + fit + ')</small></span>';
+            }).join('')
+          : '<span class="stock-empty-tag">目前空缺</span>';
+        return (
+          '<div class="kitchen-role-card' + (assigned.length === 0 ? ' empty' : '') + '">' +
+            '<div class="kitchen-role-head">' +
+              '<div class="kitchen-role-title"><span>' + escapeHtml(meta.icon) + '</span><span>' + escapeHtml(meta.name) + '</span></div>' +
+              '<span class="inv-status-pill ' + (assigned.length >= cap ? 'full' : (assigned.length > 0 ? 'ok' : 'empty')) + '">' + assigned.length + ' / ' + cap + ' 席</span>' +
+            '</div>' +
+            '<div class="kitchen-role-meta">主副屬性：<b>' + escapeHtml(meta.statLabel) + '</b><br/>' + escapeHtml(meta.desc) + '</div>' +
+            '<div class="kitchen-role-chefs">' + chipsHtml + '</div>' +
+          '</div>'
+        );
+      }).join('');
+      titleEl.textContent = '外堂 — 崗位席位、跑堂與裝潢狀況';
       body.innerHTML =
         renderNoticeMarkup() +
+        '<div class="panel-box">' +
+          '<h4>外堂崗位與席位編排（' + escapeHtml(state.restClass) + ' 級 · 依崗位計算服務與翻桌速度）</h4>' +
+          '<div class="inv-summary-bar" style="margin-bottom:10px;">' +
+            '<div class="upgrade-stat"><span>外堂綜合服務速度</span><strong style="color:var(--jade);">' + wSvc.overallServePct + '%</strong></div>' +
+            '<div class="upgrade-stat"><span>點單 / 端菜速度</span><strong>' + wSvc.orderPct + '% / ' + wSvc.servePct + '%</strong></div>' +
+            '<div class="upgrade-stat"><span>收銀翻桌 / 賓客耐心</span><strong>' + wSvc.billPct + '% / +' + Math.max(0, wSvc.patienceBonusPct) + '%</strong></div>' +
+          '</div>' +
+          '<div class="kitchen-roles-grid">' + wRoleCardsHtml + '</div>' +
+        '</div>' +
         '<div class="panel-box">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">' +
             '<h4 style="margin:0;">跑堂狀況（' + state.waiters.length + '/' + wLimits.maxWaiters + ' 人 · 《紅樓夢》名錄 · 先鋒／輸出）</h4>' +
@@ -1549,6 +1693,7 @@
                       '<span class="rank-badge rank-' + escapeHtml(curRank) + ' rank-badge-sm">' + escapeHtml(curRank) + '</span>' +
                       '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(ch.title) + '</span></span>' +
                       '<strong>' + escapeHtml(ch.name) + '</strong>' +
+                      renderGenderBadge(ch.gender) +
                       '<span class="staff-cap-tag">潛力 ' + escapeHtml(maxRank) + '</span>' +
                       '<span style="font-size:11px;color:var(--ink-muted);">' + escapeHtml(isWater ? ch.star : ch.group) + '</span>' +
                       statusPill +
@@ -1594,6 +1739,7 @@
                           '<span class="rank-badge rank-' + escapeHtml(rank) + '">' + escapeHtml(rank) + '</span>' +
                           '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(inm.title) + '</span></span>' +
                           '<strong>' + escapeHtml(inm.name) + '</strong>' +
+                          renderGenderBadge(inm.gender) +
                           '<span class="staff-cap-tag">潛力 ' + escapeHtml(prof.maxRank) + '</span>' +
                           '<span class="yamen-crime-tag">案由：' + escapeHtml(inm.crime) + '</span>' +
                         '</div>' +
@@ -1647,6 +1793,7 @@
                           '<span class="rank-badge rank-' + escapeHtml(rank) + '">' + escapeHtml(rank) + '</span>' +
                           '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(rec.title) + '</span></span>' +
                           '<strong>' + escapeHtml(rec.name) + '</strong>' +
+                          renderGenderBadge(rec.gender) +
                           '<span class="staff-cap-tag">潛力 ' + escapeHtml(prof.maxRank) + '</span>' +
                           '<span style="font-size:11px;color:var(--ink-muted);">' + escapeHtml(rec.originNote) + '</span>' +
                         '</div>' +
@@ -2199,7 +2346,9 @@
     };
     waiter.salary = calcStaffSalary(waiter);
     state.waiters.push(waiter);
-    addLog('於官牙十三行花費 ' + formatCurrency(rec.fee) + '，延攬官奴「' + rec.title + '·' + rec.name + '」入外堂當差！');
+    if (typeof ensureWaiterRoles === 'function') ensureWaiterRoles();
+    const assignedWaiterMeta = WAITER_ROLES[waiter.waiterRole];
+    addLog('於官牙十三行花費 ' + formatCurrency(rec.fee) + '，延攬官奴「' + rec.title + '·' + rec.name + '」入外堂當差' + (assignedWaiterMeta ? ('（自動編入「' + assignedWaiterMeta.name + '」）') : '') + '！');
     modalNotice = { text: '延攬成功！「' + rec.title + '·' + rec.name + '」已加入外堂（' + calcRank(waiter.stats) + ' 級 · 月薪 ' + formatCurrency(waiter.salary) + '）。', kind: 'ok' };
     if (window.TeahouseFloor) window.TeahouseFloor.syncStaff();
     renderCityMap();
@@ -2250,7 +2399,9 @@
     };
     chef.salary = calcStaffSalary(chef);
     state.chefs.push(chef);
-    addLog('於官牙十三行繳交保釋金 ' + formatCurrency(inm.bail) + '，僱傭罪囚「' + inm.title + '·' + inm.name + '」入廚掌勺！');
+    if (typeof ensureChefKitchenRoles === 'function') ensureChefKitchenRoles();
+    const assignedMeta = KITCHEN_ROLES[chef.kitchenRole];
+    addLog('於官牙十三行繳交保釋金 ' + formatCurrency(inm.bail) + '，僱傭罪囚「' + inm.title + '·' + inm.name + '」入廚掌勺' + (assignedMeta ? ('（自動編入「' + assignedMeta.name + '」）') : '') + '！');
     modalNotice = { text: '保釋成功！「' + inm.title + '·' + inm.name + '」已出獄加入後廚（' + calcRank(chef.stats) + ' 級 · 月薪 ' + formatCurrency(chef.salary) + '）。', kind: 'ok' };
     if (window.TeahouseFloor) window.TeahouseFloor.syncStaff();
     renderCityMap();
@@ -2293,6 +2444,8 @@
       poolLabel = '怡紅院';
     }
 
+    if (isChef && typeof ensureChefKitchenRoles === 'function') ensureChefKitchenRoles();
+    if (!isChef && typeof ensureWaiterRoles === 'function') ensureWaiterRoles();
     confirmingFireKey = null;
     editingStaffKey = null;
     activeStaffCard = null;
@@ -2936,6 +3089,37 @@
       buyDecor(btn.getAttribute('data-id'), btn.getAttribute('data-return') || 'suppliers');
     } else if (action === 'upgrade-equipment') {
       upgradeEquipment(btn.getAttribute('data-id'));
+    } else if (action === 'set-kitchen-role') {
+      const res = typeof setChefKitchenRole === 'function'
+        ? setChefKitchenRole(btn.getAttribute('data-id'), btn.getAttribute('data-krole'))
+        : { ok: false, reason: '崗位系統尚未就緒。' };
+      if (res.ok) {
+        if (!res.unchanged && res.chef && res.role) {
+          modalNotice = { text: '已將「' + res.chef.name + '」調任至「' + res.role.icon + ' ' + res.role.name + '」崗位！烹調與傳菜速度已即時更新。', kind: 'ok' };
+        }
+        renderHUD();
+        saveGame();
+      } else {
+        modalNotice = { text: res.reason || '無法調整崗位。', kind: 'warn' };
+      }
+      openModal('kitchen', true);
+    } else if (action === 'set-waiter-role') {
+      const res = typeof setWaiterRole === 'function'
+        ? setWaiterRole(btn.getAttribute('data-id'), btn.getAttribute('data-wrole'))
+        : { ok: false, reason: '外堂崗位系統尚未就緒。' };
+      if (res.ok) {
+        if (!res.unchanged && res.waiter && res.role) {
+          modalNotice = { text: '已將「' + res.waiter.name + '」調任至「' + res.role.icon + ' ' + res.role.name + '」崗位！服務與翻桌速度已即時更新。', kind: 'ok' };
+        }
+        if (window.TeahouseFloor && typeof window.TeahouseFloor.syncStaff === 'function') {
+          window.TeahouseFloor.syncStaff();
+        }
+        renderHUD();
+        saveGame();
+      } else {
+        modalNotice = { text: res.reason || '無法調整崗位。', kind: 'warn' };
+      }
+      openModal('waiters', true);
     } else if (action === 'upgrade-dish') {
       upgradeDish(btn.getAttribute('data-id'));
     } else if (action === 'hire-staff') {

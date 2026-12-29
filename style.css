@@ -817,6 +817,11 @@ canvas#gameCanvas.table-hover {
   padding: 10px 16px;
 }
 
+.map-title {
+  font-size: 18px;
+  letter-spacing: 1px;
+}
+
 .map-subtitle {
   font-size: 12px;
   opacity: 0.85;
@@ -1304,6 +1309,26 @@ canvas#gameCanvas.table-hover {
   background: rgba(46, 111, 94, 0.14);
   color: var(--jade);
   border: 1px solid rgba(46, 111, 94, 0.35);
+}
+.gender-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.gender-badge.gender-M {
+  background: rgba(51, 65, 128, 0.13);
+  color: #314380;
+  border: 1px solid rgba(51, 65, 128, 0.35);
+}
+.gender-badge.gender-F {
+  background: rgba(184, 50, 86, 0.12);
+  color: #9d274b;
+  border: 1px solid rgba(184, 50, 86, 0.34);
 }
 
 /* ── Modals ── */
@@ -2607,6 +2632,121 @@ canvas#gameCanvas.table-hover {
   background: rgba(46, 111, 94, 0.14);
   color: var(--jade);
   border: 1px solid rgba(46, 111, 94, 0.35);
+}
+.dish-role-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 3px 0 2px;
+}
+.dish-role-tag {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(217, 167, 74, 0.18);
+  color: var(--wood-dark);
+  border: 1px solid rgba(180, 125, 30, 0.45);
+}
+.dish-role-tag.missing {
+  background: rgba(184, 50, 39, 0.14);
+  color: var(--crimson);
+  border-color: rgba(184, 50, 39, 0.45);
+}
+.kitchen-roles-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.kitchen-role-card {
+  background: linear-gradient(180deg, #fffaf0 0%, #f1e1bf 100%);
+  border: 1.5px solid var(--parchment-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.kitchen-role-card.empty {
+  border-style: dashed;
+  border-color: rgba(184, 50, 39, 0.42);
+}
+.kitchen-role-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.kitchen-role-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--wood-dark);
+}
+.kitchen-role-meta {
+  font-size: 11px;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+.kitchen-role-chefs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.kitchen-role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(46, 111, 94, 0.14);
+  color: var(--jade);
+  border: 1px solid rgba(46, 111, 94, 0.35);
+}
+.kitchen-role-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(92, 52, 34, 0.22);
+}
+.kitchen-role-picker-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  margin-right: 2px;
+}
+.kitchen-role-btn {
+  border: 1.5px solid var(--parchment-border);
+  background: rgba(255, 252, 244, 0.92);
+  color: var(--wood-dark);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  transition: filter 0.1s ease, border-color 0.12s ease;
+}
+.kitchen-role-btn:hover:not(:disabled) {
+  filter: brightness(0.96);
+  border-color: var(--gold);
+}
+.kitchen-role-btn.active {
+  background: linear-gradient(180deg, var(--jade) 0%, #1e4d41 100%);
+  color: #fff;
+  border-color: var(--gold-bright);
+}
+.kitchen-role-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .dish-ing-tag.missing {
   background: rgba(184, 50, 39, 0.14);
@@ -4035,19 +4175,40 @@ canvas#gameCanvas.table-hover {
     line-height: 1.35;
   }
   #city-map-view {
-    padding: 10px 12px;
-    gap: 8px;
+    padding: 8px 10px;
+    gap: 6px;
   }
   .map-header {
     flex-wrap: wrap;
-    padding: 8px 12px;
-    gap: 8px;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .map-title {
+    font-size: 15px;
+  }
+  .map-subtitle {
+    display: none;
+  }
+  .map-supplier-progress {
+    display: none;
+  }
+  .map-summary-bar {
+    padding: 4px 9px;
+    font-size: 11px;
+    gap: 4px 8px;
+  }
+  .map-hint {
+    display: none;
   }
   .map-canvas-wrap {
     padding: 8px;
   }
   .district-card {
-    padding: 11px 12px;
+    padding: 10px 11px;
+  }
+  .district-quest-box {
+    padding: 4px 7px;
+    font-size: 11px;
   }
   #bottom-dock {
     padding: 4px 6px;
@@ -4098,7 +4259,8 @@ canvas#gameCanvas.table-hover {
   }
   .bank-summary-grid,
   .upgrade-grid,
-  .inv-summary-bar {
+  .inv-summary-bar,
+  .kitchen-roles-grid {
     grid-template-columns: 1fr;
   }
   .deposit-controls-row input {
@@ -4149,6 +4311,23 @@ canvas#gameCanvas.table-hover {
     min-height: 44px;
     padding: 3px 8px;
     gap: 4px;
+  }
+  .map-header {
+    padding: 5px 10px;
+    gap: 6px;
+  }
+  .map-title {
+    font-size: 15px;
+  }
+  .map-subtitle,
+  .map-supplier-progress,
+  .map-hint {
+    display: none;
+  }
+  .map-summary-bar {
+    padding: 4px 9px;
+    font-size: 11px;
+    gap: 4px 8px;
   }
   #bottom-dock {
     height: auto;
