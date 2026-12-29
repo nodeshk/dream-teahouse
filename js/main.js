@@ -73,6 +73,15 @@
   const ensureWaiterRoles = TS.ensureWaiterRoles;
   const setWaiterRole = TS.setWaiterRole;
   const getWaiterServiceStats = TS.getWaiterServiceStats;
+  const STAMINA_MIN = TS.STAMINA_MIN || 100;
+  const STAMINA_MAX = TS.STAMINA_MAX || 200;
+  const normalizeStaffStamina = TS.normalizeStaffStamina;
+  const getStaffStaminaFactor = TS.getStaffStaminaFactor;
+  const getBattleParty = TS.getBattleParty;
+  const setStaffDuty = TS.setStaffDuty;
+  const applyAutoRestRoom = TS.applyAutoRestRoom;
+  const setAllStaffOnDuty = TS.setAllStaffOnDuty;
+  const getRestRoomStats = TS.getRestRoomStats;
   const formatCurrency = TS.formatCurrency;
   const formatTierCost = TS.formatTierCost;
   const CN_MONTHS = TS.CN_MONTHS;
@@ -219,6 +228,15 @@
       fishBtn.classList.toggle('has-alert', window.TeahouseFishPool.getStats().pendingReady > 0);
     }
 
+    const restBtn = document.getElementById('restroom-hud-btn');
+    if (restBtn && typeof getRestRoomStats === 'function') {
+      const rr = getRestRoomStats();
+      restBtn.classList.toggle('has-alert', rr.lowStaminaOnDuty > 0);
+      restBtn.title = rr.lowStaminaOnDuty > 0
+        ? '⚠ 有 ' + rr.lowStaminaOnDuty + ' 位在崗伙計體力偏低！點擊進入員工休息室排班'
+        : '員工休息室：值班 ' + (rr.onDutyChefs + rr.onDutyWaiters) + ' 人 · 休息 ' + (rr.restingChefs + rr.restingWaiters) + ' 人' + (rr.autoRotate ? '（自動輪班中）' : '');
+    }
+
     const mapBtn = document.getElementById('map-toggle-btn');
     if (mapBtn) {
       const festStats = window.TeahouseFestival ? window.TeahouseFestival.getStats() : null;
@@ -278,20 +296,32 @@
     const staffDock = document.getElementById('dock-staff');
     const maxTotalStaff = limits.maxChefs + limits.maxWaiters;
     const curTotalStaff = state.chefs.length + state.waiters.length;
-    staffDock.innerHTML = '<div class="dock-label" title="值班伙計 ' + curTotalStaff + '/' + maxTotalStaff + '（' + state.restClass + '級上限）">值班伙計</div>';
+    staffDock.innerHTML = '<div class="dock-label is-clickable" title="點擊開啟員工休息室（值班伙計 ' + curTotalStaff + '/' + maxTotalStaff + ' · ' + state.restClass + '級上限）">值班伙計</div>';
+    const staffDockLabel = staffDock.querySelector('.dock-label');
+    if (staffDockLabel) {
+      staffDockLabel.addEventListener('click', function () {
+        openModal('restroom');
+      });
+    }
     state.chefs.concat(state.waiters).forEach(function (p) {
+      if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(p);
       const r = calcRank(p.stats);
       const prof = getStaffProfile(p);
       const lv = Math.max(1, Math.floor(Number(p.level) || 1));
       const isChef = p.role === 'chef';
-      const orbIcon = isChef ? '🔥' : '🍵';
-      const orbTitle = isChef ? '掌勺·護衛' : '奉茶·先鋒';
+      const isResting = p.onDuty === false;
+      const stCur = Math.round(Number(p.stamina) || 0);
+      const stMax = Math.max(STAMINA_MIN, Number(p.maxStamina) || 100);
+      const stPct = Math.max(0, Math.min(100, Math.round((stCur / stMax) * 100)));
+      const stCls = stPct <= 0 ? 'exhausted' : (stPct <= 25 ? 'low' : '');
+      const orbIcon = isResting ? '💤' : (isChef ? '🔥' : '🍵');
+      const orbTitle = isResting ? '休息室恢復體力中' : (isChef ? '掌勺·護衛' : '奉茶·先鋒');
       const el = document.createElement('div');
-      el.className = 'staff-card';
+      el.className = 'staff-card' + (isResting ? ' is-resting' : '');
       el.setAttribute('role', 'button');
       el.setAttribute('tabindex', '0');
       el.setAttribute('data-gender', prof.gender);
-      el.title = '點擊查看「' + prof.nickname + '」' + p.name + ' 人物卡（Lv.' + lv + ' · 潛力 ' + prof.maxRank + '）';
+      el.title = '點擊查看「' + prof.nickname + '」' + p.name + ' 人物卡（' + (isResting ? '休息中' : '值班中') + ' · 體力 ' + stCur + '/' + stMax + ' · Lv.' + lv + '）';
       el.innerHTML =
         '<div class="staff-dock-nick"><span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(prof.nickname) + '</span></span></div>' +
         '<div class="staff-avatar-wrap" data-gender="' + escapeHtml(prof.gender) + '">' +
@@ -299,8 +329,9 @@
           '<span class="staff-task-orb" title="' + orbTitle + '">' + orbIcon + '</span>' +
         '</div>' +
         '<div class="staff-name">' + escapeHtml(p.name) + '</div>' +
+        '<div class="dock-stamina-bar" title="體力 ' + stCur + '/' + stMax + '"><div class="dock-stamina-fill ' + stCls + '" style="width:' + stPct + '%"></div></div>' +
         '<div class="staff-role">' +
-          '<span class="staff-lv-mini">Lv.' + lv + '</span>' +
+          '<span class="staff-lv-mini">' + (isResting ? '休' : ('Lv.' + lv)) + '</span>' +
           '<span class="rank-badge rank-' + escapeHtml(r) + ' rank-badge-sm">' + escapeHtml(r) + '</span>' +
         '</div>';
       el.addEventListener('click', function () {
@@ -316,6 +347,9 @@
     });
 
     renderEventToast();
+    if (activeModalType === 'restroom' && document.getElementById('modal-backdrop').classList.contains('active')) {
+      renderRestRoomModalBody();
+    }
   }
 
   function renderEventToast() {
@@ -367,8 +401,17 @@
 
     const suppliers = Object.values(state.suppliers);
     const unlockedCount = suppliers.filter(function (s) { return s.unlocked; }).length;
-    const partyNames = state.chefs.slice(0, 2).map(function (c) { return c.name + '(護衛)'; })
-      .concat(state.waiters.slice(0, 2).map(function (w) { return w.name + '(先鋒)'; }))
+    const battleParty = typeof getBattleParty === 'function'
+      ? getBattleParty()
+      : { chefs: state.chefs.slice(0, 2), waiters: state.waiters.slice(0, 2) };
+    const formatPartyMember = function (m, roleLabel) {
+      if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(m);
+      const pct = m.maxStamina > 0 ? Math.round((m.stamina / m.maxStamina) * 100) : 100;
+      const warn = pct < 25 ? '⚠' : '';
+      return m.name + '(' + roleLabel + '·' + warn + '體' + pct + '%)';
+    };
+    const partyNames = battleParty.chefs.map(function (c) { return formatPartyMember(c, '護衛'); })
+      .concat(battleParty.waiters.map(function (w) { return formatPartyMember(w, '先鋒'); }))
       .join('、');
 
     const summaryBar = document.getElementById('map-summary-bar');
@@ -774,6 +817,20 @@
         '</div>';
     }
 
+    if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(p);
+    const isResting = p.onDuty === false;
+    const stCur = Math.round(Number(p.stamina) || 0);
+    const stMax = Math.max(STAMINA_MIN, Number(p.maxStamina) || 100);
+    const stPct = Math.max(0, Math.min(100, Math.round((stCur / stMax) * 100)));
+    const stCls = stPct <= 0 ? 'exhausted' : (stPct <= 25 ? 'low' : '');
+    const staminaRowHtml =
+      '<div class="stamina-bar-row">' +
+        '<span class="stamina-bar-label">體力</span>' +
+        '<div class="stamina-track"><div class="stamina-fill ' + stCls + '" style="width:' + stPct + '%"></div></div>' +
+        '<span class="stamina-val">' + stCur + '/' + stMax + '</span>' +
+        '<button type="button" class="btn ' + (isResting ? 'btn-jade' : 'btn-wood') + ' btn-sm" data-action="restroom-toggle-staff" data-role="' + role + '" data-id="' + escapeHtml(p.id) + '" data-duty="' + (isResting ? '1' : '0') + '" data-return="' + returnTarget + '">' + (isResting ? '派往值班' : '安排休息') + '</button>' +
+      '</div>';
+
     return (
       '<div class="staff-card-row">' +
         '<div class="staff-card-top">' +
@@ -783,6 +840,7 @@
             nameBlock +
             renderGenderBadge(prof.gender) +
             chefStationBadge +
+            '<span class="duty-pill ' + (isResting ? 'resting' : 'onduty') + '">' + (isResting ? '💤 休息中' : '● 值班中') + '</span>' +
             '<span class="staff-lv-pill">Lv.' + lv + '</span>' +
             '<span class="staff-cap-tag">潛力 ' + escapeHtml(prof.maxRank) + '</span>' +
             '<span class="staff-sub-meta">均分 ' + avg + ' ｜ EXP ' + (Number(p.exp) || 0) + '/100 ｜ 月薪 ' + escapeHtml(formatCurrency(salary)) + '</span>' +
@@ -790,6 +848,7 @@
           actionBlock +
         '</div>' +
         fireConfirmBlock +
+        staminaRowHtml +
         rolePickerHtml +
         renderStatBarsMarkup(role, p.stats, prof.statCaps) +
       '</div>'
@@ -889,6 +948,30 @@
           '<span>目前均分 <b>' + avg + '</b> ／ 上限均分 <b>' + capAvg + '</b></span>' +
         '</div>' +
         '<div class="char-ability-list">' +
+          (function () {
+            if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(p);
+            const stCur = Math.round(Number(p.stamina) || 0);
+            const stMax = Math.max(STAMINA_MIN, Number(p.maxStamina) || 100);
+            const stPct = Math.max(0, Math.min(100, Math.round((stCur / stMax) * 100)));
+            const stCls = stPct <= 0 ? 'exhausted' : (stPct <= 25 ? 'low' : '');
+            const stMaxCapped = stMax >= STAMINA_MAX;
+            return (
+              '<div class="char-ability-row">' +
+                '<div class="char-ability-top">' +
+                  '<span class="char-ability-label">體力（' + (p.onDuty === false ? '休息中' : '值班中') + '）</span>' +
+                  '<span class="char-ability-vals">' +
+                    '<b>' + stCur + '</b> / ' + stMax + ' ' +
+                    (stMaxCapped
+                      ? '<span class="char-cap-pill capped">上限已滿 (' + STAMINA_MAX + ')</span>'
+                      : '<span class="char-cap-pill open">可鍛鍊至 ' + STAMINA_MAX + '</span>') +
+                  '</span>' +
+                '</div>' +
+                '<div class="char-ability-track">' +
+                  '<div class="stamina-fill ' + stCls + '" style="width:' + stPct + '%"></div>' +
+                '</div>' +
+              '</div>'
+            );
+          })() +
           defs.map(function (item) {
             const val = Math.max(0, Math.min(100, Number(p.stats[item.key]) || 0));
             const cap = Math.max(val, Math.min(100, Number(prof.statCaps[item.key]) || 100));
@@ -1009,6 +1092,90 @@
     );
   }
 
+  // ── Staff Rest Room Renderer ──
+  function renderRestRoomRosterRows(role, list) {
+    const isChef = role === 'chef';
+    return list.map(function (m) {
+      if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(m);
+      const r = calcRank(m.stats);
+      const prof = getStaffProfile(m);
+      const isResting = m.onDuty === false;
+      const stCur = Math.round(Number(m.stamina) || 0);
+      const stMax = Math.max(STAMINA_MIN, Number(m.maxStamina) || 100);
+      const stPct = Math.max(0, Math.min(100, Math.round((stCur / stMax) * 100)));
+      const stCls = stPct <= 0 ? 'exhausted' : (stPct <= 25 ? 'low' : '');
+      const stationMeta = isChef ? KITCHEN_ROLES[m.kitchenRole] : WAITER_ROLES[m.waiterRole];
+      const stationBadge = stationMeta ? '<span class="dish-role-tag">' + escapeHtml(stationMeta.icon + ' ' + stationMeta.name) + '</span>' : '';
+      const fatPct = typeof getStaffStaminaFactor === 'function' ? Math.round(getStaffStaminaFactor(m) * 100) : 100;
+      const onDutyCount = list.filter(function (x) { return x.onDuty !== false; }).length;
+      const disableRest = !isResting && onDutyCount <= 1;
+      return (
+        '<div class="staff-card-row">' +
+          '<div class="staff-card-top">' +
+            '<div class="staff-card-meta">' +
+              '<span class="rank-badge rank-' + escapeHtml(r) + '">' + escapeHtml(r) + '</span>' +
+              '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(prof.nickname) + '</span></span>' +
+              '<strong>' + escapeHtml(m.name) + '</strong>' +
+              renderGenderBadge(prof.gender) +
+              stationBadge +
+              '<span class="duty-pill ' + (isResting ? 'resting' : 'onduty') + '">' + (isResting ? '💤 休息中' : '● 值班中') + '</span>' +
+              '<span class="staff-sub-meta">' + (isResting ? '休息恢復 +5.5/秒' : ('在崗效率 ' + fatPct + '%')) + ' ｜ 上限 ' + stMax + '/' + STAMINA_MAX + '</span>' +
+            '</div>' +
+            '<div class="list-actions">' +
+              '<button type="button" class="btn ' + (isResting ? 'btn-jade' : 'btn-wood') + ' btn-sm" data-action="restroom-toggle-staff" data-role="' + role + '" data-id="' + escapeHtml(m.id) + '" data-duty="' + (isResting ? '1' : '0') + '" data-return="restroom"' + (disableRest ? ' disabled title="至少須保留 1 位在崗夥伴"' : '') + '>' + (isResting ? '派往值班' : '安排休息') + '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="stamina-bar-row">' +
+            '<span class="stamina-bar-label">體力</span>' +
+            '<div class="stamina-track"><div class="stamina-fill ' + stCls + '" style="width:' + stPct + '%"></div></div>' +
+            '<span class="stamina-val">' + stCur + '/' + stMax + '</span>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function renderRestRoomModalBody() {
+    const body = document.getElementById('modal-body');
+    if (!body) return;
+    const rr = typeof getRestRoomStats === 'function'
+      ? getRestRoomStats()
+      : { onDutyChefs: state.chefs.length, restingChefs: 0, onDutyWaiters: state.waiters.length, restingWaiters: 0, lowStaminaOnDuty: 0, avgOnDutyPct: 100, autoRotate: false };
+    body.innerHTML =
+      renderNoticeMarkup() +
+      '<div class="inv-summary-bar">' +
+        '<div class="upgrade-stat"><span>後廚值班 / 休息</span><strong>' + rr.onDutyChefs + ' 值班 ｜ ' + rr.restingChefs + ' 休息</strong></div>' +
+        '<div class="upgrade-stat"><span>外堂值班 / 休息</span><strong>' + rr.onDutyWaiters + ' 值班 ｜ ' + rr.restingWaiters + ' 休息</strong></div>' +
+        '<div class="upgrade-stat"><span>在崗平均體力</span><strong style="color:' + (rr.lowStaminaOnDuty > 0 ? 'var(--crimson)' : 'var(--jade)') + ';">' + rr.avgOnDutyPct + '%' + (rr.lowStaminaOnDuty > 0 ? '（' + rr.lowStaminaOnDuty + ' 人疲勞）' : '') + '</strong></div>' +
+      '</div>' +
+      '<div class="restroom-controls-bar">' +
+        '<div style="font-size:12px;line-height:1.45;color:var(--wood-dark);">' +
+          '<strong>排班模式：' + (rr.autoRotate ? '自動輪班中' : '手動排班') + '</strong><br/>' +
+          '<span style="color:var(--ink-muted);">體力上限 <b>' + STAMINA_MIN + '–' + STAMINA_MAX + '</b>（隨戰鬥勝場與升級鍛鍊提升）。在崗 ≤ 25% 減速、休息室每秒 +5.5 恢復；自動輪班將於 ≤ 25% 換休、≥ 85% 歸隊。</span>' +
+        '</div>' +
+        '<div class="restroom-controls-actions">' +
+          '<button type="button" class="btn ' + (rr.autoRotate ? 'btn-jade' : 'btn-wood') + ' btn-sm" data-action="restroom-toggle-auto">' + (rr.autoRotate ? '自動輪班：已開啟' : '自動輪班：已關閉') + '</button>' +
+          '<button type="button" class="btn btn-sm" data-action="restroom-apply-auto">立即自動排班</button>' +
+          '<button type="button" class="btn btn-wood btn-sm" data-action="restroom-all-duty">全員值班</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="panel-box">' +
+        '<h4>後廚廚師排班（' + rr.onDutyChefs + ' 值班 / ' + state.chefs.length + ' 總數）</h4>' +
+        '<div class="row-list">' + renderRestRoomRosterRows('chef', state.chefs) + '</div>' +
+      '</div>' +
+      '<div class="panel-box">' +
+        '<h4>外堂跑堂排班（' + rr.onDutyWaiters + ' 值班 / ' + state.waiters.length + ' 總數）</h4>' +
+        '<div class="row-list">' + renderRestRoomRosterRows('waiter', state.waiters) + '</div>' +
+      '</div>' +
+      '<div class="overview-quick-bar">' +
+        '<div class="overview-quick-links">' +
+          '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="kitchen">前往廚房</button>' +
+          '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="waiters">前往外堂</button>' +
+        '</div>' +
+        '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉</button>' +
+      '</div>';
+  }
+
   // ── Generic Modal Helpers ──
   let activeModalType = null;
   function openModal(type, preserveNotice) {
@@ -1025,7 +1192,10 @@
     document.getElementById('modal-backdrop').classList.add('active');
     renderEventToast();
 
-    if (type === 'suppliers') {
+    if (type === 'restroom') {
+      titleEl.textContent = '員工休息室 — 值班安排、自動輪班與體力恢復';
+      renderRestRoomModalBody();
+    } else if (type === 'suppliers') {
       const sLimits = getClassLimits(state.restClass);
       const maxStock = sLimits.maxStock;
       titleEl.textContent = '供應商與裝潢';
@@ -2345,6 +2515,7 @@
       exp: 0
     };
     waiter.salary = calcStaffSalary(waiter);
+    if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(waiter);
     state.waiters.push(waiter);
     if (typeof ensureWaiterRoles === 'function') ensureWaiterRoles();
     const assignedWaiterMeta = WAITER_ROLES[waiter.waiterRole];
@@ -2398,6 +2569,7 @@
       exp: 0
     };
     chef.salary = calcStaffSalary(chef);
+    if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(chef);
     state.chefs.push(chef);
     if (typeof ensureChefKitchenRoles === 'function') ensureChefKitchenRoles();
     const assignedMeta = KITCHEN_ROLES[chef.kitchenRole];
@@ -2527,6 +2699,10 @@
 
       if (state.week < 4) {
         if (window.TeahouseBank) window.TeahouseBank.tickMarket(false);
+        state.chefs.concat(state.waiters).forEach(function (m) {
+          if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(m);
+          if (m.onDuty === false) m.stamina = Math.min(m.maxStamina, m.stamina + 35);
+        });
         addLog(formatChineseDate(state.month, state.week) + '結束，口碑評分 +' + passiveScore + '。');
         state.week++;
         spawnFloatingBubble(formatChineseDate(state.month, state.week), 0.5, 0.36, 'order');
@@ -2728,6 +2904,11 @@
 
     state.month++;
     state.week = 1;
+    state.chefs.concat(state.waiters).forEach(function (m) {
+      if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(m);
+      if (m.onDuty === false) m.stamina = m.maxStamina;
+      else m.stamina = Math.min(m.maxStamina, m.stamina + 25);
+    });
     ensureMonthlyGuildOffer();
     const isNowMidAutumn = isMidAutumnFestival(state.month);
     if (isNowMidAutumn) {
@@ -2928,7 +3109,9 @@
       },
       onClose: function () {
         closeModal();
+        renderHUD();
         renderCityMap();
+        saveGame();
         maybePromptClassUpgrade();
       }
     });
@@ -3120,6 +3303,65 @@
         modalNotice = { text: res.reason || '無法調整崗位。', kind: 'warn' };
       }
       openModal('waiters', true);
+    } else if (action === 'restroom-toggle-auto') {
+      if (!state.restRoom || typeof state.restRoom !== 'object') state.restRoom = { autoRotate: false };
+      state.restRoom.autoRotate = !state.restRoom.autoRotate;
+      if (state.restRoom.autoRotate && typeof applyAutoRestRoom === 'function') {
+        const rot = applyAutoRestRoom(false);
+        if (rot.changed && window.TeahouseFloor && typeof window.TeahouseFloor.syncStaff === 'function') {
+          window.TeahouseFloor.syncStaff();
+        }
+      }
+      modalNotice = {
+        text: state.restRoom.autoRotate
+          ? '已開啟「自動輪班」：體力 ≤ 25% 將自動安排休息，恢復至 ≥ 85% 自動歸隊！'
+          : '已切換為「手動排班」，掌櫃可自行決定誰值班與誰休息。',
+        kind: 'ok'
+      };
+      renderHUD();
+      saveGame();
+      openModal('restroom', true);
+    } else if (action === 'restroom-apply-auto') {
+      const rot = typeof applyAutoRestRoom === 'function' ? applyAutoRestRoom(true) : { changed: false, rotatedIn: [], rotatedOut: [] };
+      if (window.TeahouseFloor && typeof window.TeahouseFloor.syncStaff === 'function') window.TeahouseFloor.syncStaff();
+      modalNotice = {
+        text: rot.changed
+          ? '已完成自動排班！' + (rot.rotatedIn.length ? ' 歸隊：' + rot.rotatedIn.join('、') : '') + (rot.rotatedOut.length ? ' 休息：' + rot.rotatedOut.join('、') : '')
+          : '目前班表已是最佳狀態，無需調整。',
+        kind: 'ok'
+      };
+      renderHUD();
+      saveGame();
+      openModal('restroom', true);
+    } else if (action === 'restroom-all-duty') {
+      if (typeof setAllStaffOnDuty === 'function') setAllStaffOnDuty();
+      if (window.TeahouseFloor && typeof window.TeahouseFloor.syncStaff === 'function') window.TeahouseFloor.syncStaff();
+      modalNotice = { text: '已召集全員返崗值班！', kind: 'ok' };
+      renderHUD();
+      saveGame();
+      openModal('restroom', true);
+    } else if (action === 'restroom-toggle-staff') {
+      const rRole = btn.getAttribute('data-role') === 'chef' ? 'chef' : 'waiter';
+      const rId = btn.getAttribute('data-id');
+      const wantOn = btn.getAttribute('data-duty') === '1';
+      const retTarget = btn.getAttribute('data-return') || 'restroom';
+      const res = typeof setStaffDuty === 'function' ? setStaffDuty(rRole, rId, wantOn) : { ok: false, reason: '休息室系統尚未就緒。' };
+      if (res.ok) {
+        if (!res.unchanged && res.member) {
+          modalNotice = {
+            text: wantOn
+              ? '已派「' + res.member.name + '」前往值班！'
+              : '已安排「' + res.member.name + '」進入休息室恢復體力！',
+            kind: 'ok'
+          };
+        }
+        if (window.TeahouseFloor && typeof window.TeahouseFloor.syncStaff === 'function') window.TeahouseFloor.syncStaff();
+        renderHUD();
+        saveGame();
+      } else {
+        modalNotice = { text: res.reason || '無法調整班次。', kind: 'warn' };
+      }
+      openModal(retTarget, true);
     } else if (action === 'upgrade-dish') {
       upgradeDish(btn.getAttribute('data-id'));
     } else if (action === 'hire-staff') {

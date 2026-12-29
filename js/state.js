@@ -122,6 +122,10 @@
     SS: { greet: 3, serve: 4, tea: 3, cashier: 3 }
   };
   const GUILD_MONTHLY_CANDIDATES = 3;
+  const STAMINA_MIN = 100;
+  const STAMINA_MAX = 200;
+  const REST_AUTO_OFF_RATIO = 0.25;
+  const REST_AUTO_ON_RATIO = 0.85;
   const WEEK_DURATION_SEC = 18;
   const FARM_TOTAL_PLOTS = 36;
   const FARM_GROW_INTERVAL_MS = 3600000;
@@ -326,6 +330,8 @@
       nickname: base.nickname,
       origin: base.origin,
       gender: base.gender || (m.role === 'chef' ? 'M' : 'F'),
+      baseMaxStamina: Math.max(STAMINA_MIN, Math.min(STAMINA_MAX, Math.round(Number(base.maxStamina) || 110))),
+      staminaCap: STAMINA_MAX,
       intro: base.intro,
       statCaps: statCaps,
       maxRank: calcRank(statCaps)
@@ -469,14 +475,17 @@
         riddleTickets: 0,
         poetryTickets: 0
       },
+      restRoom: {
+        autoRotate: false
+      },
       chefs: [
-        { id: 'c1', name: '白勝', profileKey: '白勝', role: 'chef', kitchenRole: 'wok', level: 1, stats: { spd: 18, skill: 20, knowledge: 14, teamwork: 18 }, salary: 260, exp: 0 },
-        { id: 'c2', name: '王定六', profileKey: '王定六', role: 'chef', kitchenRole: 'prep', level: 1, stats: { spd: 22, skill: 18, knowledge: 14, teamwork: 16 }, salary: 260, exp: 0 }
+        { id: 'c1', name: '白勝', profileKey: '白勝', role: 'chef', kitchenRole: 'wok', level: 1, stats: { spd: 18, skill: 20, knowledge: 14, teamwork: 18 }, maxStamina: 109, stamina: 109, onDuty: true, salary: 260, exp: 0 },
+        { id: 'c2', name: '王定六', profileKey: '王定六', role: 'chef', kitchenRole: 'prep', level: 1, stats: { spd: 22, skill: 18, knowledge: 14, teamwork: 16 }, maxStamina: 109, stamina: 109, onDuty: true, salary: 260, exp: 0 }
       ],
       waiters: [
-        { id: 'w1', name: '傻大姐', profileKey: '傻大姐', role: 'waiter', waiterRole: 'greet', level: 1, stats: { spd: 20, skill: 16, management: 12, teamwork: 22 }, salary: 220, exp: 0 },
-        { id: 'w2', name: '墜兒', profileKey: '墜兒', role: 'waiter', waiterRole: 'serve', level: 1, stats: { spd: 24, skill: 18, management: 14, teamwork: 16 }, salary: 220, exp: 0 },
-        { id: 'w3', name: '焦大', profileKey: '焦大', role: 'waiter', waiterRole: 'cashier', level: 1, stats: { spd: 20, skill: 18, management: 16, teamwork: 20 }, salary: 220, exp: 0 }
+        { id: 'w1', name: '傻大姐', profileKey: '傻大姐', role: 'waiter', waiterRole: 'greet', level: 1, stats: { spd: 20, skill: 16, management: 12, teamwork: 22 }, maxStamina: 109, stamina: 109, onDuty: true, salary: 220, exp: 0 },
+        { id: 'w2', name: '墜兒', profileKey: '墜兒', role: 'waiter', waiterRole: 'serve', level: 1, stats: { spd: 24, skill: 18, management: 14, teamwork: 16 }, maxStamina: 109, stamina: 109, onDuty: true, salary: 220, exp: 0 },
+        { id: 'w3', name: '焦大', profileKey: '焦大', role: 'waiter', waiterRole: 'cashier', level: 1, stats: { spd: 20, skill: 18, management: 16, teamwork: 20 }, maxStamina: 109, stamina: 109, onDuty: true, salary: 220, exp: 0 }
       ],
       eventLog: ['茶樓開張，歡迎掌櫃蒞臨。'],
       lastSavedAt: null,
@@ -504,6 +513,229 @@
     const rank = calcRank(staff.stats || {});
     const base = RANK_SALARY[rank] || RANK_SALARY.F;
     return base + (staff.role === 'chef' ? 40 : 0);
+  }
+
+  function calcInitialMaxStamina(stats) {
+    const avg = stats ? avgStats(stats) : 20;
+    return Math.max(STAMINA_MIN, Math.min(STAMINA_MAX, Math.round(STAMINA_MIN + avg * 0.5)));
+  }
+
+  function normalizeStaffStamina(member) {
+    if (!member) return member;
+    const rawMax = Number(member.maxStamina);
+    const defaultMax = calcInitialMaxStamina(member.stats || {});
+    const maxSt = isFinite(rawMax) && rawMax > 0
+      ? Math.max(STAMINA_MIN, Math.min(STAMINA_MAX, Math.round(rawMax)))
+      : defaultMax;
+    const rawCur = Number(member.stamina);
+    member.maxStamina = maxSt;
+    member.stamina = isFinite(rawCur) ? Math.max(0, Math.min(maxSt, rawCur)) : maxSt;
+    member.onDuty = member.onDuty !== false;
+    return member;
+  }
+
+  function getStaffStaminaFactor(member) {
+    if (!member) return 1;
+    normalizeStaffStamina(member);
+    const ratio = member.maxStamina > 0 ? (member.stamina / member.maxStamina) : 1;
+    if (ratio <= 0) return 0.55;
+    if (ratio < REST_AUTO_OFF_RATIO) return 0.78;
+    return 1.0;
+  }
+
+  function getBattleParty() {
+    function pickTopTwo(list) {
+      if (!Array.isArray(list) || !list.length) return [];
+      return list.map(function (m, idx) {
+        normalizeStaffStamina(m);
+        return {
+          member: m,
+          idx: idx,
+          onDuty: m.onDuty !== false ? 1 : 0,
+          ratio: m.maxStamina > 0 ? (m.stamina / m.maxStamina) : 1
+        };
+      }).sort(function (a, b) {
+        if (b.onDuty !== a.onDuty) return b.onDuty - a.onDuty;
+        if (Math.abs(b.ratio - a.ratio) > 0.001) return b.ratio - a.ratio;
+        return a.idx - b.idx;
+      }).slice(0, 2).map(function (entry) {
+        return entry.member;
+      });
+    }
+    return {
+      chefs: pickTopTwo(state.chefs),
+      waiters: pickTopTwo(state.waiters)
+    };
+  }
+
+  function ensureRestRoomState() {
+    if (!state.restRoom || typeof state.restRoom !== 'object') {
+      state.restRoom = { autoRotate: false };
+    } else {
+      state.restRoom.autoRotate = Boolean(state.restRoom.autoRotate);
+    }
+    return state.restRoom;
+  }
+
+  function ensureOnDutyMinimums() {
+    [state.chefs, state.waiters].forEach(function (arr) {
+      if (!Array.isArray(arr) || !arr.length) return;
+      arr.forEach(normalizeStaffStamina);
+      const anyOn = arr.some(function (m) { return m.onDuty !== false; });
+      if (!anyOn) {
+        let best = arr[0];
+        arr.forEach(function (m) {
+          const bestR = best.maxStamina > 0 ? best.stamina / best.maxStamina : 0;
+          const mR = m.maxStamina > 0 ? m.stamina / m.maxStamina : 0;
+          if (mR > bestR) best = m;
+        });
+        best.onDuty = true;
+      }
+    });
+  }
+
+  function setStaffDuty(role, id, onDuty) {
+    const arr = role === 'chef' ? state.chefs : state.waiters;
+    if (!Array.isArray(arr)) return { ok: false, reason: '找不到員工名冊。' };
+    const member = arr.find(function (m) { return m.id === id; });
+    if (!member) return { ok: false, reason: '找不到指定伙計。' };
+    normalizeStaffStamina(member);
+    const wantOn = Boolean(onDuty);
+    if (member.onDuty === wantOn) return { ok: true, unchanged: true, member: member };
+    if (!wantOn) {
+      const otherOn = arr.filter(function (m) { return m.id !== id && m.onDuty !== false; });
+      if (!otherOn.length) {
+        return { ok: false, reason: '至少須保留 1 位' + (role === 'chef' ? '廚師' : '跑堂') + '在崗值班！' };
+      }
+    }
+    member.onDuty = wantOn;
+    if (role === 'chef') ensureChefKitchenRoles();
+    else ensureWaiterRoles();
+    return { ok: true, member: member };
+  }
+
+  function applyAutoRestRoom(forceRebalance) {
+    ensureRestRoomState();
+    const rotatedIn = [];
+    const rotatedOut = [];
+    [state.chefs, state.waiters].forEach(function (arr) {
+      if (!Array.isArray(arr) || !arr.length) return;
+      arr.forEach(normalizeStaffStamina);
+      // 1. Return rested staff to duty
+      arr.forEach(function (m) {
+        const ratio = m.maxStamina > 0 ? m.stamina / m.maxStamina : 1;
+        if (m.onDuty === false && ratio >= REST_AUTO_ON_RATIO) {
+          m.onDuty = true;
+          rotatedIn.push(m.name);
+        }
+      });
+      // 2. Rest tired on-duty staff when healthier or alternate staff can cover
+      if (forceRebalance) {
+        const sortedByRatio = arr.slice().sort(function (a, b) {
+          return (b.stamina / Math.max(1, b.maxStamina)) - (a.stamina / Math.max(1, a.maxStamina));
+        });
+        arr.forEach(function (m) {
+          const ratio = m.maxStamina > 0 ? m.stamina / m.maxStamina : 1;
+          if (m.onDuty !== false && ratio <= REST_AUTO_OFF_RATIO && m.id !== sortedByRatio[0].id) {
+            m.onDuty = false;
+            rotatedOut.push(m.name);
+          } else if (m.onDuty === false && ratio > 0.35) {
+            m.onDuty = true;
+            rotatedIn.push(m.name);
+          }
+        });
+        if (!arr.some(function (m) { return m.onDuty !== false; })) {
+          sortedByRatio[0].onDuty = true;
+          rotatedIn.push(sortedByRatio[0].name);
+        }
+      } else {
+        arr.forEach(function (m) {
+          const ratio = m.maxStamina > 0 ? m.stamina / m.maxStamina : 1;
+          if (m.onDuty !== false && ratio <= REST_AUTO_OFF_RATIO) {
+            const otherOn = arr.some(function (o) { return o.id !== m.id && o.onDuty !== false; });
+            const standby = arr.filter(function (o) { return o.id !== m.id && o.onDuty === false; })
+              .sort(function (a, b) { return (b.stamina / Math.max(1, b.maxStamina)) - (a.stamina / Math.max(1, a.maxStamina)); })[0];
+            if (otherOn) {
+              m.onDuty = false;
+              rotatedOut.push(m.name);
+            } else if (standby && (standby.stamina / Math.max(1, standby.maxStamina)) > ratio + 0.15) {
+              standby.onDuty = true;
+              m.onDuty = false;
+              rotatedIn.push(standby.name);
+              rotatedOut.push(m.name);
+            }
+          }
+        });
+      }
+    });
+    ensureOnDutyMinimums();
+    return {
+      changed: rotatedIn.length > 0 || rotatedOut.length > 0,
+      rotatedIn: rotatedIn,
+      rotatedOut: rotatedOut
+    };
+  }
+
+  function setAllStaffOnDuty() {
+    [state.chefs, state.waiters].forEach(function (arr) {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(function (m) {
+        normalizeStaffStamina(m);
+        m.onDuty = true;
+      });
+    });
+  }
+
+  function tickStaffStamina(simDt, activeCookingCount, activeWaiterIds) {
+    const dt = Math.max(0, Number(simDt) || 0);
+    if (dt <= 0) return;
+    const busySet = {};
+    if (Array.isArray(activeWaiterIds)) {
+      activeWaiterIds.forEach(function (id) { busySet[id] = true; });
+    }
+    const chefDrain = (0.55 + (activeCookingCount > 0 ? 0.45 : 0)) * dt;
+    (Array.isArray(state.chefs) ? state.chefs : []).forEach(function (c) {
+      normalizeStaffStamina(c);
+      if (c.onDuty === false) {
+        c.stamina = Math.min(c.maxStamina, c.stamina + 5.5 * dt);
+      } else {
+        c.stamina = Math.max(0, c.stamina - chefDrain);
+      }
+    });
+    (Array.isArray(state.waiters) ? state.waiters : []).forEach(function (w) {
+      normalizeStaffStamina(w);
+      if (w.onDuty === false) {
+        w.stamina = Math.min(w.maxStamina, w.stamina + 5.5 * dt);
+      } else {
+        const wDrain = (0.50 + (busySet[w.id] ? 0.40 : 0)) * dt;
+        w.stamina = Math.max(0, w.stamina - wDrain);
+      }
+    });
+  }
+
+  function getRestRoomStats() {
+    ensureRestRoomState();
+    ensureOnDutyMinimums();
+    const chefs = Array.isArray(state.chefs) ? state.chefs : [];
+    const waiters = Array.isArray(state.waiters) ? state.waiters : [];
+    const onDutyChefs = chefs.filter(function (c) { return c.onDuty !== false; });
+    const onDutyWaiters = waiters.filter(function (w) { return w.onDuty !== false; });
+    const allOnDuty = onDutyChefs.concat(onDutyWaiters);
+    const lowStaminaOnDuty = allOnDuty.filter(function (m) {
+      return m.maxStamina > 0 && (m.stamina / m.maxStamina) <= REST_AUTO_OFF_RATIO;
+    }).length;
+    const avgOnDutyPct = allOnDuty.length
+      ? Math.round((allOnDuty.reduce(function (sum, m) { return sum + (m.maxStamina > 0 ? m.stamina / m.maxStamina : 1); }, 0) / allOnDuty.length) * 100)
+      : 100;
+    return {
+      onDutyChefs: onDutyChefs.length,
+      restingChefs: chefs.length - onDutyChefs.length,
+      onDutyWaiters: onDutyWaiters.length,
+      restingWaiters: waiters.length - onDutyWaiters.length,
+      lowStaminaOnDuty: lowStaminaOnDuty,
+      avgOnDutyPct: avgOnDutyPct,
+      autoRotate: Boolean(state.restRoom.autoRotate)
+    };
   }
 
   function getClassLimits(rank) {
@@ -660,15 +892,18 @@
     let effSum = 0;
     req.forEach(function (rk) {
       const assigned = (Array.isArray(state.chefs) ? state.chefs : [])
-        .filter(function (c) { return c && c.kitchenRole === rk; })
-        .sort(function (a, b) { return getChefRoleScore(b, rk) - getChefRoleScore(a, rk); });
+        .filter(function (c) { return c && c.onDuty !== false && c.kitchenRole === rk; })
+        .sort(function (a, b) {
+          return (getChefRoleScore(b, rk) * getStaffStaminaFactor(b)) - (getChefRoleScore(a, rk) * getStaffStaminaFactor(a));
+        });
       if (!assigned.length) {
         missingRoles.push(rk);
         effSum += 0.45;
       } else {
-        let roleEff = 0.85 + (getChefRoleScore(assigned[0], rk) / 100) * 0.55;
+        const topF = getStaffStaminaFactor(assigned[0]);
+        let roleEff = (0.85 + (getChefRoleScore(assigned[0], rk) / 100) * 0.55) * topF;
         for (let i = 1; i < assigned.length; i++) {
-          roleEff += 0.25 + (getChefRoleScore(assigned[i], rk) / 100) * 0.15;
+          roleEff += (0.25 + (getChefRoleScore(assigned[i], rk) / 100) * 0.15) * getStaffStaminaFactor(assigned[i]);
         }
         effSum += roleEff;
       }
@@ -690,12 +925,12 @@
 
   function getKitchenDeliverySpeedMult(dish) {
     ensureChefKitchenRoles();
-    const chefs = Array.isArray(state.chefs) ? state.chefs : [];
+    const chefs = (Array.isArray(state.chefs) ? state.chefs : []).filter(function (c) { return c && c.onDuty !== false; });
     const passChefs = chefs.filter(function (c) { return c && c.kitchenRole === 'pass'; });
     let mult = 1;
     if (passChefs.length > 0) {
       passChefs.forEach(function (c) {
-        mult += 0.16 + (getChefRoleScore(c, 'pass') / 100) * 0.20;
+        mult += (0.16 + (getChefRoleScore(c, 'pass') / 100) * 0.20) * getStaffStaminaFactor(c);
       });
     } else {
       const avgTw = chefs.length
@@ -820,15 +1055,17 @@
     let coveredRoles = 0;
     WAITER_ROLE_KEYS.forEach(function (rk) {
       const assigned = (Array.isArray(state.waiters) ? state.waiters : [])
-        .filter(function (w) { return w && w.waiterRole === rk; })
-        .sort(function (a, b) { return getWaiterRoleScore(b, rk) - getWaiterRoleScore(a, rk); });
+        .filter(function (w) { return w && w.onDuty !== false && w.waiterRole === rk; })
+        .sort(function (a, b) {
+          return (getWaiterRoleScore(b, rk) * getStaffStaminaFactor(b)) - (getWaiterRoleScore(a, rk) * getStaffStaminaFactor(a));
+        });
       if (!assigned.length) {
         factors[rk] = 0.72;
       } else {
         coveredRoles += 1;
-        let f = 0.95 + (getWaiterRoleScore(assigned[0], rk) / 100) * 0.45;
+        let f = (0.95 + (getWaiterRoleScore(assigned[0], rk) / 100) * 0.45) * getStaffStaminaFactor(assigned[0]);
         for (let i = 1; i < assigned.length; i++) {
-          f += 0.20 + (getWaiterRoleScore(assigned[i], rk) / 100) * 0.14;
+          f += (0.20 + (getWaiterRoleScore(assigned[i], rk) / 100) * 0.14) * getStaffStaminaFactor(assigned[i]);
         }
         factors[rk] = f;
       }
@@ -1561,11 +1798,17 @@
             if (key === 'waiters' && (!item.waiterRole || !WAITER_ROLES[item.waiterRole])) {
               item.waiterRole = '';
             }
+            normalizeStaffStamina(item);
             item.salary = calcStaffSalary(item);
             return item;
           });
           if (key === 'chefs') ensureChefKitchenRoles();
           if (key === 'waiters') ensureWaiterRoles();
+          ensureOnDutyMinimums();
+        } else if (key === 'restRoom') {
+          state.restRoom = {
+            autoRotate: Boolean(parsed.restRoom && parsed.restRoom.autoRotate)
+          };
         } else if (key === 'activeEvent') {
           state.activeEvent = (parsed.activeEvent && typeof parsed.activeEvent === 'object' && Array.isArray(parsed.activeEvent.options))
             ? parsed.activeEvent
@@ -1613,6 +1856,18 @@
     ensureWaiterRoles: ensureWaiterRoles,
     setWaiterRole: setWaiterRole,
     getWaiterServiceStats: getWaiterServiceStats,
+    STAMINA_MIN: STAMINA_MIN,
+    STAMINA_MAX: STAMINA_MAX,
+    calcInitialMaxStamina: calcInitialMaxStamina,
+    normalizeStaffStamina: normalizeStaffStamina,
+    getStaffStaminaFactor: getStaffStaminaFactor,
+    ensureOnDutyMinimums: ensureOnDutyMinimums,
+    setStaffDuty: setStaffDuty,
+    applyAutoRestRoom: applyAutoRestRoom,
+    setAllStaffOnDuty: setAllStaffOnDuty,
+    tickStaffStamina: tickStaffStamina,
+    getRestRoomStats: getRestRoomStats,
+    getBattleParty: getBattleParty,
     GUILD_MONTHLY_CANDIDATES: GUILD_MONTHLY_CANDIDATES,
     ensureMonthlyGuildOffer: ensureMonthlyGuildOffer,
     getEquipmentUpgradeStats: getEquipmentUpgradeStats,

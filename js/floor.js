@@ -17,6 +17,9 @@
   const getDishCookSpeedInfo = TS.getDishCookSpeedInfo;
   const getKitchenDeliverySpeedMult = TS.getKitchenDeliverySpeedMult;
   const getWaiterServiceStats = TS.getWaiterServiceStats;
+  const tickStaffStamina = TS.tickStaffStamina;
+  const applyAutoRestRoom = TS.applyAutoRestRoom;
+  const getStaffStaminaFactor = TS.getStaffStaminaFactor;
 
   const ENTRANCE = { x: 0.50, y: 0.96 };
   const KITCHEN_PASS = { x: 0.21, y: 0.50 };
@@ -85,6 +88,8 @@
   let animTime = 0;
   let spawnTimer = 1.1;
   let slipRefreshTimer = 0;
+  let staminaSyncTimer = 0;
+  let autoRotateTimer = 0;
   let nextEntityId = 1;
 
   let hoveredTableId = null;
@@ -175,7 +180,7 @@
 
   // ── Staff Sync ──
   function syncStaff() {
-    const source = state.waiters.slice(0, 8);
+    const source = state.waiters.filter(function (w) { return w && w.onDuty !== false; }).slice(0, 8);
     const nextIds = source.map(function (w) { return w.id; });
 
     for (let i = waiters.length - 1; i >= 0; i--) {
@@ -654,7 +659,8 @@
     const billMult = svc ? svc.billSpeedMult : 1;
 
     waiters.forEach(function (w) {
-      const moveSpeed = 0.13 + (w.spd || 28) * 0.0022;
+      const fatigueMult = typeof getStaffStaminaFactor === 'function' ? getStaffStaminaFactor(w.ref) : 1;
+      const moveSpeed = (0.13 + (w.spd || 28) * 0.0022) * fatigueMult;
 
       if (!w.task) {
         const nextTask = findNextTaskForWaiter(w);
@@ -776,6 +782,34 @@
     updateTables(simDt);
     updateWaiters(simDt);
     updateBubbles(simDt);
+
+    if (typeof tickStaffStamina === 'function') {
+      const cookingCount = getActiveTables().filter(function (t) { return t.status === 'waiting_food' && !t.foodReady; }).length;
+      const busyIds = waiters.filter(function (w) { return Boolean(w.task); }).map(function (w) { return w.id; });
+      tickStaffStamina(simDt, cookingCount, busyIds);
+    }
+
+    autoRotateTimer += simDt;
+    if (autoRotateTimer >= 1.5) {
+      autoRotateTimer = 0;
+      if (state.restRoom && state.restRoom.autoRotate && typeof applyAutoRestRoom === 'function') {
+        const rot = applyAutoRestRoom(false);
+        if (rot.changed) {
+          syncStaff();
+          const noteParts = [];
+          if (rot.rotatedIn.length) noteParts.push(rot.rotatedIn.join('、') + ' 歸隊');
+          if (rot.rotatedOut.length) noteParts.push(rot.rotatedOut.join('、') + ' 歇息');
+          if (noteParts.length) spawnBubble('輪班：' + noteParts.join('／'), 0.5, 0.24, 'order');
+          if (typeof onHudUpdateCb === 'function') onHudUpdateCb();
+        }
+      }
+    }
+
+    staminaSyncTimer += simDt;
+    if (staminaSyncTimer >= 1.2) {
+      staminaSyncTimer = 0;
+      if (typeof onHudUpdateCb === 'function') onHudUpdateCb();
+    }
 
     if (selectedTableId !== null) {
       slipRefreshTimer += simDt;

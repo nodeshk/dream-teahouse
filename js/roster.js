@@ -204,6 +204,11 @@
     return ((caps[0] + caps[1] + caps[2] + caps[3]) / 4) >= 87.5;
   }
 
+  function calcInitialMaxStamina(statsArr) {
+    const avg = (statsArr[0] + statsArr[1] + statsArr[2] + statsArr[3]) / 4;
+    return Math.max(100, Math.min(200, Math.round(100 + avg * 0.5)));
+  }
+
   const WATER_MARGIN_ALL = WATER_MARGIN_ROWS.map(function (row, idx) {
     return {
       order: idx + 1,
@@ -214,6 +219,7 @@
       bail: row[4],
       stats: { spd: row[5][0], skill: row[5][1], knowledge: row[5][2], teamwork: row[5][3] },
       statCaps: { spd: row[6][0], skill: row[6][1], knowledge: row[6][2], teamwork: row[6][3] },
+      maxStamina: calcInitialMaxStamina(row[5]),
       intro: row[7],
       gender: row[8] === 'F' ? 'F' : 'M',
       tag: (row[0] === '白勝' || row[0] === '王定六') ? 'starter' : (isSSPotential(row[6]) ? 'festival' : 'recruit')
@@ -230,6 +236,7 @@
       fee: row[4],
       stats: { spd: row[5][0], skill: row[5][1], management: row[5][2], teamwork: row[5][3] },
       statCaps: { spd: row[6][0], skill: row[6][1], management: row[6][2], teamwork: row[6][3] },
+      maxStamina: calcInitialMaxStamina(row[5]),
       intro: row[7],
       gender: row[8] === 'F' ? 'F' : 'M',
       tag: (row[0] === '傻大姐' || row[0] === '墜兒' || row[0] === '焦大') ? 'starter' : (isSSPotential(row[6]) ? 'festival' : 'recruit')
@@ -252,6 +259,7 @@
       origin: '《水滸傳》 · ' + c.star,
       star: c.star,
       gender: c.gender,
+      maxStamina: c.maxStamina,
       intro: c.intro,
       statCaps: Object.assign({}, c.statCaps)
     };
@@ -262,6 +270,7 @@
       origin: '《紅樓夢》 · ' + w.group,
       group: w.group,
       gender: w.gender,
+      maxStamina: w.maxStamina,
       intro: w.intro,
       statCaps: Object.assign({}, w.statCaps)
     };

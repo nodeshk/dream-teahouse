@@ -2010,8 +2010,16 @@ canvas#gameCanvas.table-hover {
   background: var(--crimson);
   color: #fff;
 }
+.unit-tag.fatigued {
+  background: #d97706;
+  color: #fff;
+}
+.unit-tag.exhausted {
+  background: #b91c1c;
+  color: #fff;
+}
 
-.hp-bar, .sp-bar {
+.hp-bar, .sp-bar, .battle-stamina-bar {
   height: 8px;
   background: #2d1b12;
   border-radius: 4px;
@@ -2019,8 +2027,13 @@ canvas#gameCanvas.table-hover {
   margin-top: 3px;
   border: 1px solid rgba(255, 255, 255, 0.2);
 }
-.sp-bar {
+.sp-bar, .battle-stamina-bar {
   height: 6px;
+}
+.battle-stamina-label {
+  font-size: 9px;
+  color: #86efac;
+  margin-top: 2px;
 }
 .hp-fill {
   height: 100%;
@@ -2034,6 +2047,17 @@ canvas#gameCanvas.table-hover {
   height: 100%;
   background: linear-gradient(90deg, #2563eb, #60a5fa);
   transition: width 0.2s ease;
+}
+.battle-stamina-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+  transition: width 0.2s ease;
+}
+.battle-stamina-fill.low {
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+}
+.battle-stamina-fill.exhausted {
+  background: linear-gradient(90deg, #991b1b, #ef4444);
 }
 
 .ctb-bar {
@@ -2747,6 +2771,109 @@ canvas#gameCanvas.table-hover {
 .kitchen-role-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* ── Staff Rest Room & Stamina (員工休息室 / 體力 100–200) ── */
+.duty-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.duty-pill.onduty {
+  background: rgba(46, 111, 94, 0.16);
+  color: var(--jade);
+  border: 1px solid rgba(46, 111, 94, 0.4);
+}
+.duty-pill.resting {
+  background: rgba(100, 116, 139, 0.16);
+  color: #334155;
+  border: 1px solid rgba(100, 116, 139, 0.4);
+}
+.stamina-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+.stamina-bar-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--wood-dark);
+  min-width: 28px;
+}
+.stamina-track {
+  flex: 1;
+  min-width: 90px;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(59, 35, 24, 0.16);
+  border: 1px solid rgba(201, 164, 98, 0.55);
+  overflow: hidden;
+}
+.stamina-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2E6F5E 0%, #48a58d 100%);
+  transition: width 0.25s linear;
+}
+.stamina-fill.low {
+  background: linear-gradient(90deg, #d97706 0%, #f59e0b 100%);
+}
+.stamina-fill.exhausted {
+  background: linear-gradient(90deg, #991b1b 0%, #ef4444 100%);
+}
+.stamina-val {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  min-width: 54px;
+  text-align: right;
+}
+.dock-stamina-bar {
+  width: 82%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(59, 35, 24, 0.22);
+  overflow: hidden;
+}
+.dock-stamina-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #2E6F5E 0%, #48a58d 100%);
+  transition: width 0.25s linear;
+}
+.dock-stamina-fill.low {
+  background: linear-gradient(90deg, #d97706 0%, #f59e0b 100%);
+}
+.dock-stamina-fill.exhausted {
+  background: linear-gradient(90deg, #991b1b 0%, #ef4444 100%);
+}
+.staff-card.is-resting {
+  opacity: 0.72;
+  filter: saturate(0.65);
+  border-style: dashed;
+}
+.restroom-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(240, 202, 114, 0.18) 0%, rgba(217, 167, 74, 0.1) 100%);
+  border: 1.5px solid var(--gold);
+}
+.restroom-controls-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .dish-ing-tag.missing {
   background: rgba(184, 50, 39, 0.14);

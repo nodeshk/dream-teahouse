@@ -8,6 +8,11 @@
   const calcStaffSalary = TS.calcStaffSalary;
   const getStaffProfile = TS.getStaffProfile;
   const recordWantedBattleWin = TS.recordWantedBattleWin;
+  const STAMINA_MIN = TS.STAMINA_MIN || 100;
+  const STAMINA_MAX = TS.STAMINA_MAX || 200;
+  const normalizeStaffStamina = TS.normalizeStaffStamina;
+  const getStaffStaminaFactor = TS.getStaffStaminaFactor;
+  const getBattleParty = TS.getBattleParty;
   const formatNum = TS.formatNum;
   const addLog = TS.addLog;
 
@@ -16,7 +21,8 @@
     skill: '技藝',
     knowledge: '知識',
     management: '管理',
-    teamwork: '團隊'
+    teamwork: '團隊',
+    stamina: '體力'
   };
 
   let currentCallbacks = { onComplete: null, onClose: null };
@@ -32,10 +38,44 @@
     return Math.max(12, Math.round(base * (mult || 1)));
   }
 
+  function syncUnitStaminaStats(unit) {
+    if (!unit || unit.team !== 'ally' || !unit.ref) return 1;
+    if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(unit.ref);
+    const factor = typeof getStaffStaminaFactor === 'function' ? getStaffStaminaFactor(unit.ref) : 1;
+    unit.staminaFactor = factor;
+    unit.atk = Math.max(1, Math.round(unit.baseAtk * factor));
+    unit.def = Math.max(1, Math.round(unit.baseDef * factor));
+    unit.spd = Math.max(8, Math.round(unit.baseSpd * factor));
+    return factor;
+  }
+
+  function spendUnitStamina(unit, amount, logArr) {
+    if (!unit || unit.team !== 'ally' || !unit.ref || amount <= 0) return;
+    if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(unit.ref);
+    const prevFactor = unit.staminaFactor || 1;
+    const prevSt = Number(unit.ref.stamina);
+    const nextSt = Math.max(0, Math.round((prevSt - amount) * 10) / 10);
+    unit.ref.stamina = nextSt;
+    unit.staminaSpent = (unit.staminaSpent || 0) + Math.max(0, prevSt - nextSt);
+    const nextFactor = syncUnitStaminaStats(unit);
+    if (logArr && nextFactor < prevFactor) {
+      if (nextFactor <= 0.55) {
+        logArr.unshift('⚠ ' + unit.name + ' 體力耗盡，陷入「力竭」（攻防速 -45%）！');
+      } else if (nextFactor < 1) {
+        logArr.unshift('⚠ ' + unit.name + ' 體力跌破 25%，陷入「疲勞」（攻防速 -22%）！');
+      }
+    }
+  }
+
   function buildChefUnit(c) {
+    if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(c);
     const st = c.stats;
-    const maxHp = Math.round(135 + (st.teamwork || 0) * 2.4 + (st.knowledge || 0));
-    return {
+    const staminaBonus = Math.max(0, (Number(c.maxStamina) || STAMINA_MIN) - STAMINA_MIN);
+    const maxHp = Math.round(135 + (st.teamwork || 0) * 2.4 + (st.knowledge || 0) + staminaBonus * 0.7);
+    const baseAtk = 14 + Math.floor((st.skill || 0) * 0.55);
+    const baseDef = 8 + Math.floor((st.teamwork || 0) * 0.35);
+    const baseSpd = st.spd || 20;
+    const unit = {
       ref: c,
       id: c.id,
       name: c.name,
@@ -46,20 +86,33 @@
       hp: maxHp,
       sp: 40,
       maxSp: 100,
-      atk: 14 + Math.floor((st.skill || 0) * 0.55),
-      def: 8 + Math.floor((st.teamwork || 0) * 0.35),
-      spd: st.spd || 20,
+      baseAtk: baseAtk,
+      baseDef: baseDef,
+      baseSpd: baseSpd,
+      atk: baseAtk,
+      def: baseDef,
+      spd: baseSpd,
+      staminaFactor: 1,
+      staminaSpent: 0,
       guarding: false,
       taunting: false,
-      ctb: Math.max(8, Math.round(95 - (st.spd || 20) * 0.9))
+      ctb: 0
     };
+    syncUnitStaminaStats(unit);
+    unit.sp = Math.round(40 * unit.staminaFactor);
+    unit.ctb = Math.max(8, Math.round(95 - unit.spd * 0.9));
+    return unit;
   }
 
   function buildWaiterUnit(w) {
+    if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(w);
     const st = w.stats;
-    const maxHp = Math.round(82 + (st.management || 0) * 1.4);
-    const effSpd = (st.spd || 24) + 6;
-    return {
+    const staminaBonus = Math.max(0, (Number(w.maxStamina) || STAMINA_MIN) - STAMINA_MIN);
+    const maxHp = Math.round(82 + (st.management || 0) * 1.4 + staminaBonus * 0.45);
+    const baseAtk = 22 + Math.floor((st.skill || 0) * 0.95);
+    const baseDef = 3 + Math.floor((st.teamwork || 0) * 0.15);
+    const baseSpd = (st.spd || 24) + 6;
+    const unit = {
       ref: w,
       id: w.id,
       name: w.name,
@@ -70,13 +123,22 @@
       hp: maxHp,
       sp: 40,
       maxSp: 100,
-      atk: 22 + Math.floor((st.skill || 0) * 0.95),
-      def: 3 + Math.floor((st.teamwork || 0) * 0.15),
-      spd: effSpd,
+      baseAtk: baseAtk,
+      baseDef: baseDef,
+      baseSpd: baseSpd,
+      atk: baseAtk,
+      def: baseDef,
+      spd: baseSpd,
+      staminaFactor: 1,
+      staminaSpent: 0,
       guarding: false,
       taunting: false,
-      ctb: Math.max(8, Math.round(95 - effSpd * 0.9))
+      ctb: 0
     };
+    syncUnitStaminaStats(unit);
+    unit.sp = Math.round(40 * unit.staminaFactor);
+    unit.ctb = Math.max(8, Math.round(95 - unit.spd * 0.9));
+    return unit;
   }
 
   function getTurnOrder(units, count) {
@@ -99,8 +161,11 @@
     if (!s) return;
     currentCallbacks = callbacks || { onComplete: null, onClose: null };
 
-    const allies = state.chefs.slice(0, 2).map(buildChefUnit)
-      .concat(state.waiters.slice(0, 2).map(buildWaiterUnit));
+    const party = typeof getBattleParty === 'function'
+      ? getBattleParty()
+      : { chefs: state.chefs.slice(0, 2), waiters: state.waiters.slice(0, 2) };
+    const allies = party.chefs.map(buildChefUnit)
+      .concat(party.waiters.map(buildWaiterUnit));
     if (!allies.length) return;
 
     const enemy = {
@@ -119,11 +184,18 @@
       ctb: Math.max(12, Math.round(95 - s.bossSpd * 0.9))
     };
 
+    const battleLog = ['遭遇「' + s.district + '」首領：' + s.boss + '！（廚師負責護衛坦傷，跑堂負責迅捷輸出）'];
+    const tiredNames = allies.filter(function (u) { return u.staminaFactor < 1; })
+      .map(function (u) { return u.name + (u.staminaFactor <= 0.55 ? '(力竭)' : '(疲勞)'); });
+    if (tiredNames.length) {
+      battleLog.unshift('⚠ ' + tiredNames.join('、') + ' 體力不足，攻防與速度下降，戰後可至「員工休息室」輪休恢復！');
+    }
+
     state.battle = {
       supplierId: supplierId,
       units: allies.concat([enemy]),
       suppliesLeft: 3,
-      log: ['遭遇「' + s.district + '」首領：' + s.boss + '！（廚師負責護衛坦傷，跑堂負責迅捷輸出）'],
+      log: battleLog,
       finished: false,
       victory: false,
       rewards: null,
@@ -172,10 +244,11 @@
             : allies[Math.floor(Math.random() * allies.length)]);
 
       const isCharged = enemy.charging;
+      const wasGuarding = Boolean(target.guarding);
       let raw = Math.round(enemy.atk * (isCharged ? 1.55 : 1)) + Math.floor(Math.random() * 6);
       raw = Math.max(6, raw - (target.def || 0));
       let dmg = raw;
-      if (target.guarding) {
+      if (wasGuarding) {
         dmg = Math.max(4, Math.floor(raw * 0.4));
       }
       target.guarding = false;
@@ -188,6 +261,7 @@
         ' ' + target.name + '，造成 ' + dmg + ' 點傷害' +
         (taunters.length ? '（護衛成功吸收）' : '') + '！'
       );
+      spendUnitStamina(target, wasGuarding ? 1 : 3, b.log);
       actor.ctb += ctbCost(actor, 1);
     }
   }
@@ -208,6 +282,7 @@
         actor.sp = Math.min(actor.maxSp, actor.sp + 15);
         actor.hp = Math.min(actor.maxHp, actor.hp + 10);
         b.log.unshift(actor.name + ' 施展「護衛」！吸引敵方火力並減傷 60%，回氣 +15 SP、生命 +10。');
+        spendUnitStamina(actor, 5, b.log);
         costMult = 0.8;
       } else if (type === 'iron_wok') {
         if (actor.sp < 20) return;
@@ -216,12 +291,14 @@
         enemy.hp = Math.max(0, enemy.hp - dmg);
         enemy.ctb += 24;
         b.log.unshift(actor.name + ' 施展「鐵鍋震擊」，造成 ' + dmg + ' 點傷害並震退敵方 CTB +24！');
+        spendUnitStamina(actor, 10, b.log);
         costMult = 1.05;
       } else if (type === 'chef_strike') {
         const dmg = Math.max(6, actor.atk + Math.floor(Math.random() * 6) - Math.floor(enemy.def * 0.5));
         enemy.hp = Math.max(0, enemy.hp - dmg);
         actor.sp = Math.min(actor.maxSp, actor.sp + 20);
         b.log.unshift(actor.name + ' 使出「鐵鏟重擊」，造成 ' + dmg + ' 點傷害，回氣 +20 SP。');
+        spendUnitStamina(actor, 6, b.log);
         costMult = 1.0;
       } else {
         return;
@@ -235,6 +312,7 @@
         enemy.hp = Math.max(0, enemy.hp - dmg);
         actor.sp = Math.min(actor.maxSp, actor.sp + 25);
         b.log.unshift(actor.name + ' 發動「迅捷攻擊」' + (isCrit ? '（會心一擊！）' : '') + '，造成 ' + dmg + ' 點傷害，回氣 +25 SP。');
+        spendUnitStamina(actor, 6, b.log);
         costMult = 0.78;
       } else if (type === 'waiter_art') {
         if (actor.sp < 30) return;
@@ -242,16 +320,23 @@
         const dmg = Math.floor(actor.atk * 1.75) + 10;
         enemy.hp = Math.max(0, enemy.hp - dmg);
         b.log.unshift(actor.name + ' 施展跑堂絕技「穿花上菜連擊」，無視防禦造成 ' + dmg + ' 點傷害！');
+        spendUnitStamina(actor, 10, b.log);
         costMult = 1.1;
       } else if (type === 'serve_heal') {
         if (b.suppliesLeft <= 0) return;
         b.suppliesLeft -= 1;
+        spendUnitStamina(actor, 4, b.log);
         b.units.filter(function (u) { return u.team === 'ally' && u.hp > 0; }).forEach(function (u) {
           const heal = Math.round(u.maxHp * 0.35) + 12;
           u.hp = Math.min(u.maxHp, u.hp + heal);
           u.sp = Math.min(u.maxSp, u.sp + 10);
+          if (u.ref) {
+            if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(u.ref);
+            u.ref.stamina = Math.min(u.ref.maxStamina, Math.round((u.ref.stamina + 15) * 10) / 10);
+            syncUnitStaminaStats(u);
+          }
         });
-        b.log.unshift(actor.name + ' 端上「上菜補給」，全體回復 35%+12 生命與 10 SP！（剩餘 ' + b.suppliesLeft + ' 次）');
+        b.log.unshift(actor.name + ' 端上「上菜補給」，全體回復 35%+12 生命、10 SP 與 15 體力！（剩餘 ' + b.suppliesLeft + ' 次）');
         costMult = 0.9;
       } else {
         return;
@@ -324,6 +409,16 @@
           deltas[k] = nextVal - prevVal;
           if (nextVal >= capK) cappedKeys.push(k);
         });
+        if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(staff);
+        const prevMaxSt = Number(staff.maxStamina) || 100;
+        const levelCount = leveledUp ? Math.max(1, Math.floor((deltas.spd || 0) / 2)) : 0;
+        const targetGainSt = 3 + (leveledUp ? levelCount * 5 : 0);
+        const nextMaxSt = Math.min(STAMINA_MAX, prevMaxSt + targetGainSt);
+        const actualStGain = Math.max(0, nextMaxSt - prevMaxSt);
+        staff.maxStamina = nextMaxSt;
+        staff.stamina = Math.min(nextMaxSt, (isFinite(Number(staff.stamina)) ? Number(staff.stamina) : prevMaxSt) + actualStGain);
+        if (actualStGain > 0) deltas.stamina = actualStGain;
+        if (nextMaxSt >= STAMINA_MAX) cappedKeys.push('stamina');
 
         const afterRank = calcRank(st);
         staff.salary = calcStaffSalary(staff);
@@ -338,7 +433,10 @@
           beforeRank: beforeRank,
           afterRank: afterRank,
           deltas: deltas,
-          cappedKeys: cappedKeys
+          cappedKeys: cappedKeys,
+          staminaSpent: Math.round(u.staminaSpent || 0),
+          staminaNow: Math.round(staff.stamina),
+          maxStaminaNow: staff.maxStamina
         });
       });
 
@@ -387,6 +485,14 @@
             deltas[k] = nextVal - prevVal;
             if (nextVal >= capK) cappedKeys.push(k);
           });
+          if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(staff);
+          const prevMaxSt = Number(staff.maxStamina) || 100;
+          const nextMaxSt = Math.min(STAMINA_MAX, prevMaxSt + 5);
+          const actualStGain = Math.max(0, nextMaxSt - prevMaxSt);
+          staff.maxStamina = nextMaxSt;
+          staff.stamina = Math.min(nextMaxSt, (isFinite(Number(staff.stamina)) ? Number(staff.stamina) : prevMaxSt) + actualStGain);
+          if (actualStGain > 0) deltas.stamina = actualStGain;
+          if (nextMaxSt >= STAMINA_MAX) cappedKeys.push('stamina');
           staff.salary = calcStaffSalary(staff);
         }
         const afterRank = calcRank(st);
@@ -400,7 +506,10 @@
           beforeRank: beforeRank,
           afterRank: afterRank,
           deltas: deltas,
-          cappedKeys: cappedKeys
+          cappedKeys: cappedKeys,
+          staminaSpent: Math.round(u.staminaSpent || 0),
+          staminaNow: Math.round(staff.stamina),
+          maxStaminaNow: staff.maxStamina
         });
       });
       b.rewards = {
@@ -431,15 +540,15 @@
       return (
         '<button type="button" class="btn battle-action-btn" data-action="battle-action" data-type="guard">' +
           '<span>護衛</span>' +
-          '<span class="battle-action-sub">嘲諷減傷60% · +15SP</span>' +
+          '<span class="battle-action-sub">嘲諷減傷60% · +15SP · 耗5體</span>' +
         '</button>' +
         '<button type="button" class="btn btn-jade battle-action-btn" data-action="battle-action" data-type="iron_wok"' + (activeUnit.sp < 20 ? ' disabled' : '') + '>' +
           '<span>鐵鍋震擊</span>' +
-          '<span class="battle-action-sub">20SP · 延後敵CTB</span>' +
+          '<span class="battle-action-sub">20SP · 延敵CTB · 耗10體</span>' +
         '</button>' +
         '<button type="button" class="btn btn-wood battle-action-btn" data-action="battle-action" data-type="chef_strike">' +
           '<span>鐵鏟重擊</span>' +
-          '<span class="battle-action-sub">普攻 · +20SP</span>' +
+          '<span class="battle-action-sub">普攻 · +20SP · 耗6體</span>' +
         '</button>' +
         '<button type="button" class="btn btn-wood btn-sm" data-action="flee-battle">撤退</button>'
       );
@@ -447,15 +556,15 @@
     return (
       '<button type="button" class="btn battle-action-btn" data-action="battle-action" data-type="swift_attack">' +
         '<span>迅捷攻擊</span>' +
-        '<span class="battle-action-sub">快攻高暴擊 · +25SP</span>' +
+        '<span class="battle-action-sub">快攻暴擊 · +25SP · 耗6體</span>' +
       '</button>' +
       '<button type="button" class="btn btn-jade battle-action-btn" data-action="battle-action" data-type="waiter_art"' + (activeUnit.sp < 30 ? ' disabled' : '') + '>' +
         '<span>跑堂絕技</span>' +
-        '<span class="battle-action-sub">30SP · 無視防禦連擊</span>' +
+        '<span class="battle-action-sub">30SP · 無視防禦 · 耗10體</span>' +
       '</button>' +
       '<button type="button" class="btn btn-wood battle-action-btn" data-action="battle-action" data-type="serve_heal"' + (b.suppliesLeft <= 0 ? ' disabled' : '') + '>' +
         '<span>上菜補給</span>' +
-        '<span class="battle-action-sub">全體補血 · 剩' + b.suppliesLeft + '次</span>' +
+        '<span class="battle-action-sub">補血+15體 · 剩' + b.suppliesLeft + '次</span>' +
       '</button>' +
       '<button type="button" class="btn btn-wood btn-sm" data-action="flee-battle">撤退</button>'
     );
@@ -496,6 +605,13 @@
             const cappedNote = (u.cappedKeys && u.cappedKeys.length)
               ? '<span style="font-size:10px;color:#92400e;margin-left:4px;">部分屬性已達天賦上限</span>'
               : '';
+            const stNow = isFinite(Number(u.staminaNow)) ? u.staminaNow : 0;
+            const stMax = Number(u.maxStaminaNow) || STAMINA_MIN;
+            const stSpent = Number(u.staminaSpent) || 0;
+            const stLowWarn = (stMax > 0 && (stNow / stMax) < 0.25)
+              ? ' <b style="color:#b45309;">（建議輪休）</b>'
+              : '';
+            const stSummary = '<span style="font-size:10px;color:#166534;margin-left:6px;">體力 ' + stNow + '/' + stMax + (stSpent > 0 ? '（戰耗 -' + stSpent + '）' : '') + stLowWarn + '</span>';
             return (
               '<div class="reward-unit-row">' +
                 '<div class="reward-unit-head">' +
@@ -505,7 +621,7 @@
                     (rankChanged ? '<span class="rank-up-pill">晉升 ' + escapeHtml(u.beforeRank) + ' ➔ ' + escapeHtml(u.afterRank) + '</span>' : '<span class="rank-badge rank-' + escapeHtml(u.afterRank) + ' rank-badge-sm">' + escapeHtml(u.afterRank) + '</span>') +
                   '</span>' +
                 '</div>' +
-                (deltaPills || cappedNote ? '<div class="reward-deltas">' + deltaPills + cappedNote + '</div>' : '') +
+                '<div class="reward-deltas">' + deltaPills + stSummary + cappedNote + '</div>' +
               '</div>'
             );
           }).join('') +
@@ -525,10 +641,15 @@
     const order = getTurnOrder(b.units, 8);
     const activeUnit = b.units.find(function (u) { return u.id === b.activeId; });
 
+    const activeCurSt = activeUnit && activeUnit.ref ? Math.round(activeUnit.ref.stamina) : 0;
+    const activeMaxSt = activeUnit && activeUnit.ref ? (activeUnit.ref.maxStamina || STAMINA_MIN) : STAMINA_MIN;
+    const activeFatigueBadge = (activeUnit && activeUnit.team === 'ally' && activeUnit.staminaFactor < 1)
+      ? (activeUnit.staminaFactor <= 0.55 ? ' <span class="unit-tag exhausted">力竭 -45%</span>' : ' <span class="unit-tag fatigued">疲勞 -22%</span>')
+      : '';
     const turnBanner = b.finished
       ? (b.victory ? '戰鬥結束 — 凱旋而歸！' : '戰鬥結束 — 暫且撤退')
       : activeUnit
-        ? '<span>輪到：<strong>' + escapeHtml(activeUnit.name) + '</strong>（' + (activeUnit.role === 'chef' ? '護衛·坦克' : '先鋒·輸出') + '）</span><span>SP ' + activeUnit.sp + '/' + activeUnit.maxSp + '</span>'
+        ? '<span>輪到：<strong>' + escapeHtml(activeUnit.name) + '</strong>（' + (activeUnit.role === 'chef' ? '護衛·坦克' : '先鋒·輸出') + '）' + activeFatigueBadge + '</span><span>SP ' + activeUnit.sp + '/' + activeUnit.maxSp + ' ｜ 體力 ' + activeCurSt + '/' + activeMaxSt + '</span>'
         : '';
 
     document.getElementById('modal-body').innerHTML =
@@ -546,15 +667,25 @@
           '<div class="ally-zone">' +
             allies.map(function (a) {
               const roleCls = a.role === 'chef' ? 'chef-unit' : 'waiter-unit';
+              const curSt = a.ref ? Math.round(a.ref.stamina) : 0;
+              const maxSt = a.ref ? (a.ref.maxStamina || STAMINA_MIN) : STAMINA_MIN;
+              const stPct = Math.max(0, Math.min(100, (curSt / maxSt) * 100));
+              const stCls = a.staminaFactor <= 0.55 ? 'exhausted' : (a.staminaFactor < 1 ? 'low' : '');
+              const tags = [];
+              if (a.guarding) tags.push('<span class="unit-tag guard">護衛嘲諷</span>');
+              if (a.staminaFactor <= 0.55) tags.push('<span class="unit-tag exhausted">力竭 -45%</span>');
+              else if (a.staminaFactor < 1) tags.push('<span class="unit-tag fatigued">疲勞 -22%</span>');
               return (
                 '<div class="unit-box ' + roleCls + ' ' + (a.taunting ? 'taunting' : '') + ' ' + (b.activeId === a.id && !b.finished ? 'active-turn' : '') + ' ' + (a.hp <= 0 ? 'ko' : '') + '">' +
                   '<div style="font-weight:800;font-size:13px;">' + escapeHtml(a.name) + ' <span class="rank-badge rank-' + escapeHtml(a.rank) + ' rank-badge-sm">' + escapeHtml(a.rank) + '</span></div>' +
-                  '<div style="font-size:10px;color:#F0CA72;">' + (a.role === 'chef' ? '護衛·廚師' : '先鋒·跑堂') + ' ｜ 防' + a.def + '</div>' +
+                  '<div style="font-size:10px;color:#F0CA72;">' + (a.role === 'chef' ? '護衛·廚師' : '先鋒·跑堂') + ' ｜ 攻' + a.atk + ' 防' + a.def + '</div>' +
                   '<div style="font-size:10px;">HP ' + a.hp + '/' + a.maxHp + '</div>' +
                   '<div class="hp-bar"><div class="hp-fill" style="width:' + ((a.hp / a.maxHp) * 100) + '%"></div></div>' +
                   '<div style="font-size:9px;color:#93c5fd;">SP ' + a.sp + '/' + a.maxSp + '</div>' +
                   '<div class="sp-bar"><div class="sp-fill" style="width:' + ((a.sp / a.maxSp) * 100) + '%"></div></div>' +
-                  (a.guarding ? '<div class="unit-tags"><span class="unit-tag guard">護衛嘲諷</span></div>' : '') +
+                  '<div class="battle-stamina-label">體力 ' + curSt + '/' + maxSt + '</div>' +
+                  '<div class="battle-stamina-bar"><div class="battle-stamina-fill ' + stCls + '" style="width:' + stPct + '%"></div></div>' +
+                  (tags.length ? '<div class="unit-tags">' + tags.join('') + '</div>' : '') +
                 '</div>'
               );
             }).join('') +

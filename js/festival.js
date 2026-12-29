@@ -272,6 +272,7 @@
       exp: 0
     };
     member.salary = calcStaffSalary(member);
+    if (typeof TS.normalizeStaffStamina === 'function') TS.normalizeStaffStamina(member);
     if (isChef) {
       state.chefs.push(member);
       if (typeof TS.ensureChefKitchenRoles === 'function') TS.ensureChefKitchenRoles();
