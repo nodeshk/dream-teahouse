@@ -7,6 +7,9 @@
   const ING_LABELS = TS.ING_LABELS;
   const BANK_LOANS_PER_RANK = TS.BANK_LOANS_PER_RANK || 2;
   const BANK_LOAN_TIERS = TS.BANK_LOAN_TIERS;
+  const BANK_DEPOSIT_RATES = TS.BANK_DEPOSIT_RATES || { F: 0.005, E: 0.006, D: 0.008, C: 0.01, B: 0.011, A: 0.012, S: 0.014, SS: 0.015 };
+  const COPPER_PER_SILVER = TS.COPPER_PER_SILVER || 1000;
+  const COPPER_PER_GOLD = TS.COPPER_PER_GOLD || 1000000;
   const STOCK_BASE_PRICES = TS.STOCK_BASE_PRICES;
   const state = TS.state;
   const splitCurrency = TS.splitCurrency;
@@ -27,7 +30,7 @@
 
   function ensureBankState() {
     if (!state.bank || typeof state.bank !== 'object') {
-      state.bank = { stocks: {}, loans: [], loanUsesByRank: {} };
+      state.bank = { stocks: {}, loans: [], loanUsesByRank: {}, deposit: 0, totalDepositInterest: 0 };
     }
     if (!state.bank.stocks || typeof state.bank.stocks !== 'object') state.bank.stocks = {};
     ING_KEYS.forEach(function (k) {
@@ -45,7 +48,93 @@
     });
     if (!Array.isArray(state.bank.loans)) state.bank.loans = [];
     if (!state.bank.loanUsesByRank || typeof state.bank.loanUsesByRank !== 'object') state.bank.loanUsesByRank = {};
+    if (!isFinite(Number(state.bank.deposit)) || Number(state.bank.deposit) < 0) state.bank.deposit = 0;
+    else state.bank.deposit = Math.floor(Number(state.bank.deposit));
+    if (!isFinite(Number(state.bank.totalDepositInterest)) || Number(state.bank.totalDepositInterest) < 0) state.bank.totalDepositInterest = 0;
+    else state.bank.totalDepositInterest = Math.floor(Number(state.bank.totalDepositInterest));
     return state.bank;
+  }
+
+  function getDepositBalance() {
+    return ensureBankState().deposit;
+  }
+
+  function getDepositRate(rank) {
+    const rk = rank || state.restClass || 'F';
+    return BANK_DEPOSIT_RATES[rk] || BANK_DEPOSIT_RATES.F || 0.005;
+  }
+
+  function calcMonthlyDepositInterest() {
+    return Math.floor(getDepositBalance() * getDepositRate(state.restClass));
+  }
+
+  function getDepositStats() {
+    const bk = ensureBankState();
+    const rank = state.restClass || 'F';
+    const rate = getDepositRate(rank);
+    const loanRate = (BANK_LOAN_TIERS[rank] || BANK_LOAN_TIERS.F).rate;
+    return {
+      rank: rank,
+      balance: bk.deposit,
+      rate: rate,
+      loanRate: loanRate,
+      monthlyInterest: Math.floor(bk.deposit * rate),
+      totalInterest: bk.totalDepositInterest
+    };
+  }
+
+  function applyMonthlyDepositInterest() {
+    const bk = ensureBankState();
+    const interest = calcMonthlyDepositInterest();
+    if (interest > 0) {
+      bk.deposit += interest;
+      bk.totalDepositInterest += interest;
+    }
+    return interest;
+  }
+
+  function depositMoney(amount) {
+    const bk = ensureBankState();
+    const amt = Math.floor(Number(amount));
+    if (!isFinite(amt) || amt <= 0) {
+      notice = { text: '請輸入大於 0 的存款金額！', kind: 'warn' };
+      render();
+      return;
+    }
+    if (state.money <= 0 || amt > state.money) {
+      notice = { text: '現金不足！存入 ' + formatCurrency(amt) + ' 超過目前持有現金（' + formatCurrency(state.money) + '）。', kind: 'warn' };
+      render();
+      return;
+    }
+    state.money -= amt;
+    bk.deposit += amt;
+    const ds = getDepositStats();
+    const ratePct = (ds.rate * 100).toFixed(1).replace(/\.0$/, '');
+    addLog('於京華錢莊存入 ' + formatCurrency(amt) + '（存款餘額 ' + formatCurrency(bk.deposit) + ' · 月息 ' + ratePct + '%）。');
+    notice = { text: '成功存入 ' + formatCurrency(amt) + '！目前存款餘額 ' + formatCurrency(bk.deposit) + '（預估月息 +' + formatCurrency(ds.monthlyInterest) + '）。', kind: 'ok' };
+    notifyUpdate();
+    render();
+  }
+
+  function withdrawMoney(amount) {
+    const bk = ensureBankState();
+    const amt = Math.floor(Number(amount));
+    if (!isFinite(amt) || amt <= 0) {
+      notice = { text: '請輸入大於 0 的提領金額！', kind: 'warn' };
+      render();
+      return;
+    }
+    if (bk.deposit <= 0 || amt > bk.deposit) {
+      notice = { text: '存款餘額不足！提領 ' + formatCurrency(amt) + ' 超過目前存款（' + formatCurrency(bk.deposit) + '）。', kind: 'warn' };
+      render();
+      return;
+    }
+    bk.deposit -= amt;
+    state.money += amt;
+    addLog('自京華錢莊提領 ' + formatCurrency(amt) + '（剩餘存款 ' + formatCurrency(bk.deposit) + '）。');
+    notice = { text: '成功提領 ' + formatCurrency(amt) + ' 入袋！剩餘存款 ' + formatCurrency(bk.deposit) + '。', kind: 'ok' };
+    notifyUpdate();
+    render();
   }
 
   function getPortfolioValue() {
@@ -260,14 +349,20 @@
     const portVal = getPortfolioValue();
     const portCost = getPortfolioCost();
     const pnl = portVal - portCost;
+    const ds = getDepositStats();
+    const depRatePct = (ds.rate * 100).toFixed(1).replace(/\.0$/, '');
     const ls = getLoanStats();
-    const netWorth = state.money + portVal - ls.totalDebt;
+    const netWorth = state.money + ds.balance + portVal - ls.totalDebt;
 
     return (
       '<div class="bank-summary-grid">' +
         '<div class="upgrade-stat">' +
           '<span>持有現金（1金=1,000銀=1,000,000銅）</span>' +
           '<strong>' + (s.sign < 0 ? '-' : '') + s.gold.toLocaleString('zh-Hant') + '金 ' + s.silver + '銀 ' + s.copper + '銅</strong>' +
+        '</div>' +
+        '<div class="upgrade-stat">' +
+          '<span>錢莊存款 / 預估月息（' + depRatePct + '%）</span>' +
+          '<strong style="color:var(--jade);">' + escapeHtml(formatCurrency(ds.balance)) + (ds.monthlyInterest > 0 ? ' <small>(+月息 ' + escapeHtml(formatCurrency(ds.monthlyInterest)) + ')</small>' : '') + '</strong>' +
         '</div>' +
         '<div class="upgrade-stat">' +
           '<span>股市持倉市值（浮動損益）</span>' +
@@ -278,7 +373,7 @@
           '<strong style="color:' + (ls.totalDebt > 0 ? 'var(--crimson)' : 'var(--jade)') + ';">' + escapeHtml(formatCurrency(ls.totalDebt)) + (ls.monthlyInterest > 0 ? ' / 月息 ' + escapeHtml(formatCurrency(ls.monthlyInterest)) : '') + '</strong>' +
         '</div>' +
         '<div class="upgrade-stat">' +
-          '<span>茶樓淨資產（現金+持股-負債）</span>' +
+          '<span>茶樓淨資產（現金+存款+持股-負債）</span>' +
           '<strong>' + escapeHtml(formatCurrency(netWorth)) + '</strong>' +
         '</div>' +
       '</div>'
@@ -290,11 +385,11 @@
     const headline = (state.trends && state.trends.headline) || '市場平穩運行中';
     return (
       '<div class="bank-news-banner">' +
-        '<span>📰 本月《客棧風雲報》：' + escapeHtml(headline) + '</span>' +
+        '<span>📰 本月《茶樓風雲報》：' + escapeHtml(headline) + '</span>' +
         '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="newspaper">查看報紙</button>' +
       '</div>' +
       '<div class="panel-box">' +
-        '<h4>五行商號股市（漲跌直接連動《客棧風雲報》新聞風向）</h4>' +
+        '<h4>五行商號股市（漲跌直接連動《茶樓風雲報》新聞風向）</h4>' +
         '<div class="row-list">' +
           ING_KEYS.map(function (k) {
             const sup = state.suppliers[k];
@@ -410,25 +505,98 @@
     );
   }
 
+  function renderDepositTab() {
+    const ds = getDepositStats();
+    const depPct = (ds.rate * 100).toFixed(1).replace(/\.0$/, '');
+    const loanPct = (ds.loanRate * 100).toFixed(1).replace(/\.0$/, '');
+    const rateRowsHtml = RANKS.map(function (rk) {
+      const dr = BANK_DEPOSIT_RATES[rk] || BANK_DEPOSIT_RATES.F || 0.005;
+      const lr = (BANK_LOAN_TIERS[rk] || BANK_LOAN_TIERS.F).rate;
+      const spreadPct = ((lr - dr) * 100).toFixed(1).replace(/\.0$/, '');
+      return (
+        '<tr class="' + (rk === ds.rank ? 'cur-tier' : '') + '">' +
+          '<td><span class="rank-badge rank-' + escapeHtml(rk) + ' rank-badge-sm">' + escapeHtml(rk) + '</span></td>' +
+          '<td style="color:var(--jade);font-weight:800;">' + (dr * 100).toFixed(1).replace(/\.0$/, '') + '% / 月</td>' +
+          '<td style="color:var(--crimson);">' + (lr * 100).toFixed(1).replace(/\.0$/, '') + '% / 月</td>' +
+          '<td>-' + spreadPct + '%</td>' +
+        '</tr>'
+      );
+    }).join('');
+
+    return (
+      '<div class="deposit-offer-box">' +
+        '<div>' +
+          '<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap;">' +
+            '<span class="rank-badge rank-' + escapeHtml(ds.rank) + '">' + escapeHtml(ds.rank) + '</span>' +
+            '<strong>目前存款餘額：' + escapeHtml(formatCurrency(ds.balance)) + '</strong>' +
+          '</div>' +
+          '<div style="font-size:12px;color:var(--ink-muted);">' +
+            '本級存款月利率：<b style="color:var(--jade);">' + depPct + '%</b>（低於本級借貸月息 <b>' + loanPct + '%</b>）｜ 預估月底利息：<b style="color:var(--jade);">+' + escapeHtml(formatCurrency(ds.monthlyInterest)) + '</b>（滾入存款複利）' +
+          '</div>' +
+        '</div>' +
+        '<div style="text-align:right;font-size:12px;color:var(--ink-muted);">' +
+          '<div>累計領取利息</div>' +
+          '<strong style="font-size:15px;color:var(--jade);">+' + escapeHtml(formatCurrency(ds.totalInterest)) + '</strong>' +
+        '</div>' +
+      '</div>' +
+      '<div class="panel-box">' +
+        '<h4>存取款作業（隨存隨領，月底自動計息滾存）</h4>' +
+        '<div class="deposit-controls-row">' +
+          '<input type="number" id="bank-deposit-amount" class="inline-rename-input" min="1" step="1" placeholder="輸入金額" style="max-width:160px;" />' +
+          '<select id="bank-deposit-unit" class="inline-rename-input" style="width:auto;" aria-label="選擇貨幣單位">' +
+            '<option value="1">銅</option>' +
+            '<option value="' + COPPER_PER_SILVER + '">銀</option>' +
+            '<option value="' + COPPER_PER_GOLD + '">金</option>' +
+          '</select>' +
+          '<button type="button" class="btn btn-jade btn-sm" data-action="bank-deposit-custom">存入錢莊</button>' +
+          '<button type="button" class="btn btn-wood btn-sm" data-action="bank-withdraw-custom">提領現金</button>' +
+        '</div>' +
+        '<div class="deposit-quick-row">' +
+          '<span style="font-size:12px;color:var(--ink-muted);min-width:64px;">快速存入：</span>' +
+          '<button type="button" class="btn btn-jade btn-sm" data-action="bank-deposit-pct" data-pct="25"' + (state.money <= 0 ? ' disabled' : '') + '>存 25%</button>' +
+          '<button type="button" class="btn btn-jade btn-sm" data-action="bank-deposit-pct" data-pct="50"' + (state.money <= 0 ? ' disabled' : '') + '>存 50%</button>' +
+          '<button type="button" class="btn btn-jade btn-sm" data-action="bank-deposit-pct" data-pct="100"' + (state.money <= 0 ? ' disabled' : '') + '>全部存入</button>' +
+        '</div>' +
+        '<div class="deposit-quick-row">' +
+          '<span style="font-size:12px;color:var(--ink-muted);min-width:64px;">快速提領：</span>' +
+          '<button type="button" class="btn btn-wood btn-sm" data-action="bank-withdraw-pct" data-pct="25"' + (ds.balance <= 0 ? ' disabled' : '') + '>提 25%</button>' +
+          '<button type="button" class="btn btn-wood btn-sm" data-action="bank-withdraw-pct" data-pct="50"' + (ds.balance <= 0 ? ' disabled' : '') + '>提 50%</button>' +
+          '<button type="button" class="btn btn-wood btn-sm" data-action="bank-withdraw-pct" data-pct="100"' + (ds.balance <= 0 ? ' disabled' : '') + '>全部提領</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="panel-box">' +
+        '<h4>各評級存款與借貸月利率對照（存款利率恆低於借貸利率）</h4>' +
+        '<table class="loan-tier-table">' +
+          '<thead><tr><th>等級</th><th>存款月利率</th><th>借貸月利率</th><th>存貸利差</th></tr></thead>' +
+          '<tbody>' + rateRowsHtml + '</tbody>' +
+        '</table>' +
+      '</div>'
+    );
+  }
+
   function render() {
     if (!isOpen) return;
     const titleEl = document.getElementById('modal-title');
     const body = document.getElementById('modal-body');
     if (!titleEl || !body) return;
 
-    titleEl.textContent = state.restaurantName + ' — 京華錢莊（資產明細 · 股市 · 借貸）';
+    titleEl.textContent = state.restaurantName + ' — 京華錢莊（資產 · 股市 · 存款 · 借貸）';
     const noticeHtml = notice
       ? '<div class="modal-notice ' + (notice.kind === 'warn' ? 'warn' : 'ok') + '"><span>' + escapeHtml(notice.text) + '</span></div>'
       : '';
+    const tabContent = activeTab === 'loans'
+      ? renderLoansTab()
+      : (activeTab === 'deposit' ? renderDepositTab() : renderStocksTab());
 
     body.innerHTML =
       renderSummaryGrid() +
       '<div class="bank-tabs">' +
         '<button type="button" class="btn btn-sm ' + (activeTab === 'stocks' ? 'btn-jade' : 'btn-wood') + '" data-action="bank-tab" data-tab="stocks">📈 五行商號股市</button>' +
+        '<button type="button" class="btn btn-sm ' + (activeTab === 'deposit' ? 'btn-jade' : 'btn-wood') + '" data-action="bank-tab" data-tab="deposit">💰 錢莊存款（' + escapeHtml(formatCurrency(getDepositBalance())) + '）</button>' +
         '<button type="button" class="btn btn-sm ' + (activeTab === 'loans' ? 'btn-jade' : 'btn-wood') + '" data-action="bank-tab" data-tab="loans">🏦 錢莊借貸（剩 ' + getLoanStats().remainingThisRank + '/' + BANK_LOANS_PER_RANK + ' 次）</button>' +
       '</div>' +
       noticeHtml +
-      (activeTab === 'loans' ? renderLoansTab() : renderStocksTab()) +
+      tabContent +
       '<div style="display:flex;justify-content:flex-end;">' +
         '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉</button>' +
       '</div>';
@@ -440,7 +608,7 @@
 
   function open(tab, options) {
     callbacks = options || {};
-    activeTab = tab === 'loans' ? 'loans' : 'stocks';
+    activeTab = (tab === 'loans' || tab === 'deposit') ? tab : 'stocks';
     notice = null;
     isOpen = true;
     document.getElementById('modal-backdrop').classList.add('active');
@@ -449,9 +617,29 @@
 
   function handleAction(action, btn) {
     if (action === 'bank-tab') {
-      activeTab = btn.getAttribute('data-tab') === 'loans' ? 'loans' : 'stocks';
+      const nextTab = btn.getAttribute('data-tab');
+      activeTab = (nextTab === 'loans' || nextTab === 'deposit') ? nextTab : 'stocks';
       notice = null;
       render();
+    } else if (action === 'bank-deposit-custom' || action === 'bank-withdraw-custom') {
+      const amtEl = document.getElementById('bank-deposit-amount');
+      const unitEl = document.getElementById('bank-deposit-unit');
+      const rawVal = amtEl ? Number(amtEl.value) : 0;
+      const unit = unitEl ? (Number(unitEl.value) || 1) : 1;
+      const amount = Math.floor(rawVal * unit);
+      if (action === 'bank-deposit-custom') depositMoney(amount);
+      else withdrawMoney(amount);
+    } else if (action === 'bank-deposit-pct') {
+      const pct = Number(btn.getAttribute('data-pct')) || 0;
+      if (state.money <= 0) return;
+      const amt = pct >= 100 ? Math.floor(state.money) : Math.max(1, Math.floor(state.money * pct / 100));
+      depositMoney(amt);
+    } else if (action === 'bank-withdraw-pct') {
+      const pct = Number(btn.getAttribute('data-pct')) || 0;
+      const bal = getDepositBalance();
+      if (bal <= 0) return;
+      const amt = pct >= 100 ? bal : Math.max(1, Math.floor(bal * pct / 100));
+      withdrawMoney(amt);
     } else if (action === 'bank-buy-stock') {
       buyStock(btn.getAttribute('data-id'), Number(btn.getAttribute('data-qty')) || 1);
     } else if (action === 'bank-sell-stock') {
@@ -475,6 +663,10 @@
     tickMarket: tickMarket,
     getPortfolioValue: getPortfolioValue,
     getTotalDebt: getTotalDebt,
+    getDepositBalance: getDepositBalance,
+    getDepositStats: getDepositStats,
+    calcMonthlyDepositInterest: calcMonthlyDepositInterest,
+    applyMonthlyDepositInterest: applyMonthlyDepositInterest,
     calcMonthlyLoanInterest: calcMonthlyLoanInterest,
     getLoanStats: getLoanStats,
     cleanup: cleanup

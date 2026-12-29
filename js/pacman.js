@@ -595,7 +595,7 @@
 
     const adStats = getAdStats();
     const isPlaying = game.status === 'playing';
-    titleEl.textContent = '客棧風雲報 — 吃豆小精靈頭版廣告';
+    titleEl.textContent = '茶樓風雲報 — 吃豆小精靈頭版廣告';
 
     let resultHtml = '';
     if (game.status === 'won') {

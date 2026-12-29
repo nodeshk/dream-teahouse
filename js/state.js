@@ -37,51 +37,77 @@
   const FISH_POOL_SPOTS = 5;
   const FISH_TARGET_SCORE = 20;
   const FISH_GAME_LIMIT_SEC = 120;
-  const WANTED_BOSS_POINTS = { pig: 10, plant: 10, fish: 15, spice: 15, cow: 20 };
+  const WANTED_BOSS_POINTS = { pig: 20, plant: 20, fish: 20, spice: 20, cow: 20 };
+  const WANTED_RANK_BASE_AWARD = {
+    F: 600,
+    E: 950,
+    D: 1500,
+    C: 5000,
+    B: 15000,
+    A: 45000,
+    S: 1500000,
+    SS: 4000000
+  };
   const WANTED_BOUNTIES = [
     {
-      id: 'bounty_25',
-      threshold: 25,
-      tierLabel: '銅榜懸賞',
-      moneyAward: 1500,
+      id: 'bounty_pig',
+      bossId: 'pig',
+      reqRank: 'F',
+      tierLabel: '青石清鄉懸賞',
+      cashMult: 1.0,
       decoId: 'lantern',
       upgradeName: '鎏金大紅宮燈',
       ambienceBonus: 12,
       scoreBonus: 15,
-      desc: '將「大紅宮燈」永久升級為「鎏金大紅宮燈」（環境值再 +12、評分 +15）'
+      desc: '市集惡霸進度達 100% 且茶樓達 F 級，永久升級「大紅宮燈 ➔ 鎏金大紅宮燈」（環境 +12、評分 +15）'
     },
     {
-      id: 'bounty_50',
-      threshold: 50,
-      tierLabel: '銀榜懸賞',
-      moneyAward: 5000,
+      id: 'bounty_plant',
+      bossId: 'plant',
+      reqRank: 'D',
+      tierLabel: '百草除瘴懸賞',
+      cashMult: 1.1,
       decoId: 'screen',
       upgradeName: '描金山水屏風',
       ambienceBonus: 18,
       scoreBonus: 22,
-      desc: '將「山水屏風」永久升級為「描金山水屏風」（環境值再 +18、評分 +22）'
+      desc: '山野毒菇怪進度達 100% 且茶樓達 D 級，永久升級「山水屏風 ➔ 描金山水屏風」（環境 +18、評分 +22）'
     },
     {
-      id: 'bounty_75',
-      threshold: 75,
-      tierLabel: '金榜懸賞',
-      moneyAward: 15000,
+      id: 'bounty_cow',
+      bossId: 'cow',
+      reqRank: 'C',
+      tierLabel: '邊關平亂懸賞',
+      cashMult: 1.25,
+      decoId: 'plaque',
+      upgradeName: '御賜金龍匾額',
+      ambienceBonus: 22,
+      scoreBonus: 28,
+      desc: '草原牛王進度達 100% 且茶樓達 C 級，永久獲頒「御賜金龍匾額」（環境 +22、評分 +28）'
+    },
+    {
+      id: 'bounty_fish',
+      bossId: 'fish',
+      reqRank: 'B',
+      tierLabel: '南灣靖海懸賞',
+      cashMult: 1.35,
       decoId: 'guzheng',
       upgradeName: '紫檀鳳首古箏',
       ambienceBonus: 26,
       scoreBonus: 32,
-      desc: '將「古箏雅座」永久升級為「紫檀鳳首古箏」（環境值再 +26、評分 +32）'
+      desc: '漁霸黑龍進度達 100% 且茶樓達 B 級，永久升級「古箏雅座 ➔ 紫檀鳳首古箏」（環境 +26、評分 +32）'
     },
     {
-      id: 'bounty_100',
-      threshold: 100,
-      tierLabel: '御賜天榜',
-      moneyAward: 50000,
+      id: 'bounty_spice',
+      bossId: 'spice',
+      reqRank: 'S',
+      tierLabel: '西域護商天榜',
+      cashMult: 1.5,
       decoId: 'porcelain',
       upgradeName: '御窯描金青花瓷',
       ambienceBonus: 38,
       scoreBonus: 50,
-      desc: '將「青花名瓷茶具」永久升級為「御窯描金青花瓷」（環境值再 +38、評分 +50）'
+      desc: '大漠盜賊頭目進度達 100% 且茶樓達 S 級，永久升級「青花名瓷茶具 ➔ 御窯描金青花瓷」（環境 +38、評分 +50）'
     }
   ];
   const STOCK_BASE_PRICES = { fish: 120, pig: 95, cow: 180, plant: 70, spice: 150 };
@@ -94,6 +120,16 @@
     A: { amount: 100000, rate: 0.045 },
     S: { amount: 1500000, rate: 0.03 },
     SS: { amount: 5000000, rate: 0.02 }
+  };
+  const BANK_DEPOSIT_RATES = {
+    F: 0.005,
+    E: 0.006,
+    D: 0.008,
+    C: 0.01,
+    B: 0.011,
+    A: 0.012,
+    S: 0.014,
+    SS: 0.015
   };
 
   const NEWSPAPER_STORIES = {
@@ -161,6 +197,8 @@
   const ROSTER = window.TeahouseRoster || {};
   const WATER_MARGIN_ALL = ROSTER.WATER_MARGIN_ALL || [];
   const RED_CHAMBER_ALL = ROSTER.RED_CHAMBER_ALL || [];
+  const FESTIVAL_SS_CHEFS = ROSTER.FESTIVAL_SS_CHEFS || [];
+  const FESTIVAL_SS_WAITERS = ROSTER.FESTIVAL_SS_WAITERS || [];
   const WATER_MARGIN_POOL = ROSTER.WATER_MARGIN_POOL || [];
   const WATER_MARGIN_INMATES = ROSTER.WATER_MARGIN_INMATES || [];
   const RED_CHAMBER_POOL = ROSTER.RED_CHAMBER_POOL || [];
@@ -328,16 +366,18 @@
         riddlesDone: false,
         poetryDone: false,
         ssChefHired: false,
-        ssWaiterHired: false
+        ssWaiterHired: false,
+        riddleTickets: 0,
+        poetryTickets: 0
       },
       chefs: [
         { id: 'c1', name: '白勝', profileKey: '白勝', role: 'chef', level: 1, stats: { spd: 18, skill: 20, knowledge: 14, teamwork: 18 }, salary: 260, exp: 0 },
         { id: 'c2', name: '王定六', profileKey: '王定六', role: 'chef', level: 1, stats: { spd: 22, skill: 18, knowledge: 14, teamwork: 16 }, salary: 260, exp: 0 }
       ],
       waiters: [
-        { id: 'w1', name: '小紅', profileKey: '小紅', role: 'waiter', level: 1, stats: { spd: 20, skill: 18, management: 16, teamwork: 18 }, salary: 220, exp: 0 },
-        { id: 'w2', name: '秋紋', profileKey: '秋紋', role: 'waiter', level: 1, stats: { spd: 18, skill: 20, management: 14, teamwork: 20 }, salary: 220, exp: 0 },
-        { id: 'w3', name: '麝月', profileKey: '麝月', role: 'waiter', level: 1, stats: { spd: 18, skill: 18, management: 18, teamwork: 20 }, salary: 220, exp: 0 }
+        { id: 'w1', name: '傻大姐', profileKey: '傻大姐', role: 'waiter', level: 1, stats: { spd: 20, skill: 16, management: 12, teamwork: 22 }, salary: 220, exp: 0 },
+        { id: 'w2', name: '墜兒', profileKey: '墜兒', role: 'waiter', level: 1, stats: { spd: 24, skill: 18, management: 14, teamwork: 16 }, salary: 220, exp: 0 },
+        { id: 'w3', name: '焦大', profileKey: '焦大', role: 'waiter', level: 1, stats: { spd: 20, skill: 18, management: 16, teamwork: 20 }, salary: 220, exp: 0 }
       ],
       eventLog: ['茶樓開張，歡迎掌櫃蒞臨。'],
       lastSavedAt: null,
@@ -456,6 +496,29 @@
     const curMonth = Math.max(1, Math.floor(Number(state.month) || 1));
     if (!state.guildOffer || typeof state.guildOffer !== 'object' || Number(state.guildOffer.month) !== curMonth) {
       state.guildOffer = createMonthlyGuildOffer(curMonth, state.chefs, state.waiters);
+    } else {
+      const validW = RED_CHAMBER_RECRUITS.map(function (r) { return r.name; });
+      const validC = WATER_MARGIN_INMATES.map(function (c) { return c.name; });
+      const rawW = Array.isArray(state.guildOffer.waiters) ? state.guildOffer.waiters : [];
+      const rawC = Array.isArray(state.guildOffer.chefs) ? state.guildOffer.chefs : [];
+      const cleanW = rawW.filter(function (n, idx, arr) { return validW.indexOf(n) !== -1 && arr.indexOf(n) === idx; }).slice(0, GUILD_MONTHLY_CANDIDATES);
+      const cleanC = rawC.filter(function (n, idx, arr) { return validC.indexOf(n) !== -1 && arr.indexOf(n) === idx; }).slice(0, GUILD_MONTHLY_CANDIDATES);
+      if (cleanW.length < rawW.length && cleanW.length < GUILD_MONTHLY_CANDIDATES) {
+        const curWaiters = Array.isArray(state.waiters) ? state.waiters : [];
+        const extrasW = RED_CHAMBER_RECRUITS.filter(function (rec) {
+          return cleanW.indexOf(rec.name) === -1 && !curWaiters.some(function (w) { return w.profileKey === rec.name || w.name === rec.name; });
+        }).map(function (rec) { return rec.name; });
+        cleanW.push.apply(cleanW, pickRandomSample(extrasW, GUILD_MONTHLY_CANDIDATES - cleanW.length));
+      }
+      if (cleanC.length < rawC.length && cleanC.length < GUILD_MONTHLY_CANDIDATES) {
+        const curChefs = Array.isArray(state.chefs) ? state.chefs : [];
+        const extrasC = WATER_MARGIN_INMATES.filter(function (inm) {
+          return cleanC.indexOf(inm.name) === -1 && !curChefs.some(function (c) { return c.profileKey === inm.name || c.name === inm.name; });
+        }).map(function (inm) { return inm.name; });
+        cleanC.push.apply(cleanC, pickRandomSample(extrasC, GUILD_MONTHLY_CANDIDATES - cleanC.length));
+      }
+      state.guildOffer.waiters = cleanW;
+      state.guildOffer.chefs = cleanC;
     }
     return state.guildOffer;
   }
@@ -464,9 +527,24 @@
     return {
       battlesWon: 0,
       progressPct: 0,
+      bossProgress: { fish: 0, pig: 0, cow: 0, plant: 0, spice: 0 },
       defeats: { fish: 0, pig: 0, cow: 0, plant: 0, spice: 0 },
-      claimedIds: []
+      claimedIds: [],
+      imperialPlaque: false
     };
+  }
+
+  function isWantedRankMet(bounty, restClass) {
+    if (!bounty) return false;
+    const curIdx = RANKS.indexOf(restClass || state.restClass);
+    const reqIdx = RANKS.indexOf(bounty.reqRank || 'F');
+    return curIdx >= (reqIdx < 0 ? 0 : reqIdx);
+  }
+
+  function getWantedBountyCash(bounty, restClass) {
+    const rk = restClass || state.restClass;
+    const base = WANTED_RANK_BASE_AWARD[rk] || WANTED_RANK_BASE_AWARD.F;
+    return Math.round(base * (Number(bounty && bounty.cashMult) || 1));
   }
 
   function ensureWantedBoard() {
@@ -475,11 +553,21 @@
     }
     const wb = state.wantedBoard;
     wb.battlesWon = Math.max(0, Math.floor(Number(wb.battlesWon) || 0));
-    wb.progressPct = Math.max(0, Math.min(100, Math.round(Number(wb.progressPct) || 0)));
     if (!wb.defeats || typeof wb.defeats !== 'object') wb.defeats = {};
+    if (!wb.bossProgress || typeof wb.bossProgress !== 'object') wb.bossProgress = {};
+    let sumPct = 0;
     ING_KEYS.forEach(function (k) {
-      wb.defeats[k] = Math.max(0, Math.floor(Number(wb.defeats[k]) || 0));
+      const defCount = Math.max(0, Math.floor(Number(wb.defeats[k]) || 0));
+      wb.defeats[k] = defCount;
+      const rawPct = wb.bossProgress[k] !== undefined
+        ? Number(wb.bossProgress[k])
+        : (defCount * (WANTED_BOSS_POINTS[k] || 20));
+      const clamped = Math.max(0, Math.min(100, Math.round(isFinite(rawPct) ? rawPct : 0)));
+      wb.bossProgress[k] = clamped;
+      sumPct += clamped;
     });
+    wb.progressPct = Math.round(sumPct / ING_KEYS.length);
+    wb.imperialPlaque = Boolean(wb.imperialPlaque);
     if (!Array.isArray(wb.claimedIds)) wb.claimedIds = [];
     return wb;
   }
@@ -487,23 +575,33 @@
   function getClaimableBounties() {
     const wb = ensureWantedBoard();
     return WANTED_BOUNTIES.filter(function (b) {
-      return wb.progressPct >= b.threshold && wb.claimedIds.indexOf(b.id) === -1;
+      return (wb.bossProgress[b.bossId] || 0) >= 100 &&
+        isWantedRankMet(b, state.restClass) &&
+        wb.claimedIds.indexOf(b.id) === -1;
     });
   }
 
   function recordWantedBattleWin(supplierId) {
     const wb = ensureWantedBoard();
-    const beforePct = wb.progressPct;
-    const gain = WANTED_BOSS_POINTS[supplierId] || 10;
+    const key = (supplierId && wb.bossProgress[supplierId] !== undefined) ? supplierId : '';
+    const beforePct = key ? wb.bossProgress[key] : wb.progressPct;
+    const gain = (key && WANTED_BOSS_POINTS[key]) ? WANTED_BOSS_POINTS[key] : 20;
     wb.battlesWon += 1;
-    if (supplierId && wb.defeats[supplierId] !== undefined) {
-      wb.defeats[supplierId] += 1;
+    if (key) {
+      wb.defeats[key] += 1;
+      wb.bossProgress[key] = Math.min(100, wb.bossProgress[key] + gain);
     }
-    wb.progressPct = Math.min(100, beforePct + gain);
+    let sumPct = 0;
+    ING_KEYS.forEach(function (k) { sumPct += wb.bossProgress[k] || 0; });
+    wb.progressPct = Math.round(sumPct / ING_KEYS.length);
+    const bossName = (key && state.suppliers[key] && state.suppliers[key].boss) || '目標要犯';
     return {
+      bossId: key,
+      bossName: bossName,
       gainedPct: gain,
       beforePct: beforePct,
-      afterPct: wb.progressPct,
+      afterPct: key ? wb.bossProgress[key] : wb.progressPct,
+      overallPct: wb.progressPct,
       readyCount: getClaimableBounties().length
     };
   }
@@ -523,7 +621,9 @@
     return {
       stocks: stocks,
       loans: [],
-      loanUsesByRank: {}
+      loanUsesByRank: {},
+      deposit: 0,
+      totalDepositInterest: 0
     };
   }
 
@@ -645,7 +745,7 @@
       icon: '🏮',
       name: '中秋節盛會',
       location: '怡紅院',
-      summary: '城鎮舉辦中秋節盛會，於「怡紅院」挑戰 5 題猜燈謎解鎖 SS 廚師「玉麒麟·盧俊義」，挑戰 5 題對詩解鎖 SS 跑堂「貴妃掌茶·賈元春」。',
+      summary: '九龍城舉辦中秋節盛會，全數 SS 潛力傳奇人物均僅出現於「怡紅院」！挑戰 5 題猜燈謎贏取 SS 廚師聘書，挑戰 5 題對詩贏取 SS 跑堂聘書。',
       action: 'open-festival',
       actionMode: 'hub'
     }
@@ -821,8 +921,17 @@
         } else if (key === 'wantedBoard') {
           const savedWb = (parsed.wantedBoard && typeof parsed.wantedBoard === 'object') ? parsed.wantedBoard : {};
           const defeats = {};
+          const bossProgress = {};
+          let sumPct = 0;
           ING_KEYS.forEach(function (k) {
-            defeats[k] = Math.max(0, Math.floor(Number(savedWb.defeats && savedWb.defeats[k]) || 0));
+            const dc = Math.max(0, Math.floor(Number(savedWb.defeats && savedWb.defeats[k]) || 0));
+            defeats[k] = dc;
+            const rawBp = (savedWb.bossProgress && savedWb.bossProgress[k] !== undefined)
+              ? Number(savedWb.bossProgress[k])
+              : (dc * (WANTED_BOSS_POINTS[k] || 20));
+            const bp = Math.max(0, Math.min(100, Math.round(isFinite(rawBp) ? rawBp : 0)));
+            bossProgress[k] = bp;
+            sumPct += bp;
           });
           const validIds = WANTED_BOUNTIES.map(function (b) { return b.id; });
           const claimedIds = Array.isArray(savedWb.claimedIds)
@@ -830,9 +939,11 @@
             : [];
           state.wantedBoard = {
             battlesWon: Math.max(0, Math.floor(Number(savedWb.battlesWon) || 0)),
-            progressPct: Math.max(0, Math.min(100, Math.round(Number(savedWb.progressPct) || 0))),
+            progressPct: Math.round(sumPct / ING_KEYS.length),
+            bossProgress: bossProgress,
             defeats: defeats,
-            claimedIds: claimedIds
+            claimedIds: claimedIds,
+            imperialPlaque: Boolean(savedWb.imperialPlaque)
           };
         } else if (key === 'guildOffer') {
           const go = (parsed.guildOffer && typeof parsed.guildOffer === 'object') ? parsed.guildOffer : null;
@@ -999,7 +1110,15 @@
               }
             });
           }
-          state.bank = { stocks: normStocks, loans: normLoans, loanUsesByRank: cleanLoanUses };
+          const depositNum = Number(bk.deposit);
+          const totalDepIntNum = Number(bk.totalDepositInterest);
+          state.bank = {
+            stocks: normStocks,
+            loans: normLoans,
+            loanUsesByRank: cleanLoanUses,
+            deposit: isFinite(depositNum) && depositNum > 0 ? Math.floor(depositNum) : 0,
+            totalDepositInterest: isFinite(totalDepIntNum) && totalDepIntNum > 0 ? Math.floor(totalDepIntNum) : 0
+          };
         } else if (key === 'fishPool') {
           const fp = (parsed.fishPool && typeof parsed.fishPool === 'object') ? parsed.fishPool : {};
           const rateNum = Number(fp.hourlyRate);
@@ -1024,11 +1143,19 @@
           };
         } else if (key === 'festival') {
           const fv = (parsed.festival && typeof parsed.festival === 'object') ? parsed.festival : {};
+          const hasRT = fv.riddleTickets !== undefined && isFinite(Number(fv.riddleTickets));
+          const hasPT = fv.poetryTickets !== undefined && isFinite(Number(fv.poetryTickets));
+          const rDone = Boolean(fv.riddlesDone);
+          const pDone = Boolean(fv.poetryDone);
+          const cHired = Boolean(fv.ssChefHired);
+          const wHired = Boolean(fv.ssWaiterHired);
           state.festival = {
-            riddlesDone: Boolean(fv.riddlesDone),
-            poetryDone: Boolean(fv.poetryDone),
-            ssChefHired: Boolean(fv.ssChefHired),
-            ssWaiterHired: Boolean(fv.ssWaiterHired)
+            riddlesDone: rDone,
+            poetryDone: pDone,
+            ssChefHired: cHired,
+            ssWaiterHired: wHired,
+            riddleTickets: hasRT ? Math.max(0, Math.floor(Number(fv.riddleTickets))) : ((rDone && !cHired) ? 1 : 0),
+            poetryTickets: hasPT ? Math.max(0, Math.floor(Number(fv.poetryTickets))) : ((pDone && !wHired) ? 1 : 0)
           };
         } else if ((key === 'chefs' || key === 'waiters') && Array.isArray(parsed[key])) {
           state[key] = parsed[key].map(function (p) {
@@ -1085,11 +1212,15 @@
     FISH_TARGET_SCORE: FISH_TARGET_SCORE,
     FISH_GAME_LIMIT_SEC: FISH_GAME_LIMIT_SEC,
     WANTED_BOSS_POINTS: WANTED_BOSS_POINTS,
+    WANTED_RANK_BASE_AWARD: WANTED_RANK_BASE_AWARD,
     WANTED_BOUNTIES: WANTED_BOUNTIES,
+    isWantedRankMet: isWantedRankMet,
+    getWantedBountyCash: getWantedBountyCash,
     ensureWantedBoard: ensureWantedBoard,
     getClaimableBounties: getClaimableBounties,
     recordWantedBattleWin: recordWantedBattleWin,
     BANK_LOAN_TIERS: BANK_LOAN_TIERS,
+    BANK_DEPOSIT_RATES: BANK_DEPOSIT_RATES,
     STOCK_BASE_PRICES: STOCK_BASE_PRICES,
     COPPER_PER_SILVER: COPPER_PER_SILVER,
     SILVER_PER_GOLD: SILVER_PER_GOLD,
@@ -1104,6 +1235,8 @@
     SPEED_MODES: SPEED_MODES,
     WATER_MARGIN_ALL: WATER_MARGIN_ALL,
     RED_CHAMBER_ALL: RED_CHAMBER_ALL,
+    FESTIVAL_SS_CHEFS: FESTIVAL_SS_CHEFS,
+    FESTIVAL_SS_WAITERS: FESTIVAL_SS_WAITERS,
     WATER_MARGIN_POOL: WATER_MARGIN_POOL,
     WATER_MARGIN_INMATES: WATER_MARGIN_INMATES,
     RED_CHAMBER_POOL: RED_CHAMBER_POOL,

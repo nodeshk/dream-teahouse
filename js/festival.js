@@ -9,25 +9,11 @@
   const calcStaffSalary = TS.calcStaffSalary;
   const formatCurrency = TS.formatCurrency;
   const addLog = TS.addLog;
+  const FESTIVAL_SS_CHEFS = TS.FESTIVAL_SS_CHEFS || [];
+  const FESTIVAL_SS_WAITERS = TS.FESTIVAL_SS_WAITERS || [];
 
   const QUIZ_LEN = 5;
-  const SS_HIRE_FEE = 2000; // 2 銀
-
-  const SS_CHEF = {
-    name: '盧俊義',
-    title: '玉麒麟',
-    role: 'chef',
-    stats: { spd: 92, skill: 96, knowledge: 90, teamwork: 94 },
-    fee: SS_HIRE_FEE
-  };
-
-  const SS_WAITER = {
-    name: '賈元春',
-    title: '貴妃掌茶',
-    role: 'waiter',
-    stats: { spd: 94, skill: 92, management: 96, teamwork: 92 },
-    fee: SS_HIRE_FEE
-  };
+  const SS_HIRE_FEE = 2000; // 2 銀（預設保底）
 
   const RIDDLE_BANK = [
     { q: '中秋佳節盼團圓，遠方遊子心所念（猜一中藥名）', options: ['當歸', '甘草', '人參', '連翹'], ans: 0 },
@@ -79,11 +65,37 @@
     return a;
   }
 
+  function isStaffHired(role, charName) {
+    const arr = role === 'chef' ? state.chefs : state.waiters;
+    if (!Array.isArray(arr)) return false;
+    return arr.some(function (m) {
+      return m && (m.profileKey === charName || m.name === charName);
+    });
+  }
+
   function ensureFestivalState() {
     if (!state.festival || typeof state.festival !== 'object') {
-      state.festival = { riddlesDone: false, poetryDone: false, ssChefHired: false, ssWaiterHired: false };
+      state.festival = {
+        riddlesDone: false,
+        poetryDone: false,
+        ssChefHired: false,
+        ssWaiterHired: false,
+        riddleTickets: 0,
+        poetryTickets: 0
+      };
     }
-    return state.festival;
+    const fv = state.festival;
+    if (fv.riddleTickets === undefined || !isFinite(Number(fv.riddleTickets))) {
+      fv.riddleTickets = (fv.riddlesDone && !fv.ssChefHired) ? 1 : 0;
+    } else {
+      fv.riddleTickets = Math.max(0, Math.floor(Number(fv.riddleTickets)));
+    }
+    if (fv.poetryTickets === undefined || !isFinite(Number(fv.poetryTickets))) {
+      fv.poetryTickets = (fv.poetryDone && !fv.ssWaiterHired) ? 1 : 0;
+    } else {
+      fv.poetryTickets = Math.max(0, Math.floor(Number(fv.poetryTickets)));
+    }
+    return fv;
   }
 
   function getStats() {
@@ -91,16 +103,34 @@
     const active = isMidAutumnFestival(state.month);
     const mIdx = (Math.max(1, Math.floor(Number(state.month) || 1)) - 1) % 12;
     const monthsUntil = mIdx === 6 ? 0 : ((6 - mIdx + 12) % 12);
-    const hasPending = (active && (!fv.riddlesDone || !fv.poetryDone)) ||
-                       (fv.riddlesDone && !fv.ssChefHired) ||
-                       (fv.poetryDone && !fv.ssWaiterHired);
+    const totalChefs = FESTIVAL_SS_CHEFS.length;
+    const totalWaiters = FESTIVAL_SS_WAITERS.length;
+    const hiredChefs = FESTIVAL_SS_CHEFS.filter(function (c) { return isStaffHired('chef', c.name); }).length;
+    const hiredWaiters = FESTIVAL_SS_WAITERS.filter(function (w) { return isStaffHired('waiter', w.name); }).length;
+    const availChefs = Math.max(0, totalChefs - hiredChefs);
+    const availWaiters = Math.max(0, totalWaiters - hiredWaiters);
+    const riddleTickets = fv.riddleTickets;
+    const poetryTickets = fv.poetryTickets;
+    const canClaimChef = riddleTickets > 0 && availChefs > 0;
+    const canClaimWaiter = poetryTickets > 0 && availWaiters > 0;
+    const hasPending = (active && (availChefs > 0 || availWaiters > 0)) || canClaimChef || canClaimWaiter;
     return {
       active: active,
       monthsUntil: monthsUntil,
       riddlesDone: Boolean(fv.riddlesDone),
       poetryDone: Boolean(fv.poetryDone),
-      ssChefHired: Boolean(fv.ssChefHired),
-      ssWaiterHired: Boolean(fv.ssWaiterHired),
+      ssChefHired: totalChefs > 0 && hiredChefs >= totalChefs,
+      ssWaiterHired: totalWaiters > 0 && hiredWaiters >= totalWaiters,
+      riddleTickets: riddleTickets,
+      poetryTickets: poetryTickets,
+      hiredChefs: hiredChefs,
+      totalChefs: totalChefs,
+      availChefs: availChefs,
+      hiredWaiters: hiredWaiters,
+      totalWaiters: totalWaiters,
+      availWaiters: availWaiters,
+      canClaimChef: canClaimChef,
+      canClaimWaiter: canClaimWaiter,
       hasPending: hasPending
     };
   }
@@ -110,9 +140,19 @@
   }
 
   function startQuiz(kind) {
-    const active = isMidAutumnFestival(state.month);
-    if (!active) {
+    const st = getStats();
+    if (!st.active) {
       notice = { text: '中秋節盛會僅於「立秋」當月開放！', kind: 'warn' };
+      renderHub();
+      return;
+    }
+    if (kind === 'riddle' && st.availChefs <= 0) {
+      notice = { text: '怡紅院 SS 潛力廚師已全數延攬入廚，無需再領取聘書！', kind: 'ok' };
+      renderHub();
+      return;
+    }
+    if (kind === 'poetry' && st.availWaiters <= 0) {
+      notice = { text: '怡紅院 SS 潛力跑堂已全數延攬入堂，無需再領取聘書！', kind: 'ok' };
       renderHub();
       return;
     }
@@ -163,57 +203,69 @@
     if (passed) {
       if (quiz.kind === 'riddle') {
         fv.riddlesDone = true;
-        addLog('中秋節怡紅院「猜燈謎」5/5 滿分通關！已解鎖聘請 SS 級大廚「玉麒麟·盧俊義」資格！');
+        fv.riddleTickets += 1;
+        addLog('中秋節怡紅院「猜燈謎」5/5 滿分通關！獲得「SS 廚師聘書」×1（現有 ' + fv.riddleTickets + ' 張），可於怡紅院任選聘請 SS 潛力大廚！');
       } else {
         fv.poetryDone = true;
-        addLog('中秋節怡紅院「對詩雅集」5/5 滿分通關！已解鎖聘請 SS 級跑堂「貴妃掌茶·賈元春」資格！');
+        fv.poetryTickets += 1;
+        addLog('中秋節怡紅院「對詩雅集」5/5 滿分通關！獲得「SS 跑堂聘書」×1（現有 ' + fv.poetryTickets + ' 張），可於怡紅院任選聘請 SS 潛力跑堂！');
       }
       notifyUpdate();
     }
     renderQuiz();
   }
 
-  function hireLegend(role) {
+  function hireLegend(role, charName) {
     const fv = ensureFestivalState();
     const limits = getClassLimits(state.restClass);
     const isChef = role === 'chef';
-    const def = isChef ? SS_CHEF : SS_WAITER;
+    const pool = isChef ? FESTIVAL_SS_CHEFS : FESTIVAL_SS_WAITERS;
+    const def = pool.find(function (item) { return item.name === charName; });
+    if (!def) return;
 
-    if (isChef && !fv.riddlesDone) {
-      notice = { text: '需先完成怡紅院「猜燈謎」5 題滿分方可聘請！', kind: 'warn' };
+    if (isStaffHired(role, def.name)) {
+      notice = { text: '「' + def.title + '·' + def.name + '」已在茶樓任職中！', kind: 'warn' };
       renderHub();
       return;
     }
-    if (!isChef && !fv.poetryDone) {
-      notice = { text: '需先完成怡紅院「對詩雅集」5 題滿分方可聘請！', kind: 'warn' };
-      renderHub();
-      return;
-    }
-    if (isChef && fv.ssChefHired) return;
-    if (!isChef && fv.ssWaiterHired) return;
 
-    const curCount = isChef ? state.chefs.length : state.waiters.length;
-    const maxCount = isChef ? limits.maxChefs : limits.maxWaiters;
-    if (curCount >= maxCount) {
+    const tickets = isChef ? fv.riddleTickets : fv.poetryTickets;
+    if (tickets <= 0) {
       notice = {
-        text: state.restClass + ' 級茶樓' + (isChef ? '廚師' : '跑堂') + '編制已滿（' + curCount + '/' + maxCount + '），請先晉升茶樓等級！聘請資格會永久保留。',
+        text: '尚無「SS ' + (isChef ? '廚師' : '跑堂') + '聘書」！請於立秋中秋節完成怡紅院「' + (isChef ? '猜燈謎' : '對詩雅集') + '」5 題滿分賺取聘書。',
         kind: 'warn'
       };
       renderHub();
       return;
     }
-    if (state.money < def.fee) {
-      notice = { text: '財富不足！聘請「' + def.name + '」需要 ' + formatCurrency(def.fee) + '。', kind: 'warn' };
+
+    const curCount = isChef ? state.chefs.length : state.waiters.length;
+    const maxCount = isChef ? limits.maxChefs : limits.maxWaiters;
+    if (curCount >= maxCount) {
+      notice = {
+        text: state.restClass + ' 級茶樓' + (isChef ? '廚師' : '跑堂') + '編制已滿（' + curCount + '/' + maxCount + '），請先晉升茶樓等級！聘書會永久保留。',
+        kind: 'warn'
+      };
       renderHub();
       return;
     }
 
-    state.money -= def.fee;
+    const fee = Number(isChef ? def.bail : def.fee) || SS_HIRE_FEE;
+    if (state.money < fee) {
+      notice = { text: '財富不足！聘請「' + def.name + '」需要 ' + formatCurrency(fee) + '。', kind: 'warn' };
+      renderHub();
+      return;
+    }
+
+    state.money -= fee;
+    if (isChef) fv.riddleTickets = Math.max(0, fv.riddleTickets - 1);
+    else fv.poetryTickets = Math.max(0, fv.poetryTickets - 1);
+
     const member = {
-      id: (isChef ? 'c_ss_' : 'w_ss_') + Date.now(),
+      id: (isChef ? 'c_ss_' : 'w_ss_') + Date.now() + '_' + Math.floor(Math.random() * 1000),
       name: def.name,
       profileKey: def.name,
-      role: def.role,
+      role: isChef ? 'chef' : 'waiter',
       level: 1,
       stats: Object.assign({}, def.stats),
       salary: 0,
@@ -222,20 +274,54 @@
     member.salary = calcStaffSalary(member);
     if (isChef) {
       state.chefs.push(member);
-      fv.ssChefHired = true;
+      fv.ssChefHired = FESTIVAL_SS_CHEFS.every(function (c) { return isStaffHired('chef', c.name); });
     } else {
       state.waiters.push(member);
-      fv.ssWaiterHired = true;
+      fv.ssWaiterHired = FESTIVAL_SS_WAITERS.every(function (w) { return isStaffHired('waiter', w.name); });
     }
 
     if (window.TeahouseFloor && typeof window.TeahouseFloor.syncStaff === 'function') {
       window.TeahouseFloor.syncStaff();
     }
-    addLog('中秋佳音！成功聘請 SS 級傳奇' + (isChef ? '廚師' : '跑堂') + '「' + def.title + '·' + def.name + '」加入茶樓！');
-    notice = { text: '恭喜掌櫃！SS 級傳奇「' + def.title + '·' + def.name + '」已正式入職！', kind: 'ok' };
+    addLog('中秋佳音！於怡紅院憑聘書成功聘請 SS 潛力' + (isChef ? '廚師' : '跑堂') + '「' + def.title + '·' + def.name + '」加入茶樓！');
+    notice = { text: '恭喜掌櫃！SS 潛力夥伴「' + def.title + '·' + def.name + '」已正式入職！', kind: 'ok' };
     quiz = null;
     notifyUpdate();
     renderHub();
+  }
+
+  function renderPoolRows(role, list, tickets, rosterFull) {
+    const isChef = role === 'chef';
+    const thirdKey = isChef ? 'knowledge' : 'management';
+    const thirdLabel = isChef ? '知' : '管';
+    return list.map(function (ch) {
+      const hired = isStaffHired(role, ch.name);
+      const curRank = calcRank(ch.stats);
+      const fee = Number(isChef ? ch.bail : ch.fee) || SS_HIRE_FEE;
+      const canHire = !hired && tickets > 0 && !rosterFull && state.money >= fee;
+      const metaTag = isChef ? ch.star : ch.group;
+      const actionHtml = hired
+        ? '<span class="inv-status-pill ok">✔ 已任職</span>'
+        : '<button type="button" class="btn btn-jade btn-sm" data-action="fest-hire" data-role="' + role + '" data-name="' + escapeHtml(ch.name) + '"' + (canHire ? '' : ' disabled') + '>' +
+            (tickets <= 0 ? '需聘書（' + formatCurrency(fee) + '）' : (rosterFull ? '編制已滿' : '聘請（1 聘書 + ' + formatCurrency(fee) + '）')) +
+          '</button>';
+      return (
+        '<div class="list-item">' +
+          '<div style="flex:1;min-width:220px;">' +
+            '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+              '<span class="rank-badge rank-' + escapeHtml(curRank) + ' rank-badge-sm">' + escapeHtml(curRank) + '</span>' +
+              '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(ch.title) + '</span></span>' +
+              '<strong>' + escapeHtml(ch.name) + '</strong>' +
+              '<span class="staff-cap-tag">潛力 SS</span>' +
+              '<span style="font-size:11px;color:var(--ink-muted);">' + escapeHtml(metaTag) + '</span>' +
+            '</div>' +
+            '<div class="stat-grid">速 ' + ch.stats.spd + '/' + ch.statCaps.spd + ' ／ 技 ' + ch.stats.skill + '/' + ch.statCaps.skill + ' ／ ' + thirdLabel + ' ' + ch.stats[thirdKey] + '/' + ch.statCaps[thirdKey] + ' ／ 團 ' + ch.stats.teamwork + '/' + ch.statCaps.teamwork + ' ｜ ' + (isChef ? '保釋' : '聘銀') + ' ' + formatCurrency(fee) + '</div>' +
+            '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">' + escapeHtml(ch.intro) + '</div>' +
+          '</div>' +
+          '<div class="list-actions">' + actionHtml + '</div>' +
+        '</div>'
+      );
+    }).join('');
   }
 
   function renderHub() {
@@ -246,59 +332,65 @@
 
     const st = getStats();
     const limits = getClassLimits(state.restClass);
+    const chefFull = state.chefs.length >= limits.maxChefs;
+    const waiterFull = state.waiters.length >= limits.maxWaiters;
     const noticeHtml = notice
       ? '<div class="modal-notice ' + (notice.kind === 'warn' ? 'warn' : 'ok') + '"><span>' + escapeHtml(notice.text) + '</span></div>'
       : '';
 
-    titleEl.textContent = '怡紅院 — 中秋節盛會（燈謎 · 對詩）';
+    titleEl.textContent = '怡紅院 — SS 傳奇專屬招募池（中秋節盛會）';
 
     const bannerHtml = st.active
-      ? '<div class="fest-banner active">🏮 <strong>立秋 · 中秋節盛會進行中！</strong> 完成 5 題「燈謎」解鎖 SS 級廚師、完成 5 題「對詩」解鎖 SS 級跑堂！</div>'
-      : '<div class="fest-banner offseason">🌙 非中秋節期（距離下次「立秋」尚餘 <b>' + st.monthsUntil + '</b> 個月）。已解鎖的 SS 夥伴聘請資格永久保留！</div>';
+      ? '<div class="fest-banner active">🏮 <strong>立秋 · 中秋節盛會進行中！</strong> 全數 SS 潛力角色僅出現於怡紅院。每完成 5 題「燈謎」獲 <b>+1 SS 廚師聘書</b>、5 題「對詩」獲 <b>+1 SS 跑堂聘書</b>，聘書永久保留！</div>'
+      : '<div class="fest-banner offseason">🌙 非中秋節期（距離下次「立秋」尚餘 <b>' + st.monthsUntil + '</b> 個月）。全數 SS 潛力角色均僅出現於此，已獲得的聘書永久保留！</div>';
 
-    const chefAction = st.ssChefHired
-      ? '<span class="inv-status-pill ok">✔ 已任職於後廚</span>'
-      : st.riddlesDone
-        ? '<button type="button" class="btn btn-jade btn-sm" data-action="fest-hire" data-role="chef"' + (state.chefs.length >= limits.maxChefs || state.money < SS_CHEF.fee ? ' disabled' : '') + '>' +
-            (state.chefs.length >= limits.maxChefs ? '後廚編制已滿' : '聘請 SS 廚師「' + SS_CHEF.name + '」（' + formatCurrency(SS_CHEF.fee) + '）') +
-          '</button>'
-        : st.active
-          ? '<button type="button" class="btn btn-sm" data-action="fest-start" data-kind="riddle">開始猜燈謎（5 題）</button>'
-          : '<button type="button" class="btn btn-wood btn-sm" disabled>立秋中秋節開放</button>';
+    const riddleBtn = st.availChefs <= 0
+      ? '<span class="inv-status-pill ok">✔ 已全數延攬</span>'
+      : st.active
+        ? '<button type="button" class="btn btn-sm" data-action="fest-start" data-kind="riddle">開始猜燈謎（5 題）</button>'
+        : '<button type="button" class="btn btn-wood btn-sm" disabled>立秋中秋節開放</button>';
 
-    const waiterAction = st.ssWaiterHired
-      ? '<span class="inv-status-pill ok">✔ 已任職於前廳</span>'
-      : st.poetryDone
-        ? '<button type="button" class="btn btn-jade btn-sm" data-action="fest-hire" data-role="waiter"' + (state.waiters.length >= limits.maxWaiters || state.money < SS_WAITER.fee ? ' disabled' : '') + '>' +
-            (state.waiters.length >= limits.maxWaiters ? '跑堂編制已滿' : '聘請 SS 跑堂「' + SS_WAITER.name + '」（' + formatCurrency(SS_WAITER.fee) + '）') +
-          '</button>'
-        : st.active
-          ? '<button type="button" class="btn btn-sm" data-action="fest-start" data-kind="poetry">開始對詩（5 題）</button>'
-          : '<button type="button" class="btn btn-wood btn-sm" disabled>立秋中秋節開放</button>';
+    const poetryBtn = st.availWaiters <= 0
+      ? '<span class="inv-status-pill ok">✔ 已全數延攬</span>'
+      : st.active
+        ? '<button type="button" class="btn btn-sm" data-action="fest-start" data-kind="poetry">開始對詩（5 題）</button>'
+        : '<button type="button" class="btn btn-wood btn-sm" disabled>立秋中秋節開放</button>';
 
     body.innerHTML =
       noticeHtml +
       bannerHtml +
       '<div class="fest-cards-grid">' +
-        '<div class="fest-activity-card' + (st.riddlesDone ? ' cleared' : '') + '">' +
+        '<div class="fest-activity-card' + (st.riddleTickets > 0 || st.availChefs <= 0 ? ' cleared' : '') + '">' +
           '<div class="fest-card-top">' +
-            '<strong style="font-size:16px;">🏮 猜燈謎（5 題）</strong>' +
+            '<strong style="font-size:16px;">🏮 猜燈謎（5 題 → +1 廚師聘書）</strong>' +
             '<span class="rank-badge rank-SS">SS 廚師</span>' +
           '</div>' +
           '<div style="font-size:12px;color:var(--ink-muted);line-height:1.5;">' +
-            '全對 5 題即可獲得傳奇 <span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(SS_CHEF.title) + '</span></span> <b>' + escapeHtml(SS_CHEF.name) + '</b>（' + calcRank(SS_CHEF.stats) + ' 級大廚，速92/技96/知90/團94）聘請資格！' +
+            '持有聘書：<strong style="color:var(--jade);">' + st.riddleTickets + ' 張</strong> ｜ 已任職：<strong>' + st.hiredChefs + ' / ' + st.totalChefs + ' 位</strong>（可重複挑戰賺取聘書）' +
           '</div>' +
-          '<div class="fest-card-foot">' + chefAction + '</div>' +
+          '<div class="fest-card-foot">' + riddleBtn + '</div>' +
         '</div>' +
-        '<div class="fest-activity-card' + (st.poetryDone ? ' cleared' : '') + '">' +
+        '<div class="fest-activity-card' + (st.poetryTickets > 0 || st.availWaiters <= 0 ? ' cleared' : '') + '">' +
           '<div class="fest-card-top">' +
-            '<strong style="font-size:16px;">📜 對詩雅集（5 題選擇題）</strong>' +
+            '<strong style="font-size:16px;">📜 對詩雅集（5 題 → +1 跑堂聘書）</strong>' +
             '<span class="rank-badge rank-SS">SS 跑堂</span>' +
           '</div>' +
           '<div style="font-size:12px;color:var(--ink-muted);line-height:1.5;">' +
-            '全對 5 題即可獲得傳奇 <span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(SS_WAITER.title) + '</span></span> <b>' + escapeHtml(SS_WAITER.name) + '</b>（' + calcRank(SS_WAITER.stats) + ' 級跑堂，速94/技92/管96/團92）聘請資格！' +
+            '持有聘書：<strong style="color:var(--jade);">' + st.poetryTickets + ' 張</strong> ｜ 已任職：<strong>' + st.hiredWaiters + ' / ' + st.totalWaiters + ' 位</strong>（可重複挑戰賺取聘書）' +
           '</div>' +
-          '<div class="fest-card-foot">' + waiterAction + '</div>' +
+          '<div class="fest-card-foot">' + poetryBtn + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="panel-box">' +
+        '<h4>怡紅院專屬 · SS 潛力廚師名冊（已任職 ' + st.hiredChefs + ' / ' + st.totalChefs + ' 位 · 持有廚師聘書 ' + st.riddleTickets + ' 張）</h4>' +
+        '<div class="row-list" style="max-height:240px;overflow-y:auto;">' +
+          renderPoolRows('chef', FESTIVAL_SS_CHEFS, st.riddleTickets, chefFull) +
+        '</div>' +
+      '</div>' +
+      '<div class="panel-box">' +
+        '<h4>怡紅院專屬 · SS 潛力跑堂名冊（已任職 ' + st.hiredWaiters + ' / ' + st.totalWaiters + ' 位 · 持有跑堂聘書 ' + st.poetryTickets + ' 張）</h4>' +
+        '<div class="row-list" style="max-height:240px;overflow-y:auto;">' +
+          renderPoolRows('waiter', FESTIVAL_SS_WAITERS, st.poetryTickets, waiterFull) +
         '</div>' +
       '</div>' +
       '<div class="overview-quick-bar">' +
@@ -318,14 +410,19 @@
     titleEl.textContent = '怡紅院 — 中秋' + label + '（第 ' + (quiz.idx + 1) + ' / ' + QUIZ_LEN + ' 題）';
 
     if (quiz.status === 'won') {
-      const targetDef = isPoetry ? SS_WAITER : SS_CHEF;
+      const st = getStats();
+      const ticketCount = isPoetry ? st.poetryTickets : st.riddleTickets;
+      const availCount = isPoetry ? st.availWaiters : st.availChefs;
+      const ticketLabel = isPoetry ? 'SS 跑堂聘書' : 'SS 廚師聘書';
       body.innerHTML =
         '<div class="fest-result-box win">' +
           '<strong>才華橫溢！「' + label + '」5 / 5 滿分通關！</strong>' +
-          '<div>已解鎖聘請 SS 級傳奇' + (isPoetry ? '跑堂' : '廚師') + '「<b>' + escapeHtml(targetDef.title + ' · ' + targetDef.name) + '</b>」！</div>' +
+          '<div>獲得「<b>' + ticketLabel + '</b>」× 1（目前持有 <b>' + ticketCount + ' 張</b>），可至名冊任選尚待延攬的 SS 潛力夥伴！</div>' +
           '<div class="overview-quick-links">' +
-            '<button type="button" class="btn btn-jade btn-sm" data-action="fest-hire" data-role="' + targetDef.role + '">立即聘請（' + formatCurrency(targetDef.fee) + '）</button>' +
-            '<button type="button" class="btn btn-wood btn-sm" data-action="fest-hub">返回怡紅院</button>' +
+            '<button type="button" class="btn btn-jade btn-sm" data-action="fest-hub">前往名冊挑選 SS 夥伴</button>' +
+            (availCount > 0 && st.active
+              ? '<button type="button" class="btn btn-sm" data-action="fest-retry">再挑戰一次（賺更多聘書）</button>'
+              : '') +
           '</div>' +
         '</div>';
       return;
@@ -412,7 +509,7 @@
       notice = null;
       renderHub();
     } else if (action === 'fest-hire') {
-      hireLegend(btn.getAttribute('data-role'));
+      hireLegend(btn.getAttribute('data-role'), btn.getAttribute('data-name'));
     }
   }
 

@@ -2,8 +2,8 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>有間茶樓 — 夢幻客棧模擬經營</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>有間茶樓 — 夢幻茶樓模擬經營</title>
   <link rel="stylesheet" href="./style.css" />
   <script src="./js/roster.js" defer></script>
   <script src="./js/state.js" defer></script>
@@ -33,7 +33,7 @@
           <span class="rank-badge rank-F" id="rest-rank-badge">F</span>
           <span id="rest-score-text">20/100</span>
         </button>
-        <button type="button" class="pill date-pill" id="date-pill" data-modal="calendar" title="點擊查看年度節氣年曆與城鎮節慶活動">
+        <button type="button" class="pill date-pill" id="date-pill" data-modal="calendar" title="點擊查看年度節氣年曆與九龍城節慶活動">
           <div class="date-pill-top">
             <span id="date-text">立春 第一週</span>
             <span class="date-cal-hint" id="date-cal-hint">曆</span>
@@ -88,7 +88,7 @@
         </button>
         <button type="button" class="btn-hud-icon jade" id="map-toggle-btn">
           <span class="hud-icon-circle" aria-hidden="true">圖</span>
-          <span class="hud-icon-label">城鎮地圖</span>
+          <span class="hud-icon-label">九龍城</span>
         </button>
         <button type="button" class="btn-hud-icon" id="speed-btn" title="切換速度 (1x / 2x / 暫停)">
           <span class="hud-icon-circle" id="speed-icon" aria-hidden="true">▶</span>
@@ -110,15 +110,15 @@
       <div id="event-toast-layer" aria-live="polite"></div>
 
       <!-- City Map View -->
-      <section id="city-map-view" aria-label="城鎮地圖">
+      <section id="city-map-view" aria-label="九龍城地圖">
         <div class="map-header">
           <div>
-            <strong style="font-size:18px;">城鎮地圖 — 五方產地、金玉賭坊、開封衙門與官牙十三行</strong>
+            <strong style="font-size:18px;">九龍城 — 五方產地、金玉賭坊、京華錢莊、廣南東道九龍司衙門與官牙十三行</strong>
             <div class="map-subtitle">
-              挑戰地區事件解鎖供應商、前往「金玉賭坊」對弈、「開封衙門」懸賞通緝榜領賞，或至「官牙十三行」延攬官奴與僱傭罪囚！
+              挑戰地區事件解鎖供應商、前往「金玉賭坊」對弈、「京華錢莊」理財、「廣南東道九龍司衙門」懸賞通緝榜領賞，或至「官牙十三行」延攬官奴與僱傭罪囚！
             </div>
           </div>
-          <button type="button" class="btn btn-wood" id="map-close-btn">返回客棧</button>
+          <button type="button" class="btn btn-wood" id="map-close-btn">返回茶樓</button>
         </div>
         <div class="map-summary-bar" id="map-summary-bar"></div>
         <div class="map-canvas-wrap">
@@ -168,10 +168,10 @@
     <div class="start-card">
       <div class="start-crest" aria-hidden="true">茶</div>
       <h1 class="start-title">有間茶樓</h1>
-      <p class="start-subtitle">夢幻客棧模擬經營 · 掌勺奉茶 · 仗劍開商路</p>
+      <p class="start-subtitle">夢幻茶樓模擬經營 · 掌勺奉茶 · 仗劍開商路</p>
       <div class="start-features">
         <span class="start-feature-pill">堂食經營 · 廚師跑堂</span>
-        <span class="start-feature-pill">五大食材 · 客棧風雲報</span>
+        <span class="start-feature-pill">五大食材 · 茶樓風雲報</span>
         <span class="start-feature-pill">五方商路 · CTB 回合制戰鬥</span>
       </div>
 

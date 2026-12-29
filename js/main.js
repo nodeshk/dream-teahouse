@@ -14,6 +14,8 @@
   const BANK_LOAN_TIERS = TS.BANK_LOAN_TIERS;
   const WANTED_BOSS_POINTS = TS.WANTED_BOSS_POINTS || {};
   const WANTED_BOUNTIES = TS.WANTED_BOUNTIES || [];
+  const isWantedRankMet = TS.isWantedRankMet;
+  const getWantedBountyCash = TS.getWantedBountyCash;
   const ensureWantedBoard = TS.ensureWantedBoard;
   const getClaimableBounties = TS.getClaimableBounties;
   const WEEK_DURATION_SEC = TS.WEEK_DURATION_SEC;
@@ -23,6 +25,8 @@
   const SPEED_MODES = TS.SPEED_MODES;
   const WATER_MARGIN_ALL = TS.WATER_MARGIN_ALL || [];
   const RED_CHAMBER_ALL = TS.RED_CHAMBER_ALL || [];
+  const FESTIVAL_SS_CHEFS = TS.FESTIVAL_SS_CHEFS || [];
+  const FESTIVAL_SS_WAITERS = TS.FESTIVAL_SS_WAITERS || [];
   const WATER_MARGIN_POOL = TS.WATER_MARGIN_POOL;
   const WATER_MARGIN_INMATES = TS.WATER_MARGIN_INMATES;
   const RED_CHAMBER_POOL = TS.RED_CHAMBER_POOL;
@@ -136,8 +140,8 @@
     if (datePill) {
       datePill.classList.toggle('festival-active', festNow);
       datePill.title = festNow
-        ? '立秋 · 中秋節盛會進行中！點擊查看年度年曆與城鎮節慶'
-        : '點擊查看年度節氣年曆與城鎮節慶活動';
+        ? '立秋 · 中秋節盛會進行中！點擊查看年度年曆與九龍城節慶'
+        : '點擊查看年度節氣年曆與九龍城節慶活動';
     }
     if (dateCalHint) {
       dateCalHint.textContent = festNow ? '🏮' : '曆';
@@ -198,13 +202,13 @@
       const bountyCount = typeof getClaimableBounties === 'function' ? getClaimableBounties().length : 0;
       mapBtn.classList.toggle('has-alert', festAlert || bountyCount > 0);
       if (bountyCount > 0 && festStats && festStats.active) {
-        mapBtn.title = '⚖️ 開封衙門有 ' + bountyCount + ' 項懸賞可領取！🏮 立秋中秋節盛會進行中！';
+        mapBtn.title = '⚖️ 廣南東道九龍司衙門有 ' + bountyCount + ' 項懸賞可領取！🏮 立秋中秋節盛會進行中！';
       } else if (bountyCount > 0) {
-        mapBtn.title = '⚖️ 開封衙門有 ' + bountyCount + ' 項通緝懸賞可領取！';
+        mapBtn.title = '⚖️ 廣南東道九龍司衙門有 ' + bountyCount + ' 項通緝懸賞可領取！';
       } else if (festStats && festStats.active) {
         mapBtn.title = '🏮 立秋中秋節盛會進行中！快至「怡紅院」參加燈謎與對詩';
       } else {
-        mapBtn.title = '開啟城鎮地圖';
+        mapBtn.title = '開啟九龍城地圖';
       }
     }
 
@@ -323,7 +327,7 @@
     const active = map.classList.toggle('active');
     btn.classList.toggle('is-active', active);
     const labelEl = btn.querySelector('.hud-icon-label');
-    if (labelEl) labelEl.textContent = active ? '返回客棧' : '城鎮地圖';
+    if (labelEl) labelEl.textContent = active ? '返回茶樓' : '九龍城';
     if (active) {
       renderCityMap();
     } else {
@@ -422,27 +426,67 @@
       '</div>';
     grid.appendChild(casinoCard);
 
-    // 7th City Map location: City Hall / Yamen (開封衙門 — 懸賞通緝榜)
+    // 7th City Map location: Bank (京華錢莊 — 五行股市 · 錢莊存款 · 錢莊借貸)
+    const portfolioVal = window.TeahouseBank ? window.TeahouseBank.getPortfolioValue() : 0;
+    const totalDebt = window.TeahouseBank ? window.TeahouseBank.getTotalDebt() : 0;
+    const depositStats = window.TeahouseBank
+      ? window.TeahouseBank.getDepositStats()
+      : { balance: 0, rate: 0.005, monthlyInterest: 0 };
+    const depRatePct = (depositStats.rate * 100).toFixed(1).replace(/\.0$/, '');
+    const loanStats = window.TeahouseBank
+      ? window.TeahouseBank.getLoanStats()
+      : {
+          remainingThisRank: BANK_LOANS_PER_RANK,
+          maxPerRank: BANK_LOANS_PER_RANK,
+          tier: BANK_LOAN_TIERS[state.restClass] || BANK_LOAN_TIERS.F,
+          activeLoans: []
+        };
+    const ratePct = (loanStats.tier.rate * 100).toFixed(1).replace(/\.0$/, '');
+    const bankCard = document.createElement('div');
+    bankCard.className = 'district-card bank-card unlocked';
+    bankCard.innerHTML =
+      '<div class="district-top">' +
+        '<div class="district-title"><span>🏦</span><span>京華錢莊</span></div>' +
+        '<span class="rank-badge rank-A">錢莊</span>' +
+      '</div>' +
+      '<div class="district-meta">' +
+        '九龍城官許大錢莊，掌五行股市、存息與借貸！<br/>' +
+        '存款月息：<strong>' + depRatePct + '%</strong> ｜ 借貸：<strong>' + escapeHtml(formatCurrency(loanStats.tier.amount)) + '</strong>（月息 <strong>' + ratePct + '%</strong> · 剩 <strong>' + loanStats.remainingThisRank + '/' + loanStats.maxPerRank + '</strong> 次）' +
+      '</div>' +
+      '<div class="district-stock-row">' +
+        '<span>存款：' + escapeHtml(formatCurrency(depositStats.balance)) + '</span>' +
+        '<span>持股：' + escapeHtml(formatCurrency(portfolioVal)) + '</span>' +
+        '<span>負債：' + escapeHtml(formatCurrency(totalDebt)) + '</span>' +
+      '</div>' +
+      '<div class="district-actions">' +
+        '<button type="button" class="btn btn-jade btn-sm" data-action="open-bank" data-tab="stocks">📈 五行股市</button>' +
+        '<button type="button" class="btn btn-wood btn-sm" data-action="open-bank" data-tab="deposit">💰 錢莊存款（月息 ' + depRatePct + '%）</button>' +
+        '<button type="button" class="btn btn-sm" data-action="open-bank" data-tab="loans">🏦 錢莊借貸（剩 ' + loanStats.remainingThisRank + '/' + loanStats.maxPerRank + ' 次）</button>' +
+      '</div>';
+    grid.appendChild(bankCard);
+
+    // 8th City Map location: City Hall / Yamen (廣南東道九龍司衙門 — 懸賞通緝榜)
     const yLimits = getClassLimits(state.restClass);
     const wbMap = ensureWantedBoard();
     const readyBounties = getClaimableBounties();
+    const completedBossCount = WANTED_BOUNTIES.filter(function (b) { return (wbMap.bossProgress[b.bossId] || 0) >= 100; }).length;
     const yamenCard = document.createElement('div');
     yamenCard.className = 'district-card yamen-card unlocked' + (readyBounties.length > 0 ? ' active-festival' : '');
     yamenCard.innerHTML =
       '<div class="district-top">' +
-        '<div class="district-title"><span>⚖️</span><span>開封衙門</span></div>' +
+        '<div class="district-title"><span>⚖️</span><span>廣南東道九龍司衙門</span></div>' +
         '<span class="rank-badge ' + (readyBounties.length > 0 ? 'rank-SS' : 'rank-A') + '">' + (readyBounties.length > 0 ? '有賞可領' : '官府') + '</span>' +
       '</div>' +
       '<div class="district-meta">' +
-        '查看討伐進度<strong>「懸賞通緝榜」</strong>領取賞金與永久裝潢升級！<br/>' +
+        '每位要犯進度達 <strong>100%</strong> 且茶樓達標等級即可領賞！<br/>' +
         '（聘請廚師與跑堂請前往「官牙十三行」）' +
       '</div>' +
       '<div class="district-stock-row">' +
-        '<span>通緝榜：<b>' + wbMap.progressPct + '%</b>' + (readyBounties.length > 0 ? ' <b style="color:var(--crimson);">🎁 可領 ' + readyBounties.length + ' 項</b>' : '') + '</span>' +
-        '<span>累計討伐勝場：<b>' + wbMap.battlesWon + '</b> 場</span>' +
+        '<span>滿百要犯：<b>' + completedBossCount + ' / ' + WANTED_BOUNTIES.length + ' 名</b>' + (readyBounties.length > 0 ? ' <b style="color:var(--crimson);">🎁 可領 ' + readyBounties.length + ' 項</b>' : '') + '</span>' +
+        '<span>累計勝場：<b>' + wbMap.battlesWon + '</b> 場</span>' +
       '</div>' +
       '<div class="district-actions">' +
-        '<button type="button" class="btn btn-sm" data-action="open-yamen-wanted">進入衙門（懸賞通緝榜 ' + wbMap.progressPct + '%' + (readyBounties.length > 0 ? ' · 可領' + readyBounties.length : '') + '）</button>' +
+        '<button type="button" class="btn btn-sm" data-action="open-yamen-wanted">進入衙門（懸賞通緝榜 ' + completedBossCount + '/' + WANTED_BOUNTIES.length + (readyBounties.length > 0 ? ' · 可領' + readyBounties.length : '') + '）</button>' +
       '</div>';
     grid.appendChild(yamenCard);
 
@@ -462,7 +506,7 @@
         '<span class="rank-badge rank-B">牙行</span>' +
       '</div>' +
       '<div class="district-meta">' +
-        '京師官辦人牙總行！每月限量引薦 <strong>' + GUILD_MONTHLY_CANDIDATES + ' 位</strong>候選，<br/>' +
+        '九龍城官辦人牙總行！每月限量引薦 <strong>' + GUILD_MONTHLY_CANDIDATES + ' 位</strong>候選，<br/>' +
         '可「<strong>延攬官奴</strong>」聘跑堂，或「<strong>僱傭罪囚</strong>」保釋大廚！' +
       '</div>' +
       '<div class="district-stock-row">' +
@@ -475,32 +519,45 @@
       '</div>';
     grid.appendChild(guildCard);
 
-    // 8th City Map location: Peony Pavilion / 怡紅院 (中秋節盛會 at 立秋)
-    const fs = window.TeahouseFestival ? window.TeahouseFestival.getStats() : { active: isMidAutumnFestival(state.month), monthsUntil: 0, riddlesDone: false, poetryDone: false, ssChefHired: false, ssWaiterHired: false };
-    const canClaimSS = (fs.riddlesDone && !fs.ssChefHired) || (fs.poetryDone && !fs.ssWaiterHired);
+    // 8th City Map location: Peony Pavilion / 怡紅院 (SS 傳奇專屬招募池 · 中秋節盛會 at 立秋)
+    const fs = window.TeahouseFestival
+      ? window.TeahouseFestival.getStats()
+      : {
+          active: isMidAutumnFestival(state.month),
+          monthsUntil: 0,
+          riddleTickets: 0,
+          poetryTickets: 0,
+          hiredChefs: 0,
+          totalChefs: FESTIVAL_SS_CHEFS.length,
+          hiredWaiters: 0,
+          totalWaiters: FESTIVAL_SS_WAITERS.length,
+          canClaimChef: false,
+          canClaimWaiter: false
+        };
+    const canClaimSS = Boolean(fs.canClaimChef || fs.canClaimWaiter || (fs.riddleTickets > 0 && fs.hiredChefs < fs.totalChefs) || (fs.poetryTickets > 0 && fs.hiredWaiters < fs.totalWaiters));
     const festCard = document.createElement('div');
     festCard.className = 'district-card festival-card' + (fs.active ? ' active-festival unlocked' : ' offseason');
     festCard.innerHTML =
       '<div class="district-top">' +
         '<div class="district-title"><span>🏮</span><span>怡紅院</span></div>' +
-        '<span class="rank-badge rank-SS">' + (fs.active ? '中秋節' : '節慶') + '</span>' +
+        '<span class="rank-badge rank-SS">' + (fs.active ? '中秋節' : 'SS 專池') + '</span>' +
       '</div>' +
       '<div class="district-meta">' +
         (fs.active
-          ? '<strong>立秋 · 中秋節盛會已開鑼！</strong><br/>完成 5 題燈謎聘 SS 廚師、5 題對詩聘 SS 跑堂！'
-          : '每逢「<b>立秋</b>」舉辦中秋節盛會（尚餘 ' + fs.monthsUntil + ' 個月）') +
+          ? '<strong>立秋 · 中秋節盛會已開鑼！</strong><br/>全數 SS 潛力人物均僅出現於此，燈謎／對詩贏取聘書！'
+          : '全數 SS 潛力人物專屬招募池；每逢「<b>立秋</b>」開鑼（尚餘 ' + fs.monthsUntil + ' 個月）') +
       '</div>' +
       '<div class="district-stock-row">' +
-        '<span>燈謎：' + (fs.riddlesDone ? '✔已通關' : '未完成') + '</span>' +
-        '<span>對詩：' + (fs.poetryDone ? '✔已通關' : '未完成') + '</span>' +
+        '<span>SS 廚師：' + fs.hiredChefs + '/' + fs.totalChefs + '（聘書 ' + fs.riddleTickets + '）</span>' +
+        '<span>SS 跑堂：' + fs.hiredWaiters + '/' + fs.totalWaiters + '（聘書 ' + fs.poetryTickets + '）</span>' +
       '</div>' +
       '<div class="district-actions">' +
         (fs.active
-          ? '<button type="button" class="btn btn-sm" data-action="open-festival" data-mode="riddle">燈謎 (5題→SS廚)</button>' +
-            '<button type="button" class="btn btn-jade btn-sm" data-action="open-festival" data-mode="poetry">對詩 (5題→SS堂)</button>' +
-            '<button type="button" class="btn btn-wood btn-sm" data-action="open-festival" data-mode="hub">進入怡紅院</button>'
+          ? '<button type="button" class="btn btn-sm" data-action="open-festival" data-mode="riddle">燈謎 (5題→聘書)</button>' +
+            '<button type="button" class="btn btn-jade btn-sm" data-action="open-festival" data-mode="poetry">對詩 (5題→聘書)</button>' +
+            '<button type="button" class="btn btn-wood btn-sm" data-action="open-festival" data-mode="hub">SS 名冊</button>'
           : '<button type="button" class="btn btn-wood btn-sm" data-action="open-festival" data-mode="hub">' +
-              (canClaimSS ? '領聘已解鎖 SS 夥伴' : '查看怡紅院') +
+              (canClaimSS ? '憑聘書延攬 SS 夥伴' : '查看 SS 名冊') +
             '</button>') +
       '</div>';
     grid.appendChild(festCard);
@@ -546,7 +603,7 @@
     }).join('');
     return (
       '<div class="newspaper">' +
-        '<div class="news-masthead">客棧風雲報 · ' + formatChineseMonth(state.month, true) + '號</div>' +
+        '<div class="news-masthead">茶樓風雲報 · ' + formatChineseMonth(state.month, true) + '號</div>' +
         '<div class="news-headline">' + escapeHtml(state.trends.headline) + '</div>' +
         '<p class="news-subline">' + escapeHtml(subline) + '</p>' +
         '<div class="trend-pills">' +
@@ -939,7 +996,7 @@
                     '<div class="stat-grid">' +
                       (s.unlocked
                         ? '單價 ' + s.unitCost + ' 文/份 ｜ 訂購 +' + s.qty + ' 份記帳 ' + formatNum(s.unitCost * s.qty) + ' 銅錢 ｜ 目前 ' + curQty + '/' + maxStock + ' 份'
-                        : '🔒 請先至「城鎮地圖」完成事件解鎖') +
+                        : '🔒 請先至「九龍城」完成事件解鎖') +
                       (sp
                         ? ' ｜ 香料工坊：每小時 +' + sp.level + ' 份 ｜ 本級增香 ' + sp.usedThisRank + '/' + sp.maxPerRank + ' 次'
                         : '') +
@@ -1064,6 +1121,20 @@
                 '</div>'
               );
             }).join('') +
+            (state.wantedBoard && state.wantedBoard.imperialPlaque
+              ? '<div class="list-item">' +
+                  '<div>' +
+                    '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                      '<span class="rank-badge rank-SS">御賜</span>' +
+                      '<strong>御賜金龍匾額</strong>' +
+                      '<span class="decor-upgraded-badge">★ 衙門永久升級</span>' +
+                      '<span class="inv-status-pill ok">★ 永久陳設</span>' +
+                    '</div>' +
+                    '<div class="stat-grid">環境值 +22 ｜ 邊關平亂懸賞獲頒，懸於大堂正中招牌！</div>' +
+                  '</div>' +
+                  '<div class="list-actions"><span style="color:#b45309;font-weight:800;font-size:12px;">永久懸掛中</span></div>' +
+                '</div>'
+              : '') +
           '</div>' +
         '</div>' +
         '<div class="overview-quick-bar">' +
@@ -1123,6 +1194,20 @@
                 '</div>'
               );
             }).join('') +
+            (state.wantedBoard && state.wantedBoard.imperialPlaque
+              ? '<div class="list-item">' +
+                  '<div>' +
+                    '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                      '<span class="rank-badge rank-SS">御賜</span>' +
+                      '<strong>御賜金龍匾額</strong>' +
+                      '<span class="decor-upgraded-badge">★ 衙門永久升級</span>' +
+                      '<span class="inv-status-pill ok">★ 永久陳設</span>' +
+                    '</div>' +
+                    '<div class="stat-grid">環境值 +22 ｜ 邊關平亂懸賞獲頒，懸於大堂正中招牌！</div>' +
+                  '</div>' +
+                  '<div class="list-actions"><span style="color:#b45309;font-weight:800;font-size:12px;">永久懸掛中</span></div>' +
+                '</div>'
+              : '') +
           '</div>' +
         '</div>' +
         '<div class="overview-quick-bar">' +
@@ -1194,6 +1279,20 @@
                 '</div>'
               );
             }).join('') +
+            (state.wantedBoard && state.wantedBoard.imperialPlaque
+              ? '<div class="list-item">' +
+                  '<div>' +
+                    '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                      '<span class="rank-badge rank-SS">御賜</span>' +
+                      '<strong>御賜金龍匾額</strong>' +
+                      '<span class="decor-upgraded-badge">★ 衙門永久升級</span>' +
+                      '<span class="inv-status-pill ok">★ 永久陳設</span>' +
+                    '</div>' +
+                    '<div class="stat-grid">環境值 +22 ｜ 邊關平亂懸賞獲頒，懸於大堂正中招牌！</div>' +
+                  '</div>' +
+                  '<div class="list-actions"><span style="color:#b45309;font-weight:800;font-size:12px;">永久懸掛中</span></div>' +
+                '</div>'
+              : '') +
           '</div>' +
         '</div>' +
         '<div class="overview-quick-bar">' +
@@ -1250,7 +1349,7 @@
           '<h4>經營進度一覽</h4>' +
           '<div class="ledger-list">' +
             '<div class="ledger-row"><span>食材庫存 / 總庫容</span><strong>' + totalStock + ' / ' + totalCap + ' 份（單項上限 ' + limits.maxStock + '）</strong></div>' +
-            '<div class="ledger-row"><span>錢莊資產（股市 / 借貸）</span><strong>' + (window.TeahouseBank ? (escapeHtml(formatCurrency(window.TeahouseBank.getPortfolioValue())) + ' / 負債 ' + escapeHtml(formatCurrency(window.TeahouseBank.getTotalDebt()))) : '0銅 / 負債 0銅') + '</strong></div>' +
+            '<div class="ledger-row"><span>錢莊資產（存款 / 股市 / 借貸）</span><strong>' + (window.TeahouseBank ? ('存款 ' + escapeHtml(formatCurrency(window.TeahouseBank.getDepositBalance())) + ' / 股市 ' + escapeHtml(formatCurrency(window.TeahouseBank.getPortfolioValue())) + ' / 負債 ' + escapeHtml(formatCurrency(window.TeahouseBank.getTotalDebt()))) : '存款 0銅 / 股市 0銅 / 負債 0銅') + '</strong></div>' +
             '<div class="ledger-row"><span>農田開墾進度</span><strong>' + (window.TeahouseFarm ? (window.TeahouseFarm.getStats().unlockedCount + ' / ' + window.TeahouseFarm.getStats().total + ' 格（每小時 +' + window.TeahouseFarm.getStats().unlockedCount + ' 瓜菜）') : '0 / 36 格') + '</strong></div>' +
             '<div class="ledger-row"><span>魚塘海鮮產能</span><strong>' + (window.TeahouseFishPool ? ('每小時 +' + window.TeahouseFishPool.getStats().hourlyRate + ' 份（本級 ' + window.TeahouseFishPool.getStats().clearedThisRank + '/5 處）') : '每小時 +0 份') + '</strong></div>' +
             '<div class="ledger-row"><span>香料工坊產能</span><strong>' + (window.TeahouseTetris ? ('每小時 +' + window.TeahouseTetris.getSpiceStats().level + ' 份（完成 ' + window.TeahouseTetris.getSpiceStats().level + ' 次俄羅斯方塊增香）') : '每小時 +0 份') + '</strong></div>' +
@@ -1361,6 +1460,7 @@
         window.TeahouseBank.open('stocks', {
           onUpdate: function () {
             renderHUD();
+            renderCityMap();
             saveGame();
           }
         });
@@ -1439,7 +1539,7 @@
                 : (ch.tag === 'starter'
                   ? '<span class="inv-status-pill low">初始夥伴</span>'
                   : (ch.tag === 'festival'
-                    ? '<span class="inv-status-pill full">中秋限定</span>'
+                    ? '<span class="inv-status-pill full">怡紅院 SS 限定</span>'
                     : '<span class="inv-status-pill empty">待延攬</span>'));
               return (
                 '<div class="list-item">' +
@@ -1461,7 +1561,7 @@
             }).join('') +
           '</div>' +
           '<div class="overview-quick-bar">' +
-            '<span style="font-size:12px;color:var(--ink-muted);">官牙十三行每月隨機引薦 ' + GUILD_MONTHLY_CANDIDATES + ' 位候選人；中秋限定角色請於立秋至「怡紅院」解鎖。</span>' +
+            '<span style="font-size:12px;color:var(--ink-muted);">官牙十三行每月隨機引薦 ' + GUILD_MONTHLY_CANDIDATES + ' 位（F～S 潛力）候選人；全數 SS 潛力人物僅出現於九龍城「怡紅院」。</span>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉圖鑑</button>' +
           '</div>';
       } else if (guildTab === 'chefs') {
@@ -1478,7 +1578,7 @@
             '<div class="upgrade-stat"><span>本月候選 / 總待募</span><strong>' + availInOfferChefs + ' / ' + offerChefs.length + ' 位（總餘 ' + totalAvailChefs + ' 位）</strong></div>' +
           '</div>' +
           '<div style="font-size:12px;color:var(--ink-muted);line-height:1.5;">' +
-            '本月（<b>' + escapeHtml(monthLabel) + '</b>）官牙十三行限量引薦 <b>' + GUILD_MONTHLY_CANDIDATES + ' 位</b>罪囚大廚候選，每月月初自動換新！' +
+            '本月（<b>' + escapeHtml(monthLabel) + '</b>）官牙十三行限量引薦 <b>' + GUILD_MONTHLY_CANDIDATES + ' 位</b>罪囚大廚候選（F～S 潛力），每月月初自動換新！全數 SS 潛力人物僅出現於「怡紅院」。' +
           '</div>' +
           '<div class="row-list">' +
             (offerChefs.length
@@ -1531,7 +1631,7 @@
             '<div class="upgrade-stat"><span>本月候選 / 總待募</span><strong>' + availInOfferWaiters + ' / ' + offerWaiters.length + ' 位（總餘 ' + totalAvailWaiters + ' 位）</strong></div>' +
           '</div>' +
           '<div style="font-size:12px;color:var(--ink-muted);line-height:1.5;">' +
-            '本月（<b>' + escapeHtml(monthLabel) + '</b>）官牙十三行限量引薦 <b>' + GUILD_MONTHLY_CANDIDATES + ' 位</b>官奴跑堂候選，每月月初自動換新！' +
+            '本月（<b>' + escapeHtml(monthLabel) + '</b>）官牙十三行限量引薦 <b>' + GUILD_MONTHLY_CANDIDATES + ' 位</b>官奴跑堂候選（F～S 潛力），每月月初自動換新！全數 SS 潛力人物僅出現於「怡紅院」。' +
           '</div>' +
           '<div class="row-list">' +
             (offerWaiters.length
@@ -1574,48 +1674,58 @@
     } else if (type === 'yamen') {
       const wb = ensureWantedBoard();
       const readyBounties = getClaimableBounties();
-      titleEl.textContent = '開封衙門 — 懸賞通緝榜';
+      const completedBossCount = WANTED_BOUNTIES.filter(function (b) { return (wb.bossProgress[b.bossId] || 0) >= 100; }).length;
+      titleEl.textContent = '廣南東道九龍司衙門 — 懸賞通緝榜（各要犯須達 100% 且符茶樓等級）';
       const bountyCardsHtml = WANTED_BOUNTIES.map(function (b) {
+        const s = state.suppliers[b.bossId];
+        const bossName = s ? s.boss : b.bossId;
+        const district = s ? s.district : '';
+        const ptsPerWin = WANTED_BOSS_POINTS[b.bossId] || 20;
+        const defeats = wb.defeats[b.bossId] || 0;
+        const bossPct = wb.bossProgress[b.bossId] || 0;
         const claimed = wb.claimedIds.indexOf(b.id) !== -1;
-        const ready = !claimed && wb.progressPct >= b.threshold;
-        const targetDecor = state.decorations.find(function (d) { return d.id === b.decoId; });
-        const baseName = targetDecor ? targetDecor.name : b.decoId;
+        const rankMet = isWantedRankMet(b, state.restClass);
+        const ready = !claimed && bossPct >= 100 && rankMet;
+        const needRankOnly = !claimed && bossPct >= 100 && !rankMet;
+        const dynCash = getWantedBountyCash(b, state.restClass);
+        const targetDecor = b.decoId === 'plaque' ? null : state.decorations.find(function (d) { return d.id === b.decoId; });
+        const upgradeDesc = b.decoId === 'plaque'
+          ? '永久獲頒「<b>' + escapeHtml(b.upgradeName) + '</b>」（環境 +' + b.ambienceBonus + ' ／ 評分 +' + b.scoreBonus + '）'
+          : '<b>' + escapeHtml(targetDecor ? targetDecor.name : b.decoId) + ' ➔ ' + escapeHtml(b.upgradeName) + '</b>（環境 +' + b.ambienceBonus + ' ／ 評分 +' + b.scoreBonus + '）';
+
+        let pillCls = 'empty';
+        let pillTxt = '進度 ' + bossPct + '% / 100%';
+        if (claimed) { pillCls = 'ok'; pillTxt = '✔ 已領取'; }
+        else if (ready) { pillCls = 'full'; pillTxt = '🎁 可領取懸賞'; }
+        else if (needRankOnly) { pillCls = 'low'; pillTxt = '待升至 ' + b.reqRank + ' 級'; }
+
+        let actionHtml = '';
+        if (claimed) {
+          actionHtml = '<span style="color:var(--jade);font-weight:800;font-size:12px;">已頒發賞銀與永久升級</span>';
+        } else if (ready) {
+          actionHtml = '<button type="button" class="btn btn-jade btn-sm" data-action="yamen-claim-bounty" data-id="' + escapeHtml(b.id) + '">領取懸賞（' + escapeHtml(formatCurrency(dynCash)) + '）</button>';
+        } else if (needRankOnly) {
+          actionHtml = '<button type="button" class="btn btn-wood btn-sm" disabled>需茶樓達 ' + escapeHtml(b.reqRank) + ' 級領賞</button>';
+        } else {
+          actionHtml = '<button type="button" class="btn btn-wood btn-sm" disabled>尚差 ' + (100 - bossPct) + '%（約 ' + Math.ceil((100 - bossPct) / ptsPerWin) + ' 勝）</button>';
+        }
+
         return (
           '<div class="wanted-bounty-card' + (claimed ? ' claimed' : (ready ? ' ready' : '')) + '">' +
             '<div class="wanted-bounty-head">' +
               '<div class="wanted-bounty-title">' +
-                '<span class="rank-badge ' + (b.threshold >= 100 ? 'rank-SS' : b.threshold >= 75 ? 'rank-S' : b.threshold >= 50 ? 'rank-B' : 'rank-D') + '">' + b.threshold + '%</span>' +
-                '<strong>' + escapeHtml(b.tierLabel) + '</strong>' +
-                '<span class="inv-status-pill ' + (claimed ? 'ok' : (ready ? 'full' : 'empty')) + '">' +
-                  (claimed ? '✔ 已領取' : (ready ? '🎁 可領取懸賞' : '未達 ' + b.threshold + '%')) +
-                '</span>' +
+                '<span class="rank-badge rank-' + escapeHtml(b.reqRank) + '">需 ' + escapeHtml(b.reqRank) + ' 級</span>' +
+                '<strong>' + escapeHtml(b.tierLabel) + ' — ' + escapeHtml(bossName) + '</strong>' +
+                '<span style="font-size:11px;color:var(--ink-muted);">（' + escapeHtml(district) + ' · 每勝 +' + ptsPerWin + '% · 已討伐 ' + defeats + ' 次）</span>' +
+                '<span class="inv-status-pill ' + pillCls + '">' + escapeHtml(pillTxt) + '</span>' +
               '</div>' +
-              '<div class="list-actions">' +
-                (claimed
-                  ? '<span style="color:var(--jade);font-weight:800;font-size:12px;">已頒發賞銀與升級</span>'
-                  : (ready
-                    ? '<button type="button" class="btn btn-jade btn-sm" data-action="yamen-claim-bounty" data-id="' + escapeHtml(b.id) + '">領取懸賞（' + escapeHtml(formatCurrency(b.moneyAward)) + ' + 永久升級）</button>'
-                    : '<button type="button" class="btn btn-wood btn-sm" disabled>尚差 ' + (b.threshold - wb.progressPct) + '%</button>')) +
-              '</div>' +
+              '<div class="list-actions">' + actionHtml + '</div>' +
             '</div>' +
+            '<div class="equip-meter"><div class="equip-meter-fill' + (bossPct >= 100 ? ' maxed' : '') + '" style="width:' + bossPct + '%"></div></div>' +
             '<div class="wanted-bounty-rewards">' +
-              '<span>💰 賞銀：<b>' + escapeHtml(formatCurrency(b.moneyAward)) + '</b></span>' +
-              '<span>🏮 永久裝潢升級：<b>' + escapeHtml(baseName) + ' ➔ ' + escapeHtml(b.upgradeName) + '</b>（環境 +' + b.ambienceBonus + ' ／ 評分 +' + b.scoreBonus + '）</span>' +
+              '<span>💰 賞銀（依目前 <b>' + escapeHtml(state.restClass) + '</b> 級核算）：<b>' + escapeHtml(formatCurrency(dynCash)) + '</b></span>' +
+              '<span>🏮 永久裝潢升級：' + upgradeDesc + '</span>' +
             '</div>' +
-          '</div>'
-        );
-      }).join('');
-
-      const bossChipsHtml = ING_KEYS.map(function (k) {
-        const s = state.suppliers[k];
-        if (!s) return '';
-        const pts = WANTED_BOSS_POINTS[k] || 10;
-        const cnt = wb.defeats[k] || 0;
-        return (
-          '<div class="wanted-boss-chip">' +
-            '<div class="wanted-boss-top"><strong>' + escapeHtml(s.boss) + '</strong><span class="rank-badge rank-' + escapeHtml(s.rank) + ' rank-badge-sm">' + escapeHtml(s.rank) + '</span></div>' +
-            '<div class="wanted-boss-sub">' + escapeHtml(s.district) + ' · 每勝 +' + pts + '%</div>' +
-            '<div class="wanted-boss-count">已討伐 <b>' + cnt + '</b> 次</div>' +
           '</div>'
         );
       }).join('');
@@ -1624,32 +1734,20 @@
         renderNoticeMarkup() +
         '<div class="inv-summary-bar">' +
           '<div class="upgrade-stat"><span>累計討伐勝場</span><strong>' + wb.battlesWon + ' 場</strong></div>' +
-          '<div class="upgrade-stat"><span>通緝榜完成進度</span><strong style="color:var(--crimson);">' + wb.progressPct + '% / 100%</strong></div>' +
+          '<div class="upgrade-stat"><span>要犯達 100% 進度</span><strong style="color:var(--crimson);">' + completedBossCount + ' / ' + WANTED_BOUNTIES.length + ' 名</strong></div>' +
           '<div class="upgrade-stat"><span>可領取 / 已領取懸賞</span><strong>' + readyBounties.length + ' 可領 ｜ ' + wb.claimedIds.length + ' / ' + WANTED_BOUNTIES.length + ' 已領</strong></div>' +
         '</div>' +
-        '<div class="panel-box">' +
-          '<h4>通緝榜進度條（每場討伐勝利皆會累積百分比）</h4>' +
-          '<div class="wanted-progress-wrap">' +
-            '<div class="wanted-progress-track">' +
-              '<div class="wanted-progress-fill" style="width:' + wb.progressPct + '%"></div>' +
-              WANTED_BOUNTIES.map(function (b) {
-                return '<span class="wanted-milestone-mark' + (wb.progressPct >= b.threshold ? ' reached' : '') + '" style="left:' + b.threshold + '%">' + b.threshold + '%</span>';
-              }).join('') +
-            '</div>' +
-          '</div>' +
+        '<div style="font-size:12px;color:var(--ink-muted);line-height:1.5;">' +
+          '每名在逃要犯皆須個別討伐達 <b>100%</b>，且茶樓評級須達該懸賞要求，方可領取依<b>目前茶樓等級核算</b>的賞銀與永久裝潢升級！' +
         '</div>' +
         '<div class="panel-box">' +
-          '<h4>朝廷懸賞里程碑（達標即可領取賞金與永久裝潢升級）</h4>' +
+          '<h4>五方要犯通緝進度與懸賞獎勵</h4>' +
           '<div class="row-list">' + bountyCardsHtml + '</div>' +
-        '</div>' +
-        '<div class="panel-box">' +
-          '<h4>五方在逃要犯名錄</h4>' +
-          '<div class="wanted-boss-grid">' + bossChipsHtml + '</div>' +
         '</div>' +
         '<div class="overview-quick-bar">' +
           '<div class="overview-quick-links">' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="waiters">前往外堂查看裝潢</button>' +
-            '<button type="button" class="btn btn-wood btn-sm" data-action="goto-map">返回城鎮地圖討伐</button>' +
+            '<button type="button" class="btn btn-wood btn-sm" data-action="goto-map">返回九龍城討伐</button>' +
           '</div>' +
           '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">離開衙門</button>' +
         '</div>';
@@ -1661,8 +1759,19 @@
       const curWeek = Math.max(1, Math.min(4, Number(state.week) || 1));
       const festStats = window.TeahouseFestival
         ? window.TeahouseFestival.getStats()
-        : { active: isMidAutumnFestival(monthTotal), monthsUntil: (6 - curMonthIdx + 12) % 12, riddlesDone: false, poetryDone: false, ssChefHired: false, ssWaiterHired: false };
-      const canClaimSS = (festStats.riddlesDone && !festStats.ssChefHired) || (festStats.poetryDone && !festStats.ssWaiterHired);
+        : {
+            active: isMidAutumnFestival(monthTotal),
+            monthsUntil: (6 - curMonthIdx + 12) % 12,
+            riddleTickets: 0,
+            poetryTickets: 0,
+            hiredChefs: 0,
+            totalChefs: FESTIVAL_SS_CHEFS.length,
+            hiredWaiters: 0,
+            totalWaiters: FESTIVAL_SS_WAITERS.length,
+            canClaimChef: false,
+            canClaimWaiter: false
+          };
+      const canClaimSS = Boolean(festStats.canClaimChef || festStats.canClaimWaiter);
       const seasonMeta = [
         { key: 'spring', label: '春' },
         { key: 'summer', label: '夏' },
@@ -1670,15 +1779,15 @@
         { key: 'winter', label: '冬' }
       ];
 
-      titleEl.textContent = state.restaurantName + ' — ' + yearLabel + ' 歲時年曆與城鎮節慶';
+      titleEl.textContent = state.restaurantName + ' — ' + yearLabel + ' 歲時年曆與九龍城節慶';
 
       const bannerHtml = festStats.active
         ? '<div class="fest-banner active cal-banner">' +
-            '<span>🏮 <strong>立秋 · 中秋節盛會進行中！</strong> 前往城鎮「怡紅院」完成燈謎與對詩，贏取 SS 級傳奇夥伴！</span>' +
+            '<span>🏮 <strong>立秋 · 中秋節盛會進行中！</strong> 前往九龍城「怡紅院」完成燈謎與對詩，贏取 SS 級傳奇夥伴！</span>' +
             '<button type="button" class="btn btn-sm" data-action="open-festival" data-mode="hub">前往怡紅院參加中秋節</button>' +
           '</div>'
         : '<div class="fest-banner offseason cal-banner">' +
-            '<span>🌙 每逢「<b>立秋</b>」城鎮舉辦 <b>中秋節盛會</b>（怡紅院）。距離下次中秋節尚餘 <b>' + festStats.monthsUntil + '</b> 個月。</span>' +
+            '<span>🌙 每逢「<b>立秋</b>」九龍城舉辦 <b>中秋節盛會</b>（怡紅院）。距離下次中秋節尚餘 <b>' + festStats.monthsUntil + '</b> 個月。</span>' +
             (canClaimSS
               ? '<button type="button" class="btn btn-jade btn-sm" data-action="open-festival" data-mode="hub">領聘已解鎖 SS 夥伴</button>'
               : '') +
@@ -1745,14 +1854,14 @@
                 '<span>' + escapeHtml(f.icon) + '</span>' +
                 '<strong>' + escapeHtml(f.name) + '</strong>' +
                 '<span class="rank-badge rank-SS rank-badge-sm">' + escapeHtml(f.monthName) + ' · 第' + toChineseNumber(f.monthIndex + 1) + '月</span>' +
-                '<span class="cal-festival-loc">地點：城鎮地圖 · ' + escapeHtml(f.location) + '</span>' +
+                '<span class="cal-festival-loc">地點：九龍城 · ' + escapeHtml(f.location) + '</span>' +
               '</div>' +
               '<button type="button" class="' + btnCls + '" data-action="' + escapeHtml(f.action) + '" data-mode="' + escapeHtml(f.actionMode) + '">' + escapeHtml(btnLabel) + '</button>' +
             '</div>' +
             '<div class="cal-festival-desc">' + escapeHtml(f.summary) + '</div>' +
             '<div class="cal-festival-progress">' +
-              '<span class="inv-status-pill ' + (festStats.riddlesDone ? 'ok' : 'low') + '">猜燈謎：' + (festStats.riddlesDone ? '✔ 已通關（SS 廚師）' : '未完成') + '</span>' +
-              '<span class="inv-status-pill ' + (festStats.poetryDone ? 'ok' : 'low') + '">對詩雅集：' + (festStats.poetryDone ? '✔ 已通關（SS 跑堂）' : '未完成') + '</span>' +
+              '<span class="inv-status-pill ' + (festStats.hiredChefs >= festStats.totalChefs || festStats.riddleTickets > 0 ? 'ok' : 'low') + '">SS 廚師：' + festStats.hiredChefs + '/' + festStats.totalChefs + '（聘書 ' + festStats.riddleTickets + ' 張）</span>' +
+              '<span class="inv-status-pill ' + (festStats.hiredWaiters >= festStats.totalWaiters || festStats.poetryTickets > 0 ? 'ok' : 'low') + '">SS 跑堂：' + festStats.hiredWaiters + '/' + festStats.totalWaiters + '（聘書 ' + festStats.poetryTickets + ' 張）</span>' +
             '</div>' +
           '</div>'
         );
@@ -1762,7 +1871,7 @@
         '<div class="inv-summary-bar">' +
           '<div class="upgrade-stat"><span>目前時辰</span><strong>' + escapeHtml(yearLabel + ' ' + CN_MONTHS[curMonthIdx] + ' · ' + CN_WEEKS[curWeek - 1]) + '</strong></div>' +
           '<div class="upgrade-stat"><span>年度進度</span><strong>' + (curMonthIdx + 1) + ' / 12 個月</strong></div>' +
-          '<div class="upgrade-stat"><span>下次城鎮節慶</span><strong style="color:' + (festStats.active ? 'var(--crimson)' : 'var(--wood-dark)') + ';">' +
+          '<div class="upgrade-stat"><span>下次九龍城節慶</span><strong style="color:' + (festStats.active ? 'var(--crimson)' : 'var(--wood-dark)') + ';">' +
             (festStats.active ? '🏮 中秋節進行中！' : ('立秋 · 中秋節（尚餘 ' + festStats.monthsUntil + ' 個月）')) +
           '</strong></div>' +
         '</div>' +
@@ -1772,14 +1881,14 @@
           '<div class="cal-year-grid">' + monthCardsHtml + '</div>' +
         '</div>' +
         '<div class="panel-box">' +
-          '<h4>城鎮年度節慶活動</h4>' +
+          '<h4>九龍城年度節慶活動</h4>' +
           '<div class="row-list">' + festCardsHtml + '</div>' +
         '</div>' +
         '<div class="overview-quick-bar">' +
-          '<span style="font-size:12px;color:var(--ink-muted);">每逢第四週結束自動進行月底結算、發布《客棧風雲報》並連動股市行情。</span>' +
+          '<span style="font-size:12px;color:var(--ink-muted);">每逢第四週結束自動進行月底結算、發布《茶樓風雲報》並連動股市行情。</span>' +
           '<div class="overview-quick-links">' +
-            '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="newspaper">查看客棧風雲報</button>' +
-            '<button type="button" class="btn btn-wood btn-sm" data-action="goto-map">前往城鎮地圖</button>' +
+            '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="newspaper">查看茶樓風雲報</button>' +
+            '<button type="button" class="btn btn-wood btn-sm" data-action="goto-map">前往九龍城</button>' +
             '<button type="button" class="btn btn-jade btn-sm" data-action="close-modal">關閉</button>' +
           '</div>' +
         '</div>';
@@ -1817,7 +1926,7 @@
         '</div>';
     } else if (type === 'newspaper') {
       const adStats = window.TeahousePacman ? window.TeahousePacman.getAdStats() : null;
-      titleEl.textContent = state.restaurantName + ' — 客棧風雲報';
+      titleEl.textContent = state.restaurantName + ' — 茶樓風雲報';
       body.innerHTML =
         renderNoticeMarkup() +
         renderNewspaperMarkup() +
@@ -1994,32 +2103,54 @@
   function claimWantedBounty(bountyId) {
     const wb = ensureWantedBoard();
     const b = WANTED_BOUNTIES.find(function (x) { return x.id === bountyId; });
-    if (!b || wb.progressPct < b.threshold || wb.claimedIds.indexOf(b.id) !== -1) return;
+    if (!b || wb.claimedIds.indexOf(b.id) !== -1) return;
 
-    wb.claimedIds.push(b.id);
-    state.money += b.moneyAward;
-    state.monthlyRevenue = (Number(state.monthlyRevenue) || 0) + b.moneyAward;
-
-    const decor = state.decorations.find(function (d) { return d.id === b.decoId; });
-    let installedBase = false;
-    if (decor) {
-      if (!decor.bought) {
-        decor.bought = true;
-        state.ambience += decor.ambience;
-        installedBase = true;
-      }
-      decor.upgraded = true;
-      decor.upgradeName = b.upgradeName;
-      decor.upgradeAmbience = b.ambienceBonus;
+    const bossPct = wb.bossProgress[b.bossId] || 0;
+    if (bossPct < 100) {
+      modalNotice = { text: '該要犯通緝進度尚未達 100%（目前 ' + bossPct + '%）！', kind: 'warn' };
+      openModal('yamen', true);
+      return;
     }
-    state.ambience += b.ambienceBonus;
+    if (!isWantedRankMet(b, state.restClass)) {
+      modalNotice = { text: '茶樓等級未達標！領取「' + b.tierLabel + '」須茶樓達 ' + b.reqRank + ' 級。', kind: 'warn' };
+      openModal('yamen', true);
+      return;
+    }
+
+    const cashAward = getWantedBountyCash(b, state.restClass);
+    wb.claimedIds.push(b.id);
+    state.money += cashAward;
+    state.monthlyRevenue = (Number(state.monthlyRevenue) || 0) + cashAward;
+
+    let decoMsg = '';
+    if (b.decoId === 'plaque') {
+      wb.imperialPlaque = true;
+      state.ambience += b.ambienceBonus;
+      decoMsg = '永久獲頒「' + b.upgradeName + '」（環境值 +' + b.ambienceBonus + '、評分 +' + b.scoreBonus + '）';
+    } else {
+      const decor = state.decorations.find(function (d) { return d.id === b.decoId; });
+      let installedBase = false;
+      if (decor) {
+        if (!decor.bought) {
+          decor.bought = true;
+          state.ambience += decor.ambience;
+          installedBase = true;
+        }
+        decor.upgraded = true;
+        decor.upgradeName = b.upgradeName;
+        decor.upgradeAmbience = b.ambienceBonus;
+      }
+      state.ambience += b.ambienceBonus;
+      decoMsg = '將「' + (decor ? decor.name : '') + '」永久升級為「' + b.upgradeName + '」（環境值 +' + (b.ambienceBonus + (installedBase && decor ? decor.ambience : 0)) + '、評分 +' + b.scoreBonus + '）';
+    }
+
     const cap = CLASS_SCORE_CAP[state.restClass] || 100;
     state.score = Math.min(cap, state.score + b.scoreBonus);
 
-    const msg = '領取「' + b.tierLabel + '」成功！獲賞銀 ' + formatCurrency(b.moneyAward) + '，並將「' + (decor ? decor.name : '') + '」永久升級為「' + b.upgradeName + '」（環境值 +' + (b.ambienceBonus + (installedBase && decor ? decor.ambience : 0)) + '、評分 +' + b.scoreBonus + '）！';
+    const msg = '領取「' + b.tierLabel + '」成功！依 ' + state.restClass + ' 級茶樓獲賞銀 ' + formatCurrency(cashAward) + '，並' + decoMsg + '！';
     addLog(msg);
     modalNotice = { text: msg, kind: 'ok' };
-    spawnFloatingBubble('領賞 +' + formatCurrency(b.moneyAward) + '！', 0.5, 0.36, 'coin');
+    spawnFloatingBubble('領賞 +' + formatCurrency(cashAward) + '！', 0.5, 0.36, 'coin');
     renderCityMap();
     renderHUD();
     saveGame();
@@ -2152,11 +2283,13 @@
     const prof = getStaffProfile(removed);
     const key = removed.profileKey || removed.name;
     let poolLabel = '官牙十三行';
-    if (isChef && key === '盧俊義' && state.festival) {
-      state.festival.ssChefHired = false;
+    const isFestChef = isChef && FESTIVAL_SS_CHEFS.some(function (x) { return x.name === key; });
+    const isFestWaiter = !isChef && FESTIVAL_SS_WAITERS.some(function (x) { return x.name === key; });
+    if (isFestChef) {
+      if (state.festival) state.festival.ssChefHired = false;
       poolLabel = '怡紅院';
-    } else if (!isChef && key === '賈元春' && state.festival) {
-      state.festival.ssWaiterHired = false;
+    } else if (isFestWaiter) {
+      if (state.festival) state.festival.ssWaiterHired = false;
       poolLabel = '怡紅院';
     }
 
@@ -2402,10 +2535,11 @@
     const rent = CLASS_RENT[state.restClass];
     const suppBill = state.pendingSupplierBill;
     const loanInterest = window.TeahouseBank ? window.TeahouseBank.calcMonthlyLoanInterest() : 0;
+    const depositInterest = window.TeahouseBank ? window.TeahouseBank.applyMonthlyDepositInterest() : 0;
     const totalExpense = salaryTotal + rent + suppBill + loanInterest;
     const income = Number(state.monthlyRevenue) || 0;
     const dishesSold = Number(state.monthlyDishesSold) || 0;
-    const netProfit = income - totalExpense;
+    const netProfit = income + depositInterest - totalExpense;
 
     state.money -= totalExpense;
     state.pendingSupplierBill = 0;
@@ -2444,28 +2578,29 @@
     ensureMonthlyGuildOffer();
     const isNowMidAutumn = isMidAutumnFestival(state.month);
     if (isNowMidAutumn) {
-      addLog('🏮 立秋已至！城鎮舉辦「中秋節」盛會，快至城鎮地圖「怡紅院」挑戰燈謎與對詩，贏取 SS 級傳奇夥伴！');
+      addLog('🏮 立秋已至！九龍城舉辦「中秋節」盛會，快至九龍城「怡紅院」挑戰燈謎與對詩，贏取 SS 級傳奇夥伴！');
     }
     if (window.TeahouseBank) window.TeahouseBank.tickMarket(true);
     const hotSupName = (state.suppliers[hot] && state.suppliers[hot].name) || ING_LABELS[hot];
     const coldSupName = (state.suppliers[cold] && state.suppliers[cold].name) || ING_LABELS[cold];
-    addLog(formatChineseMonth(settledMonth, true) + '底結算：營收 +' + formatNum(income) + '，支出 -' + formatNum(totalExpense) + '（薪資' + salaryTotal + '／租金' + rent + '／供應商' + suppBill + (loanInterest > 0 ? '／借貸利息' + loanInterest : '') + '），淨利 ' + (netProfit >= 0 ? '+' : '') + formatNum(netProfit) + '。股市隨報紙波動：' + hotSupName + '領漲、' + coldSupName + '走跌；官牙十三行本月候選名冊已換新。');
+    addLog(formatChineseMonth(settledMonth, true) + '底結算：營收 +' + formatNum(income) + (depositInterest > 0 ? '，存款月息 +' + formatNum(depositInterest) : '') + '，支出 -' + formatNum(totalExpense) + '（薪資' + salaryTotal + '／租金' + rent + '／供應商' + suppBill + (loanInterest > 0 ? '／借貸利息' + loanInterest : '') + '），淨利 ' + (netProfit >= 0 ? '+' : '') + formatNum(netProfit) + '。股市隨報紙波動：' + hotSupName + '領漲、' + coldSupName + '走跌；官牙十三行本月候選名冊已換新。');
 
     const festBannerHtml = isNowMidAutumn
-      ? '<div class="fest-banner active">🏮 <strong>立秋已至 · 中秋節盛會開鑼！</strong>快前往「城鎮地圖 → 怡紅院」參加 5 題燈謎與對詩，解鎖 SS 級大廚與跑堂！</div>'
+      ? '<div class="fest-banner active">🏮 <strong>立秋已至 · 中秋節盛會開鑼！</strong>快前往「九龍城 → 怡紅院」參加 5 題燈謎與對詩，解鎖 SS 級大廚與跑堂！</div>'
       : '';
     const deficitHtml = state.money < 0
       ? '<div class="upgrade-warning" style="margin-top:8px;">財富出現赤字（' + escapeHtml(formatCurrency(state.money)) + '），請儘速接客或調整菜單止損！</div>'
       : '';
 
     activeModalType = 'month-end';
-    document.getElementById('modal-title').textContent = state.restaurantName + ' — ' + formatChineseMonth(settledMonth, true) + '底結算與客棧風雲報';
+    document.getElementById('modal-title').textContent = state.restaurantName + ' — ' + formatChineseMonth(settledMonth, true) + '底結算與茶樓風雲報';
     document.getElementById('modal-body').innerHTML =
       festBannerHtml +
       '<div class="panel-box">' +
         '<h4>' + formatChineseMonth(settledMonth, true) + '帳單明細（共售出 ' + dishesSold + ' 份佳餚）</h4>' +
         '<div class="ledger-list">' +
           '<div class="ledger-row"><span>本月堂食與週結營收</span><span class="ledger-amount pos">+' + formatNum(income) + ' 銅錢</span></div>' +
+          (depositInterest > 0 ? '<div class="ledger-row"><span>錢莊存款月息（滾入存款）</span><span class="ledger-amount pos">+' + escapeHtml(formatCurrency(depositInterest)) + '</span></div>' : '') +
           '<div class="ledger-row"><span>廚師薪資（' + state.chefs.length + ' 人，依 F→SS 等級）</span><span class="ledger-amount neg">-' + formatNum(chefSalary) + ' 銅錢</span></div>' +
           '<div class="ledger-row"><span>跑堂薪資（' + state.waiters.length + ' 人，依 F→SS 等級）</span><span class="ledger-amount neg">-' + formatNum(waiterSalary) + ' 銅錢</span></div>' +
           '<div class="ledger-row"><span>茶樓租金（' + escapeHtml(state.restClass) + ' 級）</span><span class="ledger-amount neg">-' + formatNum(rent) + ' 銅錢</span></div>' +
@@ -2717,7 +2852,7 @@
       if (mapBtn) {
         mapBtn.classList.remove('is-active');
         const labelEl = mapBtn.querySelector('.hud-icon-label');
-        if (labelEl) labelEl.textContent = '城鎮地圖';
+        if (labelEl) labelEl.textContent = '九龍城';
       }
     }
 
@@ -2741,7 +2876,7 @@
       if (mapBtn) {
         mapBtn.classList.remove('is-active');
         const labelEl = mapBtn.querySelector('.hud-icon-label');
-        if (labelEl) labelEl.textContent = '城鎮地圖';
+        if (labelEl) labelEl.textContent = '九龍城';
       }
     }
     if (window.TeahouseFloor) window.TeahouseFloor.closeOrderSlip();
@@ -2978,6 +3113,17 @@
       }
     } else if (action && action.indexOf('casino-') === 0) {
       if (window.TeahouseCasino) window.TeahouseCasino.handleAction(action, btn);
+    } else if (action === 'open-bank') {
+      if (window.TeahouseBank) {
+        cleanupMinigames();
+        window.TeahouseBank.open(btn.getAttribute('data-tab') || 'stocks', {
+          onUpdate: function () {
+            renderHUD();
+            renderCityMap();
+            saveGame();
+          }
+        });
+      }
     } else if (action && action.indexOf('bank-') === 0) {
       if (window.TeahouseBank) window.TeahouseBank.handleAction(action, btn);
     } else if (action && action.indexOf('fish-') === 0) {

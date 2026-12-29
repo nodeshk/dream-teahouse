@@ -86,6 +86,7 @@
   let hoveredTableId = null;
   let selectedTableId = null;
   let slipEl = null;
+  let stageResizeObserver = null;
 
   const tables = TABLE_LAYOUT.map(function (t) {
     return {
@@ -802,24 +803,32 @@
       ctx.stroke();
     });
 
-    // Centered antique-gold signboard
+    // Centered antique-gold signboard (gilded Imperial Dragon Plaque when Yamen cow bounty claimed)
+    const hasImperialPlaque = Boolean(state.wantedBoard && state.wantedBoard.imperialPlaque);
     const signW = Math.min(200, cw * 0.24);
     const signH = Math.min(44, wallBottom * 0.30);
     const signX = cw * 0.5 - signW / 2;
     const signY = wallBottom * 0.14;
-    ctx.fillStyle = '#2a160d';
-    ctx.strokeStyle = '#D9A74A';
-    ctx.lineWidth = 3;
+    if (hasImperialPlaque) {
+      const plaqueGlow = ctx.createRadialGradient(cw * 0.5, signY + signH / 2, 10, cw * 0.5, signY + signH / 2, signW * 0.72);
+      plaqueGlow.addColorStop(0, 'rgba(255, 232, 140, 0.42)');
+      plaqueGlow.addColorStop(1, 'rgba(217, 167, 74, 0)');
+      ctx.fillStyle = plaqueGlow;
+      ctx.fillRect(signX - 36, signY - 18, signW + 72, signH + 36);
+    }
+    ctx.fillStyle = hasImperialPlaque ? '#3d1510' : '#2a160d';
+    ctx.strokeStyle = hasImperialPlaque ? '#fff4b8' : '#D9A74A';
+    ctx.lineWidth = hasImperialPlaque ? 3.5 : 3;
     ctx.fillRect(signX, signY, signW, signH);
     ctx.strokeRect(signX, signY, signW, signH);
-    ctx.strokeStyle = 'rgba(240, 202, 114, 0.45)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = hasImperialPlaque ? '#f4c85b' : 'rgba(240, 202, 114, 0.45)';
+    ctx.lineWidth = hasImperialPlaque ? 1.5 : 1;
     ctx.strokeRect(signX + 4, signY + 4, signW - 8, signH - 8);
-    ctx.fillStyle = '#F0CA72';
+    ctx.fillStyle = hasImperialPlaque ? '#fff8d6' : '#F0CA72';
     ctx.font = '900 ' + Math.max(14, Math.floor(signH * 0.52)) + 'px "Noto Serif TC", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(state.restaurantName, cw * 0.5, signY + signH / 2 + 1);
+    ctx.fillText(hasImperialPlaque ? '★ ' + state.restaurantName + ' ★' : state.restaurantName, cw * 0.5, signY + signH / 2 + 1);
     ctx.textBaseline = 'alphabetic';
 
     // Courtyard isometric stone floor
@@ -1583,10 +1592,11 @@
 
   function positionOrderSlip(tbl) {
     if (!slipEl || !tbl) return;
-    const slipW = 236;
+    const slipW = Math.min(slipEl.offsetWidth || 236, Math.max(160, cw - 20));
     const slipH = slipEl.offsetHeight || 175;
-    let left = tbl.x * cw + 52;
-    if (left + slipW > cw - 12) left = tbl.x * cw - slipW - 52;
+    const gap = cw < 520 ? 16 : 52;
+    let left = tbl.x * cw + gap;
+    if (left + slipW > cw - 12) left = tbl.x * cw - slipW - gap;
     left = clamp(left, 10, Math.max(10, cw - slipW - 10));
     const top = clamp(tbl.y * ch - slipH * 0.5, 10, Math.max(10, ch - slipH - 10));
     slipEl.style.left = left + 'px';
@@ -1763,8 +1773,9 @@
   function resize() {
     if (!canvas || !canvas.parentElement) return;
     const rect = canvas.parentElement.getBoundingClientRect();
-    cw = Math.max(320, rect.width);
-    ch = Math.max(240, rect.height);
+    if (rect.width < 1 || rect.height < 1) return;
+    cw = Math.round(rect.width);
+    ch = Math.round(rect.height);
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(cw * dpr);
     canvas.height = Math.round(ch * dpr);
@@ -1817,6 +1828,13 @@
 
     syncStaff();
     resize();
+    if (typeof window.ResizeObserver === 'function' && canvas.parentElement) {
+      if (stageResizeObserver) stageResizeObserver.disconnect();
+      stageResizeObserver = new window.ResizeObserver(function () {
+        resize();
+      });
+      stageResizeObserver.observe(canvas.parentElement);
+    }
 
     canvas.addEventListener('mousemove', handleCanvasMove);
     canvas.addEventListener('click', handleCanvasClick);

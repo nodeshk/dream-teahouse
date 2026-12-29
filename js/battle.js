@@ -355,7 +355,7 @@
         wantedInfo: wantedInfo
       };
       const wantedLogNote = wantedInfo
-        ? '｜開封衙門通緝榜進度 +' + wantedInfo.gainedPct + '% → ' + wantedInfo.afterPct + '%' + (wantedInfo.readyCount > 0 ? '（已有 ' + wantedInfo.readyCount + ' 項懸賞可領取！）' : '')
+        ? '｜通緝榜「' + wantedInfo.bossName + '」進度 +' + wantedInfo.gainedPct + '% → ' + wantedInfo.afterPct + '%' + (wantedInfo.afterPct >= 100 ? '（已滿100%！）' : '') + (wantedInfo.readyCount > 0 ? '（已有 ' + wantedInfo.readyCount + ' 項懸賞符合等級可領取！）' : '')
         : '';
       b.log.unshift('勝利！' + (newlyUnlocked ? '成功解鎖供應商「' + s.name + '」！' : '') + '賞銀 +' + cashGain + ' 文、評分 +' + scoreGain + '。' + wantedLogNote);
       addLog('戰勝「' + s.boss + '」，' + (newlyUnlocked ? '解鎖 ' + s.name + '，' : '') + '賞銀 +' + cashGain + ' 文，參戰夥伴獲得 EXP 與四維提升' + wantedLogNote + '。');
@@ -421,7 +421,7 @@
     if (b.finished) {
       return (
         (b.victory ? '' : '<button type="button" class="btn" data-action="retry-battle" data-id="' + escapeHtml(b.supplierId) + '">再戰一場</button>') +
-        '<button type="button" class="btn btn-jade" data-action="close-battle">返回城鎮地圖</button>'
+        '<button type="button" class="btn btn-jade" data-action="close-battle">返回九龍城</button>'
       );
     }
     if (!activeUnit || activeUnit.team !== 'ally') {
@@ -471,11 +471,12 @@
 
     const wantedStripHtml = (b.victory && r.wantedInfo)
       ? '<div class="battle-wanted-strip' + (r.wantedInfo.readyCount > 0 ? ' ready' : '') + '">' +
-          '<span>⚖️ 開封衙門通緝榜進度：<strong>+' + r.wantedInfo.gainedPct + '%</strong> ➔ <strong>' + r.wantedInfo.afterPct + '%</strong>' +
-            (r.wantedInfo.readyCount > 0 ? ' · <b style="color:#b45309;">🎁 已有 ' + r.wantedInfo.readyCount + ' 項懸賞可領取！</b>' : '') +
+          '<span>⚖️ 通緝榜「<b>' + escapeHtml(r.wantedInfo.bossName) + '</b>」進度：<strong>+' + r.wantedInfo.gainedPct + '%</strong> ➔ <strong>' + r.wantedInfo.afterPct + '%</strong>' +
+            (r.wantedInfo.afterPct >= 100 ? ' <b style="color:var(--jade);">（已達 100%！）</b>' : '') +
+            (r.wantedInfo.readyCount > 0 ? ' · <b style="color:#b45309;">🎁 有 ' + r.wantedInfo.readyCount + ' 項懸賞可領取！</b>' : '') +
           '</span>' +
           '<button type="button" class="btn ' + (r.wantedInfo.readyCount > 0 ? 'btn-jade' : 'btn-wood') + ' btn-sm" data-action="open-yamen-wanted">' +
-            (r.wantedInfo.readyCount > 0 ? '前往衙門領賞' : '查看通緝榜') +
+            (r.wantedInfo.readyCount > 0 ? '前往九龍司衙門領賞' : '查看通緝榜') +
           '</button>' +
         '</div>'
       : '';
@@ -517,7 +518,7 @@
     const b = state.battle;
     if (!b) return;
     const s = state.suppliers[b.supplierId];
-    document.getElementById('modal-title').textContent = '城鎮事件戰鬥 — ' + s.district + '（FF10 CTB 行動條）';
+    document.getElementById('modal-title').textContent = '九龍城事件戰鬥 — ' + s.district + '（FF10 CTB 行動條）';
 
     const enemy = b.units.find(function (u) { return u.team === 'enemy'; });
     const allies = b.units.filter(function (u) { return u.team === 'ally'; });

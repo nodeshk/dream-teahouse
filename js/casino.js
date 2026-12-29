@@ -795,7 +795,7 @@
     const body = document.getElementById('modal-body');
     if (!titleEl || !body) return;
 
-    titleEl.textContent = '金玉賭坊 — 城鎮賭場';
+    titleEl.textContent = '金玉賭坊 — 九龍城賭場';
     const tabsHtml =
       '<div class="casino-tabs">' +
         '<button type="button" class="btn btn-sm ' + (activeTab === 'blackjack' ? 'btn-jade' : 'btn-wood') + '" data-action="casino-tab" data-tab="blackjack">🃏 廿一點 (&lt;50銅)</button>' +
