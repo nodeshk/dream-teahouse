@@ -1,0 +1,495 @@
+﻿param(
+  [switch]$Force
+)
+
+$ErrorActionPreference = 'Stop'
+
+$root = Split-Path -Parent $PSScriptRoot
+$rosterPath = Join-Path $root 'js\roster.js'
+$queuePath = Join-Path $PSScriptRoot 'art_queue.json'
+
+if (-not (Test-Path $rosterPath)) {
+  throw "Roster file not found: $rosterPath"
+}
+
+$existingDone = @{}
+if (-not $Force -and (Test-Path $queuePath)) {
+  try {
+    $oldQueue = Get-Content -Path $queuePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($t in $oldQueue.tasks) {
+      if ($t.status -eq 'done') {
+        $existingDone[$t.id] = $t
+      }
+    }
+  } catch {
+    Write-Warning "Could not read existing art_queue.json; rebuilding from scratch."
+  }
+}
+
+$rosterText = Get-Content -Path $rosterPath -Raw -Encoding UTF8
+$wmMarker = 'const WATER_MARGIN_ROWS = ['
+$rcMarker = 'const RED_CHAMBER_ROWS = ['
+$wmStart = $rosterText.IndexOf($wmMarker)
+$rcStart = $rosterText.IndexOf($rcMarker)
+if ($wmStart -lt 0 -or $rcStart -lt 0 -or $rcStart -le $wmStart) {
+  throw "Could not locate WATER_MARGIN_ROWS / RED_CHAMBER_ROWS in js/roster.js"
+}
+
+$wmSection = $rosterText.Substring($wmStart, $rcStart - $wmStart)
+$rcSection = $rosterText.Substring($rcStart)
+
+$rowPattern = "\[\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*(\d+)\s*,\s*\[\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\]\s*,\s*\[\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\]\s*,\s*'([^']+)'\s*,\s*'([MF])'\s*\]"
+
+function Parse-RosterRows([string]$section, [string]$role, [string]$prefix) {
+  $matches = [regex]::Matches($section, $rowPattern)
+  $list = @()
+  $idx = 0
+  foreach ($m in $matches) {
+    $idx++
+    $c1 = [int]$m.Groups[10].Value
+    $c2 = [int]$m.Groups[11].Value
+    $c3 = [int]$m.Groups[12].Value
+    $c4 = [int]$m.Groups[13].Value
+    $capAvg = ($c1 + $c2 + $c3 + $c4) / 4.0
+    $list += [pscustomobject]@{
+      index = $idx
+      code = ("{0}_{1:D3}" -f $prefix, $idx)
+      name = $m.Groups[1].Value
+      nickname = $m.Groups[2].Value
+      group = $m.Groups[3].Value
+      trait = $m.Groups[4].Value
+      fee = [int]$m.Groups[5].Value
+      capAvg = [math]::Round($capAvg, 2)
+      intro = $m.Groups[14].Value
+      gender = $m.Groups[15].Value
+      role = $role
+    }
+  }
+  return $list
+}
+
+$waterMargin = @(Parse-RosterRows $wmSection 'chef' 'wm')
+$redChamber = @(Parse-RosterRows $rcSection 'waiter' 'rc')
+
+if ($waterMargin.Count -ne 108) {
+  throw "Expected 108 Water Margin characters, parsed $($waterMargin.Count)"
+}
+if ($redChamber.Count -ne 72) {
+  throw "Expected 72 Red Chamber characters, parsed $($redChamber.Count)"
+}
+
+$starterNames = @('白勝', '王定六', '傻大姐', '墜兒', '焦大')
+$ssNames = @('盧俊義', '關勝', '公孫勝', '燕青', '賈元春', '平兒', '薛寶釵', '北靜王', '賈母', '王熙鳳', '探春', '鴛鴦')
+
+$styleIcon = 'classic Chinese inn RPG game icon, Paladin Inn (仙劍客棧風) warm hand-painted illustration style, crisp dark brown ink lineart, rich gouache shading, antique gold and lacquer accents, centered single subject on clean solid neutral background for clean cutout, no text, no watermark, no frame'
+$stylePortrait = 'classic Chinese inn RPG character bust portrait, Paladin Inn (仙劍客棧風) warm hand-painted Song-Ming dynasty illustration style, expressive face, crisp ink lineart, soft watercolor gouache shading, warm amber lantern rim light, crimson jade antique gold clothing accents, solid warm parchment cream studio background, head and shoulders centered, no text, no watermark, no signature'
+$styleBoss = 'classic Chinese inn RPG enemy boss full upper-body portrait, Paladin Inn (仙劍客棧風) warm hand-painted illustration style, dramatic crisp ink lineart, rich gouache shading, imposing martial aura, centered on clean solid dark neutral background for clean cutout, no text, no watermark'
+$styleScene = 'classic Chinese inn RPG wide environmental illustration, Paladin Inn (仙劍客棧風) warm hand-painted Song-Ming dynasty aesthetic, rich ink linework and lush gouache coloring, glowing red lanterns, warm timber eaves, cinematic depth, no text, no UI, no watermark'
+
+$tasks = New-Object System.Collections.Generic.List[object]
+
+function Add-Task {
+  param(
+    [string]$Id,
+    [string]$Server,
+    [int]$Block,
+    [string]$Category,
+    [string]$Title,
+    [string]$OutputPath,
+    [int]$Width,
+    [int]$Height,
+    [bool]$Transparent,
+    [string]$Pipeline,
+    [bool]$RequiresGguf,
+    [string]$Prompt,
+    [int]$Seed
+  )
+  $status = 'pending'
+  $genAt = $null
+  $srvUsed = $null
+  if ($existingDone.ContainsKey($Id)) {
+    $old = $existingDone[$Id]
+    $status = 'done'
+    $genAt = $old.generatedAt
+    $srvUsed = $old.serverUsed
+  }
+  $approvedMap = @{
+    'dish' = 1
+    'decor' = 2
+    'scene' = 3
+    'texture' = 3
+    'map_card' = 4
+  }
+  $isApproved = $approvedMap.ContainsKey($Category)
+  $effBlock = if ($isApproved) { $approvedMap[$Category] } else { $Block + 4 }
+  $tasks.Add([ordered]@{
+    id = $Id
+    server = $Server
+    block = $effBlock
+    approved = $isApproved
+    category = $Category
+    title = $Title
+    outputPath = $OutputPath
+    width = $Width
+    height = $Height
+    transparent = $Transparent
+    pipeline = $Pipeline
+    requiresGguf = $RequiresGguf
+    prompt = $Prompt
+    seed = $Seed
+    status = $status
+    generatedAt = $genAt
+    serverUsed = $srvUsed
+    note = ''
+  })
+}
+
+# ── LIGHT DUTY (127.0.0.1:8188 · 512x512 · 68 tasks) ──
+$seedCounter = 1000
+
+# Light Block 1 (19): 5 ingredients + 10 dishes + 4 kitchen equipment
+$ingredients = @(
+  @{ id = 'fish'; name = '海鮮'; desc = 'fresh gleaming silver river fish and plump shrimp on crushed ice wrapped in bamboo leaves' },
+  @{ id = 'pig'; name = '豬肉'; desc = 'marbled fresh pork belly cut tied with hemp twine on a small wooden butcher tag' },
+  @{ id = 'cow'; name = '牛肉'; desc = 'prime deep-red tender beef loin steaks garnished with a sprig of scallion' },
+  @{ id = 'plant'; name = '瓜菜'; desc = 'crisp bok choy, emerald cucumbers, mushrooms and leafy seasonal vegetables in a bamboo basket' },
+  @{ id = 'spice'; name = '香料'; desc = 'star anise, Sichuan peppercorns, dried red chilies, cinnamon bark and saffron in a brass mortar' }
+)
+foreach ($ing in $ingredients) {
+  $seedCounter += 17
+  Add-Task -Id ("ing_{0}" -f $ing.id) -Server 'remote' -Block 1 -Category 'ingredient' -Title ("食材·{0}" -f $ing.name) `
+    -OutputPath ("assets/icons/ingredients/{0}.png" -f $ing.id) -Width 512 -Height 512 -Transparent $true `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $ing.desc, $styleIcon) -Seed $seedCounter
+}
+
+$dishes = @(
+  @{ id = 'd8'; name = '清炒時蔬'; rank = 'F'; desc = 'glossy stir-fried emerald greens with minced garlic in a celadon ceramic plate' },
+  @{ id = 'd7'; name = '麻婆豆腐'; rank = 'F'; desc = 'steaming mapo tofu shimmering with crimson chili oil, minced pork and green scallions in a dark clay dish' },
+  @{ id = 'd4'; name = '糖醋排骨'; rank = 'E'; desc = 'glazed amber sweet-and-sour pork ribs sprinkled with toasted sesame seeds on an ivory porcelain plate' },
+  @{ id = 'd3'; name = '東坡肉'; rank = 'D'; desc = 'mahogany braised Dongpo pork belly glistening with rich soy glaze tied neatly in a blue-and-white bowl' },
+  @{ id = 'd9'; name = '椒麻口水雞'; rank = 'C'; desc = 'poached sliced chicken bathed in aromatic red chili oil, crushed peanuts and Sichuan peppercorn sauce' },
+  @{ id = 'd5'; name = '紅燒牛肉麵'; rank = 'C'; desc = 'steaming bowl of braised beef noodle soup with tender beef chunks, bok choy and golden broth with chopsticks' },
+  @{ id = 'd6'; name = '蔥爆牛肉'; rank = 'B'; desc = 'sizzling wok-seared beef strips tossed with charred scallions and glossy brown sauce on an ornate dish' },
+  @{ id = 'd1'; name = '西湖醋魚'; rank = 'A'; desc = 'whole poached West Lake carp glazed in dark tangy vinegar sauce with julienned ginger on a gilded platter' },
+  @{ id = 'd2'; name = '水煮魚'; rank = 'S'; desc = 'fiery boiled fish slices bubbling in bright red chili broth filled with dried chilies and peppercorns in a grand bowl' },
+  @{ id = 'd10'; name = '十三香小龍蝦'; rank = 'SS'; desc = 'grand royal platter of glossy crimson thirteen-spice crayfish with aromatic herbs and subtle golden steam aura' }
+)
+foreach ($d in $dishes) {
+  $seedCounter += 19
+  Add-Task -Id ("dish_{0}" -f $d.id) -Server 'remote' -Block 1 -Category 'dish' -Title ("菜品({0})·{1}" -f $d.rank, $d.name) `
+    -OutputPath ("assets/icons/dishes/{0}.png" -f $d.id) -Width 512 -Height 512 -Transparent $true `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("appetizing Chinese cuisine dish, {0}, soft appetizing steam curls, {1}" -f $d.desc, $styleIcon) -Seed $seedCounter
+}
+
+$equipment = @(
+  @{ id = 'stove'; name = '磚砌猛火灶'; desc = 'traditional Chinese brick masonry double hearth stove glowing with roaring warm fire and clay chimney' },
+  @{ id = 'wok'; name = '玄鐵大炒鍋'; desc = 'heavy forged black-iron round-bottom Chinese wok with wooden handle and faint golden sheen' },
+  @{ id = 'knife'; name = '精鋼片菜刀'; desc = 'master-crafted rectangular Chinese cleaver knife with gleaming steel blade and lacquered rosewood handle' },
+  @{ id = 'icebox'; name = '冰窖保鮮櫃'; desc = 'antique carved wooden ice-chest cabinet lined with brass corners and cool misty frost wisps' }
+)
+foreach ($eq in $equipment) {
+  $seedCounter += 23
+  Add-Task -Id ("eq_{0}" -f $eq.id) -Server 'remote' -Block 1 -Category 'equipment' -Title ("設備·{0}" -f $eq.name) `
+    -OutputPath ("assets/icons/equipment/{0}.png" -f $eq.id) -Width 512 -Height 512 -Transparent $true `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $eq.desc, $styleIcon) -Seed $seedCounter
+}
+
+# Light Block 2 (21): 9 decorations + 5 fish + 7 random event medallions
+$decors = @(
+  @{ id = 'lantern'; name = '大紅宮燈'; desc = 'traditional crimson silk Chinese palace lantern with wooden ribs and red tassel glowing warmly' },
+  @{ id = 'lantern_gilded'; name = '鎏金大紅宮燈'; desc = 'luxurious imperial crimson palace lantern inlaid with ornate gilded gold dragon filigree and radiant glow' },
+  @{ id = 'screen'; name = '山水屏風'; desc = 'four-panel folding wooden Chinese room screen painted with misty mountains and bamboo ink wash' },
+  @{ id = 'screen_gilded'; name = '描金山水屏風'; desc = 'lavish royal folding screen lacquered in deep ebony with gold-leaf mountains, cranes and glowing sunset mist' },
+  @{ id = 'guzheng'; name = '古箏雅座'; desc = 'elegant traditional Chinese guzheng zither resting on carved wooden trestles beside a celadon tea cup' },
+  @{ id = 'guzheng_gilded'; name = '紫檀鳳首古箏'; desc = 'precious rosewood guzheng zither adorned with golden phoenix-head carvings and jade tuning pegs' },
+  @{ id = 'porcelain'; name = '青花名瓷茶具'; desc = 'refined blue-and-white Jingdezhen porcelain teapot and matching teacups on a dark bamboo tray' },
+  @{ id = 'porcelain_gilded'; name = '御窯描金青花瓷'; desc = 'imperial kiln blue-and-white porcelain tea set accented with delicate gold-leaf rims and luminous glaze' },
+  @{ id = 'dragon_plaque'; name = '御賜金龍匾額'; desc = 'ornate imperial horizontal wooden signboard plaque framed by twin sculpted golden dragons and silk tassels' }
+)
+foreach ($dc in $decors) {
+  $seedCounter += 29
+  Add-Task -Id ("decor_{0}" -f $dc.id) -Server 'remote' -Block 2 -Category 'decor' -Title ("裝潢·{0}" -f $dc.name) `
+    -OutputPath ("assets/icons/decor/{0}.png" -f $dc.id) -Width 512 -Height 512 -Transparent $true `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $dc.desc, $styleIcon) -Seed $seedCounter
+}
+
+$fishes = @(
+  @{ id = 'fish_1'; name = '小銀魚'; desc = 'small slender shimmering silver river minnow leaping gracefully with tiny water droplets' },
+  @{ id = 'fish_2'; name = '花斑鯽'; desc = 'plump dappled bronze-and-amber crucian carp with delicate fan fins' },
+  @{ id = 'fish_3'; name = '青尾鱸'; desc = 'sleek jade-tailed river perch with glossy olive scales and energetic posture' },
+  @{ id = 'fish_4'; name = '赤鱗鯛'; desc = 'vibrant crimson-scaled sea bream gleaming with bright vermilion and pearl highlights' },
+  @{ id = 'fish_5'; name = '金龍鯉'; desc = 'mythical golden dragon koi carp with flowing silk-like fins, long whiskers and shimmering gold aura' }
+)
+foreach ($fi in $fishes) {
+  $seedCounter += 31
+  Add-Task -Id ("fish_{0}" -f $fi.id) -Server 'remote' -Block 2 -Category 'fish' -Title ("魚塘·{0}" -f $fi.name) `
+    -OutputPath ("assets/icons/fish/{0}.png" -f $fi.id) -Width 512 -Height 512 -Transparent $true `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $fi.desc, $styleIcon) -Seed $seedCounter
+}
+
+$events = @(
+  @{ id = 'ev_critic'; name = '食神密探'; desc = 'circular ornate medallion emblem showing a mysterious hooded gourmet holding a golden tasting spoon and folded fan' },
+  @{ id = 'ev_drunk'; name = '醉漢鬧場'; desc = 'circular ornate medallion emblem showing a tilted wine gourd splashing liquor beside a cracked ceramic bowl' },
+  @{ id = 'ev_inspect'; name = '衛生稽查'; desc = 'circular ornate medallion emblem showing an official magistrate red seal, brass scale and bamboo tally scroll' },
+  @{ id = 'ev_guild'; name = '商幫包場'; desc = 'circular ornate medallion emblem showing a gleaming heap of silver sycee ingots, golden abacus and silk banner' },
+  @{ id = 'ev_poet'; name = '名士雅集'; desc = 'circular ornate medallion emblem showing a calligraphy brush, jade inkstone and blooming plum branch scroll' },
+  @{ id = 'ev_fire'; name = '灶台火勢'; desc = 'circular ornate medallion emblem showing dramatic stylized golden-crimson flames bursting above an iron wok' },
+  @{ id = 'ev_tea'; name = '珍茗行商'; desc = 'circular ornate medallion emblem showing an antique clay tea caddy emitting luminous jade aroma leaves' }
+)
+foreach ($ev in $events) {
+  $seedCounter += 37
+  Add-Task -Id ("event_{0}" -f $ev.id) -Server 'remote' -Block 2 -Category 'event' -Title ("事件·{0}" -f $ev.name) `
+    -OutputPath ("assets/icons/events/{0}.png" -f $ev.id) -Width 512 -Height 512 -Transparent $true `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $ev.desc, $styleIcon) -Seed $seedCounter
+}
+
+# Light Block 3 (19): 11 patron portraits + 8 station role emblems
+$patrons = @(
+  @{ id = 'patron_1'; name = '市井老伯'; desc = 'kind elderly commoner grandpa wearing simple indigo cotton robe and friendly smile' },
+  @{ id = 'patron_2'; name = '行腳貨郎'; desc = 'cheerful traveling peddler with cloth shoulder bag and warm russet tunic' },
+  @{ id = 'patron_3'; name = '書生秀才'; desc = 'young polite scholar in pale cyan robe holding a folded paper fan' },
+  @{ id = 'patron_4'; name = '城中婦人'; desc = 'warm middle-aged townswoman wearing jade hairpin and muted plum jacket' },
+  @{ id = 'patron_5'; name = '鏢局武師'; desc = 'sturdy escort martial artist in dark brown vest with braided sash' },
+  @{ id = 'patron_6'; name = '藥鋪郎中'; desc = 'gentle herbalist physician wearing sage robe and small medicine gourd' },
+  @{ id = 'patron_7'; name = '布莊掌櫃'; desc = 'shrewd prosperous cloth merchant in silk bronze vest smiling warmly' },
+  @{ id = 'patron_8'; name = '茶巷少婦'; desc = 'graceful young lady in soft apricot silk blouse with delicate flower hairpin' },
+  @{ id = 'vip_critic'; name = '美食評論家'; desc = 'refined imperial food critic nobleman in emerald silk robe and golden crown headpiece, discerning expression' },
+  @{ id = 'vip_noble'; name = '京城挑嘴貴公子'; desc = 'wealthy haughty capital young master in crimson-and-gold brocade robe holding a gilded folding fan' },
+  @{ id = 'vip_heiress'; name = '御廚世家千金'; desc = 'noble culinary family heiress in ornate pearl-and-gold palace silk attire with jade phoenix hairpin' }
+)
+foreach ($pt in $patrons) {
+  $seedCounter += 41
+  Add-Task -Id ("patron_{0}" -f $pt.id) -Server 'remote' -Block 3 -Category 'patron' -Title ("茶客·{0}" -f $pt.name) `
+    -OutputPath ("assets/patrons/{0}.png" -f $pt.id) -Width 512 -Height 512 -Transparent $true `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $pt.desc, $stylePortrait) -Seed $seedCounter
+}
+
+$roles = @(
+  @{ id = 'role_wok'; name = '炒鍋'; desc = 'circular badge emblem of an iron wok tossing bright flame arcs' },
+  @{ id = 'role_prep'; name = '執碼'; desc = 'circular badge emblem of a chef cleaver neatly slicing scallions on a bamboo cutting board' },
+  @{ id = 'role_sauce'; name = '打荷'; desc = 'circular badge emblem of ceramic spice bowls, ladle and garnish herbs' },
+  @{ id = 'role_pass'; name = '傳菜口'; desc = 'circular badge emblem of a steaming covered serving platter crossing a wooden pass window' },
+  @{ id = 'role_greet'; name = '迎賓知客'; desc = 'circular badge emblem of a decorative red lantern and welcoming folded silk fan' },
+  @{ id = 'role_serve'; name = '跑堂端菜'; desc = 'circular badge emblem of a nimble hand tray carrying two steaming porcelain dishes' },
+  @{ id = 'role_tea'; name = '茶藝奉茶'; desc = 'circular badge emblem of a delicate purple-clay teapot pouring glowing amber tea stream' },
+  @{ id = 'role_cashier'; name = '帳房收銀'; desc = 'circular badge emblem of a carved wooden abacus beside silver sycee and account ledger' }
+)
+foreach ($rl in $roles) {
+  $seedCounter += 43
+  Add-Task -Id ("role_{0}" -f $rl.id) -Server 'remote' -Block 3 -Category 'role' -Title ("崗位·{0}" -f $rl.name) `
+    -OutputPath ("assets/icons/roles/{0}.png" -f $rl.id) -Width 512 -Height 512 -Transparent $true `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $rl.desc, $styleIcon) -Seed $seedCounter
+}
+
+# Light Block 4 (9): 8 rank seal crests + 1 signboard frame overlay
+$ranks = @(
+  @{ id = 'F'; color = 'weathered dark slate-iron seal stamp with simple rope border' },
+  @{ id = 'E'; color = 'warm hammered bronze octagonal seal crest with modest geometric trim' },
+  @{ id = 'D'; color = 'aged copper-and-jade circular seal crest with subtle bamboo leaf engraving' },
+  @{ id = 'C'; color = 'polished celadon-jade and silver crest badge with cloud scroll rim' },
+  @{ id = 'B'; color = 'deep sapphire-and-silver crest emblem with swirling wave ornaments' },
+  @{ id = 'A'; color = 'rich crimson lacquer and burnished gold seal badge with lotus petals' },
+  @{ id = 'S'; color = 'radiant imperial scarlet-and-gold medallion crest with phoenix wings border' },
+  @{ id = 'SS'; color = 'supreme mythical golden dragon imperial jade seal crest radiating soft light beams' }
+)
+foreach ($rk in $ranks) {
+  $seedCounter += 47
+  Add-Task -Id ("rank_{0}" -f $rk.id) -Server 'remote' -Block 4 -Category 'rank' -Title ("階級印章·{0}" -f $rk.id) `
+    -OutputPath ("assets/icons/ranks/rank_{0}.png" -f $rk.id) -Width 512 -Height 512 -Transparent $true `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("ornate blank Chinese game rank badge seal, {0}, empty smooth center for overlaying text later, no letters, no characters, {1}" -f $rk.color, $styleIcon) -Seed $seedCounter
+}
+
+$seedCounter += 53
+Add-Task -Id 'ui_signboard_frame' -Server 'remote' -Block 4 -Category 'ui' -Title 'UI·招牌木框裝飾' `
+  -OutputPath 'assets/ui/signboard_frame.png' -Width 512 -Height 512 -Transparent $true `
+  -Pipeline 'z_image_turbo' -RequiresGguf $false `
+  -Prompt ("ornate antique horizontal lacquered rosewood Chinese teahouse signboard frame with golden cloud corner brackets and small crimson silk side tassels, blank dark wood center, no text, {0}" -f $styleIcon) -Seed $seedCounter
+
+# ── HEAVY DUTY (172.18.30.155:8188 · 211 tasks) ──
+function Build-CharPrompt($ch, [bool]$isSS, [bool]$isStarter) {
+  $genderWord = if ($ch.gender -eq 'F') { 'female' } else { 'male' }
+  $roleAttire = if ($ch.role -eq 'chef') {
+    if ($isSS) {
+      'legendary grandmaster Song-dynasty outlaw hero chef in ornate crimson-gold silk martial tunic, embroidered apron and heroic aura'
+    } elseif ($isStarter) {
+      'humble spirited Song-dynasty rookie tavern cook wearing neat linen tunic, cloth headscarf and cotton apron'
+    } else {
+      'Song-dynasty Liangshan outlaw master chef wearing sturdy martial-arts tunic, leather belt, folded cloth apron and confident heroic expression'
+    }
+  } else {
+    if ($isSS) {
+      'prestigious noble Qing-dynasty Red Chamber mansion figure wearing exquisite gold-embroidered silk hanfu, jade hair ornaments and graceful luminous aura'
+    } elseif ($isStarter) {
+      'friendly humble Qing-dynasty teahouse attendant wearing clean modest pastel cloth robe and simple tidy hairdo'
+    } else {
+      'elegant Qing-dynasty classic mansion attendant wearing refined silk hanfu attire, subtle floral embroidery and warm welcoming smile'
+    }
+  }
+  $seriesHint = if ($ch.role -eq 'chef') { 'inspired by classic Water Margin hero archetype' } else { 'inspired by classic Dream of the Red Chamber mansion archetype' }
+  return ("{0} {1}, {2}, character mood reflecting {3}, {4}" -f $genderWord, $roleAttire, $seriesHint, $ch.group, $stylePortrait)
+}
+
+# Heavy Block 1 (22): 5 starters + 12 SS legends + 5 bosses
+$allChars = @()
+$allChars += $waterMargin
+$allChars += $redChamber
+
+foreach ($ch in $allChars) {
+  $isStarter = $starterNames -contains $ch.name
+  $isSS = ($ssNames -contains $ch.name) -or ($ch.capAvg -ge 87.5)
+  if ($isStarter -or $isSS) {
+    $seedCounter += 59
+    $folder = if ($ch.role -eq 'chef') { 'water_margin' } else { 'red_chamber' }
+    $tag = if ($isSS) { 'SS傳奇' } else { '初始夥伴' }
+    Add-Task -Id ("avatar_{0}" -f $ch.code) -Server 'remote' -Block 1 -Category 'avatar_pilot' -Title ("立繪({0})·{1}「{2}」" -f $tag, $ch.name, $ch.nickname) `
+      -OutputPath ("assets/avatars/{0}/{1}.png" -f $folder, $ch.code) -Width 768 -Height 768 -Transparent $false `
+      -Pipeline 'z_image_turbo' -RequiresGguf $false `
+      -Prompt (Build-CharPrompt $ch $isSS $isStarter) -Seed $seedCounter
+  }
+}
+
+$bosses = @(
+  @{ id = 'market_bully'; name = '市集惡霸'; desc = 'burly sneering ancient Chinese marketplace bully leader wielding a thick wooden club with patched leather vest and bandanna' },
+  @{ id = 'mushroom_fiend'; name = '山野毒菇怪'; desc = 'menacing mischievous forest mushroom spirit monster with spotted crimson-purple cap, glowing amber eyes and curling vine arms' },
+  @{ id = 'cattle_king'; name = '草原牛王'; desc = 'towering furious armored steppe bull king beast with huge curved bronze-tipped horns, billowing steam breath and martial red sash' },
+  @{ id = 'fish_overlord'; name = '漁霸黑龍'; desc = 'fierce dark-scaled river pier warlord wearing soaked midnight lacquer armor holding a heavy iron trident, menacing grin' },
+  @{ id = 'desert_bandit'; name = '大漠盜賊頭目'; desc = 'dramatic western-regions desert bandit chief in flowing crimson cloak and turban wielding twin curved scimitars amidst swirling sand' }
+)
+foreach ($bs in $bosses) {
+  $seedCounter += 61
+  Add-Task -Id ("boss_{0}" -f $bs.id) -Server 'remote' -Block 1 -Category 'boss' -Title ("首領·{0}" -f $bs.name) `
+    -OutputPath ("assets/bosses/{0}.png" -f $bs.id) -Width 1024 -Height 1024 -Transparent $true `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $bs.desc, $styleBoss) -Seed $seedCounter
+}
+
+# Heavy Block 2 (14): 3 core backdrops + 10 city map cards + 1 isometric courtyard texture
+$backdrops = @(
+  @{ id = 'start_hero'; name = '遊戲首頁主視覺'; w = 1344; h = 768; desc = 'bustling golden-hour exterior and open courtyard of a magnificent ancient Chinese timber teahouse glowing with strings of warm red lanterns, steaming teapots, cherry blossoms and distant misty Kowloon mountains' },
+  @{ id = 'battle_arena'; name = 'CTB 戰鬥擂台背景'; w = 1344; h = 768; desc = 'dramatic lantern-lit stone courtyard stage of an ancient Chinese harbor town at dusk, carved wooden railings, glowing red lanterns swaying in the breeze, open center clearing for RPG battle sprites' },
+  @{ id = 'festival_banner'; name = '中秋節怡紅院橫幅'; w = 1344; h = 768; desc = 'enchanting Mid-Autumn Festival garden pavilion draped in glowing silk riddle lanterns beneath a huge luminous full moon, osmanthus blossoms drifting over a reflective lotus pond' }
+)
+foreach ($bd in $backdrops) {
+  $seedCounter += 67
+  Add-Task -Id ("scene_{0}" -f $bd.id) -Server 'remote' -Block 2 -Category 'scene' -Title ("場景·{0}" -f $bd.name) `
+    -OutputPath ("assets/scenes/{0}.png" -f $bd.id) -Width $bd.w -Height $bd.h -Transparent $false `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $bd.desc, $styleScene) -Seed $seedCounter
+}
+
+$mapCards = @(
+  @{ id = 'south_pier'; name = '南灣碼頭'; desc = 'lively ancient Chinese wooden harbor pier with fishing junk boats, hanging drying nets, baskets of fresh seafood and lantern posts over emerald water' },
+  @{ id = 'stone_market'; name = '青石市集'; desc = 'busy bluestone-paved morning street market filled with red-awning meat butcher stalls, wicker baskets and warm steam rising in sunlight' },
+  @{ id = 'border_cattle'; name = '邊關牛市'; desc = 'frontier wooden corral cattle market framed by distant mountain passes, banners fluttering in crisp golden autumn wind' },
+  @{ id = 'herb_garden'; name = '百草菜園'; desc = 'lush terraced traditional Chinese vegetable farm and bamboo irrigation wheel beside stone cottages in morning mist' },
+  @{ id = 'spice_bazaar'; name = '西域香市'; desc = 'vibrant exotic Silk Road spice bazaar covered in crimson and saffron canopies with towering woven sacks of aromatic chilies and star anise' },
+  @{ id = 'jade_casino'; name = '金玉賭坊'; desc = 'opulent warm-lit ancient Chinese gambling pavilion with ornate golden lattice doors, swaying lanterns and red silk banners at twilight' },
+  @{ id = 'capital_bank'; name = '京華錢莊'; desc = 'grand dignified traditional Chinese bank hall courtyard with carved gray-brick archway, brass plaques and steady warm golden lantern light' },
+  @{ id = 'kowloon_yamen'; name = '廣南東道九龍司衙門'; desc = 'imposing imperial magistrate yamen government hall with vermilion columns, stone lion statues, wooden notice board and tiled upturned eaves' },
+  @{ id = 'guild_hall'; name = '官牙十三行'; desc = 'spacious bustling Thirteen Hongs brokerage guild courtyard with arched wooden colonnades, crates of tea and hanging merchant lanterns' },
+  @{ id = 'red_pavilion'; name = '怡紅院'; desc = 'dreamy exquisite garden courtyard pavilion surrounded by blooming weeping crabapple trees, carved balustrades and warm silk lanterns' }
+)
+foreach ($mc in $mapCards) {
+  $seedCounter += 71
+  Add-Task -Id ("map_{0}" -f $mc.id) -Server 'remote' -Block 2 -Category 'map_card' -Title ("地圖·{0}" -f $mc.name) `
+    -OutputPath ("assets/map/{0}.png" -f $mc.id) -Width 1024 -Height 576 -Transparent $false `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $mc.desc, $styleScene) -Seed $seedCounter
+}
+
+$seedCounter += 73
+Add-Task -Id 'scene_courtyard_tile' -Server 'remote' -Block 2 -Category 'texture' -Title '材質·等角石板地面與木格牆' `
+  -OutputPath 'assets/scenes/courtyard_tile.png' -Width 1024 -Height 1024 -Transparent $false `
+  -Pipeline 'z_image_turbo' -RequiresGguf $false `
+  -Prompt ("seamless top-down isometric game tileable texture sheet showing warm beige worn courtyard flagstones, dark lacquer timber railing trim and warm lattice paper screen pattern, {0}" -f $styleScene) -Seed $seedCounter
+
+# Heavy Block 3 (61): Remaining Red Chamber Waiter Avatars
+$remRC = @($redChamber | Where-Object { ($starterNames -notcontains $_.name) -and ($ssNames -notcontains $_.name) -and ($_.capAvg -lt 87.5) })
+foreach ($ch in $remRC) {
+  $seedCounter += 13
+  Add-Task -Id ("avatar_{0}" -f $ch.code) -Server 'remote' -Block 3 -Category 'avatar_red_chamber' -Title ("紅樓跑堂·{0}「{1}」" -f $ch.name, $ch.nickname) `
+    -OutputPath ("assets/avatars/red_chamber/{0}.png" -f $ch.code) -Width 768 -Height 768 -Transparent $false `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt (Build-CharPrompt $ch $false $false) -Seed $seedCounter
+}
+
+# Heavy Block 4 (52) & Block 5 (50): Remaining Water Margin Chef Avatars
+$remWM = @($waterMargin | Where-Object { ($starterNames -notcontains $_.name) -and ($ssNames -notcontains $_.name) -and ($_.capAvg -lt 87.5) })
+for ($i = 0; $i -lt $remWM.Count; $i++) {
+  $ch = $remWM[$i]
+  $blk = if ($i -lt 52) { 4 } else { 5 }
+  $seedCounter += 13
+  Add-Task -Id ("avatar_{0}" -f $ch.code) -Server 'remote' -Block $blk -Category 'avatar_water_margin' -Title ("水滸廚師·{0}「{1}」" -f $ch.name, $ch.nickname) `
+    -OutputPath ("assets/avatars/water_margin/{0}.png" -f $ch.code) -Width 768 -Height 768 -Transparent $false `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt (Build-CharPrompt $ch $false $false) -Seed $seedCounter
+}
+
+# Heavy Block 6 (12): Animated Sprite Sheets (requires ComfyUI-GGUF on 172.18.30.155:8188)
+$sprites = @(
+  @{ id = 'chef_m_wok'; name = '男廚師·炒鍋動作序列' },
+  @{ id = 'chef_m_prep'; name = '男廚師·執碼傳菜序列' },
+  @{ id = 'chef_f_wok'; name = '女廚師·炒鍋動作序列' },
+  @{ id = 'chef_f_prep'; name = '女廚師·執碼傳菜序列' },
+  @{ id = 'waiter_m_walk'; name = '男跑堂·端菜行走序列' },
+  @{ id = 'waiter_m_tea'; name = '男跑堂·奉茶收銀序列' },
+  @{ id = 'waiter_f_walk'; name = '女跑堂·端菜行走序列' },
+  @{ id = 'waiter_f_tea'; name = '女跑堂·奉茶收銀序列' },
+  @{ id = 'patron_m_sheet'; name = '一般男茶客·行走入座序列' },
+  @{ id = 'patron_f_sheet'; name = '一般女茶客·行走入座序列' },
+  @{ id = 'vip_m_sheet'; name = '挑剔貴客男·動作序列' },
+  @{ id = 'vip_f_sheet'; name = '挑剔貴客女·動作序列' }
+)
+foreach ($sp in $sprites) {
+  $seedCounter += 79
+  Add-Task -Id ("sprite_{0}" -f $sp.id) -Server 'remote' -Block 6 -Category 'sprite_sheet' -Title ("精靈圖·{0}" -f $sp.name) `
+    -OutputPath ("assets/sprites/{0}.png" -f $sp.id) -Width 1024 -Height 1024 -Transparent $true `
+    -Pipeline 'sprite_generator' -RequiresGguf $true `
+    -Prompt ("isometric 4x4 game character animation sprite sheet, {0}, Paladin Inn (仙劍客棧風) warm hand-painted sprite art, crisp dark outline, transparent background, consistent proportions across frames, no text" -f $sp.name) -Seed $seedCounter
+}
+
+$localTasks = @($tasks | Where-Object { $_.server -eq 'local' })
+$remoteTasks = @($tasks | Where-Object { $_.server -eq 'remote' })
+$avatarTasks = @($tasks | Where-Object { $_.category -like 'avatar_*' })
+$approvedTasks = @($tasks | Where-Object { $_.approved -eq $true })
+$heldTasks = @($tasks | Where-Object { $_.approved -ne $true })
+
+$payload = [ordered]@{
+  version = 2
+  style = '仙劍客棧風'
+  generatedAt = (Get-Date).ToString('o')
+  approvedCategories = @('dish', 'decor', 'scene', 'texture', 'map_card')
+  servers = [ordered]@{
+    local = 'http://127.0.0.1:8188'
+    remote = 'http://172.18.30.155:8188'
+  }
+  totals = [ordered]@{
+    all = $tasks.Count
+    approved = $approvedTasks.Count
+    unapproved = $heldTasks.Count
+    local = $localTasks.Count
+    remote = $remoteTasks.Count
+    characters = $avatarTasks.Count
+  }
+  tasks = $tasks
+}
+
+$json = $payload | ConvertTo-Json -Depth 6
+[System.IO.File]::WriteAllText($queuePath, $json, [System.Text.UTF8Encoding]::new($false))
+
+Write-Output ("Queue built: {0}" -f $queuePath)
+Write-Output ("Totals -> All: {0} | Approved: {1} | Held (unapproved): {2} | Characters: {3}" -f $tasks.Count, $approvedTasks.Count, $heldTasks.Count, $avatarTasks.Count)
+Write-Output ("  Approved Block 1 (dishes):    {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 1 }).Count))
+Write-Output ("  Approved Block 2 (deco):      {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 2 }).Count))
+Write-Output ("  Approved Block 3 (scene):     {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 3 }).Count))
+Write-Output ("  Approved Block 4 (building):  {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 4 }).Count))
+Write-Output ("  Held (unapproved) tasks:      {0}" -f $heldTasks.Count)
