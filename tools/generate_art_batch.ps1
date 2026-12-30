@@ -1,12 +1,10 @@
 ﻿param(
-  [ValidateSet('both','local','remote')]
+  [ValidateSet('remote')]
   [string]$Server = 'remote',
   [int]$Block = 0,
   [int]$Limit = 0,
   [switch]$DryRun,
-  [switch]$SkipLocalRembg,
   [bool]$ApprovedOnly = $true,
-  [string]$LocalUrl = 'http://127.0.0.1:8188',
   [string]$RemoteUrl = 'http://172.18.30.155:8188'
 )
 
@@ -51,95 +49,6 @@ function Test-RembgAvailable([string]$BaseUrl) {
     return ($null -ne $info -and ($info.PSObject.Properties.Name -contains 'Image Rembg (Remove Background)'))
   } catch {
     return $false
-  }
-}
-
-function Invoke-LocalRembgCutout([string]$LocalBaseUrl, [string]$ImagePath, [string]$TaskId) {
-  $url = $LocalBaseUrl.TrimEnd('/')
-  Add-Type -AssemblyName System.Net.Http
-  $client = New-Object System.Net.Http.HttpClient
-  $client.Timeout = [TimeSpan]::FromSeconds(60)
-  try {
-    $mp = New-Object System.Net.Http.MultipartFormDataContent
-    $fileBytes = [System.IO.File]::ReadAllBytes($ImagePath)
-    $byteContent = New-Object System.Net.Http.ByteArrayContent -ArgumentList (, $fileBytes)
-    $byteContent.Headers.ContentType = [System.Net.Http.Headers.MediaTypeHeaderValue]::Parse('image/png')
-    $uploadName = ("dt_rembg_{0}.png" -f $TaskId)
-    $mp.Add($byteContent, 'image', $uploadName)
-    $mp.Add((New-Object System.Net.Http.StringContent('true')), 'overwrite')
-    $uploadResp = $client.PostAsync("$url/upload/image", $mp).GetAwaiter().GetResult()
-    $uploadResp.EnsureSuccessStatusCode() | Out-Null
-    $uploadJson = $uploadResp.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
-    $imgName = if ($uploadJson.subfolder) { "$($uploadJson.subfolder)/$($uploadJson.name)" } else { [string]$uploadJson.name }
-
-    $wf = [ordered]@{
-      '1' = [ordered]@{
-        class_type = 'LoadImage'
-        inputs = [ordered]@{
-          image = $imgName
-        }
-      }
-      '2' = [ordered]@{
-        class_type = 'Image Rembg (Remove Background)'
-        inputs = [ordered]@{
-          images = @('1', 0)
-          transparency = $true
-          model = 'isnet-general-use'
-          post_processing = $false
-          only_mask = $false
-          alpha_matting = $false
-          alpha_matting_foreground_threshold = 240
-          alpha_matting_background_threshold = 10
-          alpha_matting_erode_size = 10
-          background_color = 'none'
-        }
-      }
-      '3' = [ordered]@{
-        class_type = 'SaveImage'
-        inputs = [ordered]@{
-          images = @('2', 0)
-          filename_prefix = ("dream_teahouse_rembg/{0}" -f $TaskId)
-        }
-      }
-    }
-
-    $body = (@{ prompt = $wf } | ConvertTo-Json -Depth 12)
-    $bytes = [System.Text.Encoding]::UTF8.GetBytes($body)
-    $resp = Invoke-RestMethod -Uri "$url/prompt" -Method Post -ContentType 'application/json; charset=utf-8' -Body $bytes -TimeoutSec 30
-    $promptId = $resp.prompt_id
-    if (-not $promptId) { throw "Local RemBG returned no prompt_id for $TaskId" }
-
-    $deadline = (Get-Date).AddSeconds(90)
-    $savedImg = $null
-    while ((Get-Date) -lt $deadline) {
-      Start-Sleep -Seconds 2
-      $hist = Invoke-RestMethod -Uri "$url/history/$promptId" -TimeoutSec 10
-      if ($hist.PSObject.Properties.Name -contains $promptId) {
-        $entry = $hist.$promptId
-        if ($entry.status -and $entry.status.status_str -eq 'error') {
-          throw "Local RemBG error for $TaskId ($promptId)"
-        }
-        if ($entry.outputs -and ($entry.outputs.PSObject.Properties.Name -contains '3')) {
-          $imgs = $entry.outputs.'3'.images
-          if ($imgs -and $imgs.Count -gt 0) {
-            $savedImg = $imgs[0]
-            break
-          }
-        }
-      }
-    }
-    if (-not $savedImg) { throw "Timed out waiting for local RemBG on $TaskId" }
-
-    $fn = [System.Uri]::EscapeDataString([string]$savedImg.filename)
-    $sf = [System.Uri]::EscapeDataString([string]$savedImg.subfolder)
-    $tp = [System.Uri]::EscapeDataString([string]$savedImg.type)
-    $viewUrl = "$url/view?filename=$fn&subfolder=$sf&type=$tp"
-    $tmpPath = "$ImagePath.rembg.tmp"
-    Invoke-WebRequest -Uri $viewUrl -OutFile $tmpPath -TimeoutSec 60 | Out-Null
-    Move-Item -Path $tmpPath -Destination $ImagePath -Force
-    return $true
-  } finally {
-    $client.Dispose()
   }
 }
 
@@ -297,13 +206,9 @@ function Invoke-ComfyTask([string]$BaseUrl, $task, [bool]$HasRembg) {
   return $destPath
 }
 
-$runTargets = @()
-if ($Server -eq 'both' -or $Server -eq 'local') {
-  $runTargets += [pscustomobject]@{ key = 'local'; url = $LocalUrl; label = '127.0.0.1:8188 (light)' }
-}
-if ($Server -eq 'both' -or $Server -eq 'remote') {
-  $runTargets += [pscustomobject]@{ key = 'remote'; url = $RemoteUrl; label = '172.18.30.155:8188 (heavy)' }
-}
+$runTargets = @(
+  [pscustomobject]@{ key = 'remote'; url = $RemoteUrl; label = '172.18.30.155:8188 (heavy)' }
+)
 
 $timestamp = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
 $summaryLines = @()
@@ -313,11 +218,7 @@ foreach ($target in $runTargets) {
   $online = Test-ComfyOnline $target.url
   Write-Output ("[{0}] Online: {1}" -f $target.label, $online)
   if (-not $online) {
-    $note = if ($target.key -eq 'remote') {
-      "OFFLINE — deferred cleanly (172.18.30.155:8188 not yet ready)."
-    } else {
-      "OFFLINE — local server unreachable."
-    }
+    $note = "OFFLINE — deferred cleanly (172.18.30.155:8188 not yet ready)."
     Write-Output ("  -> {0}" -f $note)
     $summaryLines += ("- **{0}**: {1}" -f $target.label, $note)
     continue
@@ -364,8 +265,6 @@ foreach ($target in $runTargets) {
   $ggufChecked = $false
   $ggufOk = $false
   $rembgOk = Test-RembgAvailable $target.url
-  $localRembgChecked = $false
-  $localRembgOk = $false
   Write-Output ("  -> RemBG node available: {0}" -f $rembgOk)
   $doneCount = 0
   $skipCount = 0
@@ -395,27 +294,7 @@ foreach ($target in $runTargets) {
       Write-Output ("  [RUN] {0} ({1}x{2}, remoteAlpha={3})..." -f $task.id, $task.width, $task.height, $useAlpha)
       $savedFile = Invoke-ComfyTask $target.url $task $rembgOk
       $cutoutNote = ''
-      if ([bool]$task.transparent -and -not $rembgOk -and -not $SkipLocalRembg -and $target.key -eq 'remote') {
-        if (-not $localRembgChecked) {
-          $localRembgOk = (Test-ComfyOnline $LocalUrl) -and (Test-RembgAvailable $LocalUrl)
-          $localRembgChecked = $true
-          Write-Output ("  -> Local RemBG post-process available ({0}): {1}" -f $LocalUrl, $localRembgOk)
-        }
-        if ($localRembgOk) {
-          try {
-            Write-Output ("  [CUTOUT] {0} via local RemBG..." -f $task.id)
-            $null = Invoke-LocalRembgCutout $LocalUrl $savedFile $task.id
-            $cutoutNote = 'Cutout via local RemBG'
-            Write-Output ("  [OK]  {0} transparent cutout applied" -f $task.id)
-          } catch {
-            $localRembgOk = $false
-            $cutoutNote = 'Saved opaque (local RemBG failed; skipped for rest of run)'
-            Write-Warning ("  [WARN] {0} local RemBG failed, keeping opaque image and disabling local RemBG for this run: {1}" -f $task.id, $_.Exception.Message)
-          }
-        } else {
-          $cutoutNote = 'Saved opaque (no RemBG available)'
-        }
-      } elseif ([bool]$task.transparent -and -not $rembgOk) {
+      if ([bool]$task.transparent -and -not $rembgOk) {
         $cutoutNote = 'Saved opaque (server lacks Image Rembg node)'
       }
       $task.status = 'done'
