@@ -81,10 +81,10 @@ if ($redChamber.Count -ne 72) {
 $starterNames = @('白勝', '王定六', '傻大姐', '墜兒', '焦大')
 $ssNames = @('盧俊義', '關勝', '公孫勝', '燕青', '賈元春', '平兒', '薛寶釵', '北靜王', '賈母', '王熙鳳', '探春', '鴛鴦')
 
-$styleIcon = 'classic Chinese inn RPG game icon, Paladin Inn (仙劍客棧風) warm hand-painted illustration style, crisp dark brown ink lineart, rich gouache shading, antique gold and lacquer accents, centered single subject on clean solid neutral background for clean cutout, no text, no watermark, no frame'
-$stylePortrait = 'classic Chinese inn RPG character bust portrait, Paladin Inn (仙劍客棧風) warm hand-painted Song-Ming dynasty illustration style, expressive face, crisp ink lineart, soft watercolor gouache shading, warm amber lantern rim light, crimson jade antique gold clothing accents, solid warm parchment cream studio background, head and shoulders centered, no text, no watermark, no signature'
-$styleBoss = 'classic Chinese inn RPG enemy boss full upper-body portrait, Paladin Inn (仙劍客棧風) warm hand-painted illustration style, dramatic crisp ink lineart, rich gouache shading, imposing martial aura, centered on clean solid dark neutral background for clean cutout, no text, no watermark'
-$styleScene = 'classic Chinese inn RPG wide environmental illustration, Paladin Inn (仙劍客棧風) warm hand-painted Song-Ming dynasty aesthetic, rich ink linework and lush gouache coloring, glowing red lanterns, warm timber eaves, cinematic depth, no text, no UI, no watermark'
+$styleIcon = 'classic Chinese inn RPG game icon, warm hand-painted Song-Ming dynasty illustration style, crisp dark brown ink lineart, rich gouache and watercolor shading, antique gold and lacquer accents, centered single subject on clean solid neutral parchment background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark, no frame, blank wooden surfaces where present'
+$stylePortrait = 'classic Chinese inn RPG character bust portrait, warm hand-painted Song-Ming dynasty illustration style, expressive face, crisp ink lineart, soft watercolor gouache shading, warm amber lantern rim light, crimson jade antique gold clothing accents, solid warm parchment cream studio background, head and shoulders centered, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark, no signature'
+$styleBoss = 'classic Chinese inn RPG enemy boss full upper-body portrait, warm hand-painted Song-Ming dynasty illustration style, dramatic crisp ink lineart, rich gouache shading, imposing martial aura, centered on clean solid dark neutral background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark'
+$styleScene = 'classic Chinese inn RPG wide environmental illustration, warm hand-painted Song-Ming dynasty aesthetic, rich ink linework and lush gouache coloring, glowing red lanterns, warm timber eaves, cinematic depth, blank wooden signboards without writing, strictly no text, no calligraphy, no Chinese characters, no UI, no logo, no watermark'
 
 $tasks = New-Object System.Collections.Generic.List[object]
 
@@ -107,21 +107,31 @@ function Add-Task {
   $status = 'pending'
   $genAt = $null
   $srvUsed = $null
+  $legacyId = if ($Id -like 'decoration_*') { 'decor_' + $Id.Substring(11) } else { $null }
   if ($existingDone.ContainsKey($Id)) {
     $old = $existingDone[$Id]
+    $status = 'done'
+    $genAt = $old.generatedAt
+    $srvUsed = $old.serverUsed
+  } elseif ($legacyId -and $existingDone.ContainsKey($legacyId)) {
+    $old = $existingDone[$legacyId]
     $status = 'done'
     $genAt = $old.generatedAt
     $srvUsed = $old.serverUsed
   }
   $approvedMap = @{
     'dish' = 1
-    'decor' = 2
+    'decoration' = 2
     'scene' = 3
     'texture' = 3
     'map_card' = 4
+    'equipment' = 5
+    'furniture' = 6
+    'kitchen_area' = 7
+    'interior_design' = 8
   }
   $isApproved = $approvedMap.ContainsKey($Category)
-  $effBlock = if ($isApproved) { $approvedMap[$Category] } else { $Block + 4 }
+  $effBlock = if ($isApproved) { $approvedMap[$Category] } else { $Block + 8 }
   $tasks.Add([ordered]@{
     id = $Id
     server = $Server
@@ -211,8 +221,8 @@ $decors = @(
 )
 foreach ($dc in $decors) {
   $seedCounter += 29
-  Add-Task -Id ("decor_{0}" -f $dc.id) -Server 'remote' -Block 2 -Category 'decor' -Title ("裝潢·{0}" -f $dc.name) `
-    -OutputPath ("assets/icons/decor/{0}.png" -f $dc.id) -Width 512 -Height 512 -Transparent $true `
+  Add-Task -Id ("decoration_{0}" -f $dc.id) -Server 'remote' -Block 2 -Category 'decoration' -Title ("裝潢·{0}" -f $dc.name) `
+    -OutputPath ("assets/icons/decoration/{0}.png" -f $dc.id) -Width 512 -Height 512 -Transparent $true `
     -Pipeline 'z_image_turbo' -RequiresGguf $false `
     -Prompt ("{0}, {1}" -f $dc.desc, $styleIcon) -Seed $seedCounter
 }
@@ -434,27 +444,80 @@ for ($i = 0; $i -lt $remWM.Count; $i++) {
     -Prompt (Build-CharPrompt $ch $false $false) -Seed $seedCounter
 }
 
+# ── NEW APPROVED BLOCKS 6..8: Furniture (10), Kitchen Areas (6), Interior Design (6) ──
+$furnitureItems = @(
+  @{ id = 'round_table'; name = '圓木八仙桌'; desc = 'traditional round dark lacquered wooden Chinese dining table with carved cloud apron and warm polished tabletop grain, isometric 3/4 view' },
+  @{ id = 'square_table'; name = '雕花方茶桌'; desc = 'refined square carved rosewood Chinese tea table inlaid with antique bronze corner brackets and smooth satin surface, isometric 3/4 view' },
+  @{ id = 'wooden_stool'; name = '圓木高凳'; desc = 'sturdy round ancient Chinese tavern wooden stool with curved mortise legs and subtle brass footrest ring, isometric 3/4 view' },
+  @{ id = 'armchair'; name = '官帽太師椅'; desc = 'classic Song-Ming dynasty carved rosewood scholar armchair with crimson silk seat cushion and graceful arched backrest, isometric 3/4 view' },
+  @{ id = 'cashier_desk'; name = '掌櫃高櫃檯'; desc = 'tall antique lacquered wooden innkeeper counter desk with lattice front paneling, wooden abacus, brush holder and blank ledger book, isometric 3/4 view' },
+  @{ id = 'tea_cabinet'; name = '多寶格茶櫃'; desc = 'tall antique dark wood curio display shelf cabinet neatly holding celadon teapots, purple clay canisters and ceramic bowls, isometric 3/4 view' },
+  @{ id = 'staircase'; name = '雅座木樓梯'; desc = 'crafted traditional Chinese timber indoor staircase with carved dark lacquer balustrades and warm brass post caps, isometric 3/4 view' },
+  @{ id = 'wood_railing'; name = '雕花木欄杆'; desc = 'modular ancient Chinese wooden mezzanine railing section featuring delicate geometric lattice fretwork and warm amber highlights, isometric 3/4 view' },
+  @{ id = 'rest_daybed'; name = '羅漢歇息榻'; desc = 'cozy antique Chinese wooden luohan daybed couch with folded jade-green silk quilt, embroidered bolster pillows and low side armrest, isometric 3/4 view' },
+  @{ id = 'serving_cart'; name = '木製傳菜推車'; desc = 'two-tier traditional wooden restaurant serving cart on iron-rimmed wheels carrying bamboo steamer baskets and porcelain plates, isometric 3/4 view' }
+)
+foreach ($fn in $furnitureItems) {
+  $seedCounter += 83
+  Add-Task -Id ("furn_{0}" -f $fn.id) -Server 'remote' -Block 6 -Category 'furniture' -Title ("家具·{0}" -f $fn.name) `
+    -OutputPath ("assets/icons/furniture/{0}.png" -f $fn.id) -Width 512 -Height 512 -Transparent $true `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $fn.desc, $styleIcon) -Seed $seedCounter
+}
+
+$kitchenAreas = @(
+  @{ id = 'kitchen_main_scene'; name = '後廚全景'; w = 1344; h = 768; desc = 'spacious warm-lit ancient Chinese teahouse back kitchen overview featuring brick masonry double hearth woks with rising steam, sturdy wooden prep chopping tables, neatly stacked spice jars, hanging iron ladles, steaming bamboo baskets and open serving pass window' },
+  @{ id = 'kitchen_station_wok'; name = '炒鍋灶台區'; w = 768; h = 768; desc = 'cozy close-up view of a traditional Chinese brick hearth wok cooking station with roaring orange fire flames beneath heavy forged black-iron woks, aromatic steam wisps and ceramic oil pitchers' },
+  @{ id = 'kitchen_station_prep'; name = '執碼案台區'; w = 768; h = 768; desc = 'organized ancient Chinese kitchen chopping and prep station with thick round wooden butcher block, gleaming steel cleaver, freshly sliced emerald scallions, bamboo baskets of vegetables and tidy mise-en-place bowls' },
+  @{ id = 'kitchen_station_sauce'; name = '打荷配料區'; w = 768; h = 768; desc = 'aromatic traditional Chinese seasoning and garnish station packed with glazed earthenware jars of chili oil, soy sauce, star anise, Sichuan peppercorns, ginger roots and brass measuring spoons' },
+  @{ id = 'kitchen_station_pass'; name = '傳菜窗口區'; w = 768; h = 768; desc = 'warm wooden kitchen pass-through serving window framed by carved lattice trim where steaming porcelain dishes and bamboo dim-sum steamers await pickup under hanging amber paper lanterns' },
+  @{ id = 'kitchen_pantry_cellar'; name = '後廚食材庫房'; w = 768; h = 768; desc = 'cool tidy ancient Chinese teahouse pantry cellar lined with timber shelving holding woven grain sacks, pickled vegetable crocks, hanging dried sausages, garlic braids and a carved wooden icebox chest' }
+)
+foreach ($ka in $kitchenAreas) {
+  $seedCounter += 89
+  Add-Task -Id ("kitchen_{0}" -f $ka.id) -Server 'remote' -Block 7 -Category 'kitchen_area' -Title ("廚房區域·{0}" -f $ka.name) `
+    -OutputPath ("assets/kitchen/{0}.png" -f $ka.id) -Width $ka.w -Height $ka.h -Transparent $false `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $ka.desc, $styleScene) -Seed $seedCounter
+}
+
+$interiorDesigns = @(
+  @{ id = 'interior_main_hall'; name = '茶樓一樓大堂'; desc = 'grand inviting interior wide view of an ancient Chinese two-story teahouse ground-floor dining hall, warm flagstone floor, round wooden tables and stools, glowing red silk palace lanterns, carved lattice windows streaming golden afternoon sunbeams and steaming ceramic teapots' },
+  @{ id = 'interior_mezzanine'; name = '二樓雅座迴廊'; desc = 'elegant upper mezzanine wooden balcony gallery inside a classic Chinese teahouse overlooking the lantern-lit hall below, carved wood railings, folding ink-landscape screens, low tea tables and warm hanging amber paper lanterns' },
+  @{ id = 'interior_vip_box'; name = '天字號貴賓包廂'; desc = 'luxurious private VIP dining chamber inside an imperial-style Chinese teahouse featuring gilded folding landscape screen, rosewood round table with silk-cushioned armchairs, antique guzheng zither, blue-and-white porcelain tea service and golden dragon ceiling lantern' },
+  @{ id = 'interior_restroom_lounge'; name = '員工休息室'; desc = 'peaceful cozy ancient Chinese teahouse staff rest lounge room with timber plank flooring, warm wooden luohan daybeds layered with jade silk quilts, low tea stool holding a clay teapot, warm paper screen window and soft comforting dusk lantern light' },
+  @{ id = 'interior_front_counter'; name = '前堂帳房與櫃檯'; desc = 'detailed interior view of an antique Chinese teahouse cashier and reception corner with tall carved rosewood counter, brass abacus, neat blank cloth-bound ledger, tall curio tea cabinet filled with porcelain jars and warm swaying red entrance lantern' },
+  @{ id = 'interior_entrance_foyer'; name = '茶樓正門玄關'; desc = 'welcoming interior foyer of a classical Chinese teahouse looking outward through carved open lattice double doors onto a warm courtyard, stone threshold, potted bamboo, glowing twin palace lanterns, blank wooden signboard frame and warm golden welcoming ambiance' }
+)
+foreach ($idn in $interiorDesigns) {
+  $seedCounter += 97
+  Add-Task -Id ("interior_{0}" -f $idn.id) -Server 'remote' -Block 8 -Category 'interior_design' -Title ("室內裝修·{0}" -f $idn.name) `
+    -OutputPath ("assets/interior/{0}.png" -f $idn.id) -Width 1344 -Height 768 -Transparent $false `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $idn.desc, $styleScene) -Seed $seedCounter
+}
+
 # Heavy Block 6 (12): Animated Sprite Sheets (requires ComfyUI-GGUF on 172.18.30.155:8188)
 $sprites = @(
-  @{ id = 'chef_m_wok'; name = '男廚師·炒鍋動作序列' },
-  @{ id = 'chef_m_prep'; name = '男廚師·執碼傳菜序列' },
-  @{ id = 'chef_f_wok'; name = '女廚師·炒鍋動作序列' },
-  @{ id = 'chef_f_prep'; name = '女廚師·執碼傳菜序列' },
-  @{ id = 'waiter_m_walk'; name = '男跑堂·端菜行走序列' },
-  @{ id = 'waiter_m_tea'; name = '男跑堂·奉茶收銀序列' },
-  @{ id = 'waiter_f_walk'; name = '女跑堂·端菜行走序列' },
-  @{ id = 'waiter_f_tea'; name = '女跑堂·奉茶收銀序列' },
-  @{ id = 'patron_m_sheet'; name = '一般男茶客·行走入座序列' },
-  @{ id = 'patron_f_sheet'; name = '一般女茶客·行走入座序列' },
-  @{ id = 'vip_m_sheet'; name = '挑剔貴客男·動作序列' },
-  @{ id = 'vip_f_sheet'; name = '挑剔貴客女·動作序列' }
+  @{ id = 'chef_m_wok'; name = '男廚師·炒鍋動作序列'; desc = 'male Song-dynasty chef tossing an iron wok' },
+  @{ id = 'chef_m_prep'; name = '男廚師·執碼傳菜序列'; desc = 'male Song-dynasty chef prepping and carrying dishes' },
+  @{ id = 'chef_f_wok'; name = '女廚師·炒鍋動作序列'; desc = 'female Song-dynasty chef tossing an iron wok' },
+  @{ id = 'chef_f_prep'; name = '女廚師·執碼傳菜序列'; desc = 'female Song-dynasty chef prepping and carrying dishes' },
+  @{ id = 'waiter_m_walk'; name = '男跑堂·端菜行走序列'; desc = 'male Qing-dynasty waiter walking with serving tray' },
+  @{ id = 'waiter_m_tea'; name = '男跑堂·奉茶收銀序列'; desc = 'male Qing-dynasty waiter pouring tea and tending counter' },
+  @{ id = 'waiter_f_walk'; name = '女跑堂·端菜行走序列'; desc = 'female Qing-dynasty waitress walking with serving tray' },
+  @{ id = 'waiter_f_tea'; name = '女跑堂·奉茶收銀序列'; desc = 'female Qing-dynasty waitress pouring tea and tending counter' },
+  @{ id = 'patron_m_sheet'; name = '一般男茶客·行走入座序列'; desc = 'male ancient Chinese teahouse patron walking and sitting' },
+  @{ id = 'patron_f_sheet'; name = '一般女茶客·行走入座序列'; desc = 'female ancient Chinese teahouse patron walking and sitting' },
+  @{ id = 'vip_m_sheet'; name = '挑剔貴客男·動作序列'; desc = 'wealthy male noble VIP patron holding a folding fan' },
+  @{ id = 'vip_f_sheet'; name = '挑剔貴客女·動作序列'; desc = 'wealthy female noble VIP patron in silk attire' }
 )
 foreach ($sp in $sprites) {
   $seedCounter += 79
   Add-Task -Id ("sprite_{0}" -f $sp.id) -Server 'remote' -Block 6 -Category 'sprite_sheet' -Title ("精靈圖·{0}" -f $sp.name) `
     -OutputPath ("assets/sprites/{0}.png" -f $sp.id) -Width 1024 -Height 1024 -Transparent $true `
     -Pipeline 'sprite_generator' -RequiresGguf $true `
-    -Prompt ("isometric 4x4 game character animation sprite sheet, {0}, Paladin Inn (仙劍客棧風) warm hand-painted sprite art, crisp dark outline, transparent background, consistent proportions across frames, no text" -f $sp.name) -Seed $seedCounter
+    -Prompt ("isometric 4x4 game character animation sprite sheet, {0}, warm hand-painted Song-Ming dynasty RPG sprite art, crisp dark outline, transparent background, consistent proportions across frames, strictly no text, no watermark" -f $sp.desc) -Seed $seedCounter
 }
 
 $localTasks = @($tasks | Where-Object { $_.server -eq 'local' })
@@ -464,10 +527,10 @@ $approvedTasks = @($tasks | Where-Object { $_.approved -eq $true })
 $heldTasks = @($tasks | Where-Object { $_.approved -ne $true })
 
 $payload = [ordered]@{
-  version = 2
-  style = '仙劍客棧風'
+  version = 3
+  style = '仙劍客棧風 (visual-only English prompt)'
   generatedAt = (Get-Date).ToString('o')
-  approvedCategories = @('dish', 'decor', 'scene', 'texture', 'map_card')
+  approvedCategories = @('dish', 'decoration', 'scene', 'texture', 'map_card', 'equipment', 'furniture', 'kitchen_area', 'interior_design')
   servers = [ordered]@{
     local = 'http://127.0.0.1:8188'
     remote = 'http://172.18.30.155:8188'
@@ -488,8 +551,12 @@ $json = $payload | ConvertTo-Json -Depth 6
 
 Write-Output ("Queue built: {0}" -f $queuePath)
 Write-Output ("Totals -> All: {0} | Approved: {1} | Held (unapproved): {2} | Characters: {3}" -f $tasks.Count, $approvedTasks.Count, $heldTasks.Count, $avatarTasks.Count)
-Write-Output ("  Approved Block 1 (dishes):    {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 1 }).Count))
-Write-Output ("  Approved Block 2 (deco):      {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 2 }).Count))
-Write-Output ("  Approved Block 3 (scene):     {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 3 }).Count))
-Write-Output ("  Approved Block 4 (building):  {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 4 }).Count))
-Write-Output ("  Held (unapproved) tasks:      {0}" -f $heldTasks.Count)
+Write-Output ("  Approved Block 1 (dishes):          {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 1 }).Count))
+Write-Output ("  Approved Block 2 (decoration):      {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 2 }).Count))
+Write-Output ("  Approved Block 3 (scene):           {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 3 }).Count))
+Write-Output ("  Approved Block 4 (building):        {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 4 }).Count))
+Write-Output ("  Approved Block 5 (equipment):       {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 5 }).Count))
+Write-Output ("  Approved Block 6 (furniture):       {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 6 }).Count))
+Write-Output ("  Approved Block 7 (kitchen_area):    {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 7 }).Count))
+Write-Output ("  Approved Block 8 (interior_design): {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 8 }).Count))
+Write-Output ("  Held (unapproved) tasks:            {0}" -f $heldTasks.Count)

@@ -27,3 +27,48 @@
 - **Approved Remaining**: `33` / `33` (Completed `0` / `33`)
 - **Held (Unapproved)**: `246` | **Completed Total (incl. prior tests)**: `2` / `279`
 
+## Run 2026-12-30 09:17:58 
+- **172.18.30.155:8188 (heavy)**: Block 1 - completed 10, skipped 0, errors 0 (`dish_d8, dish_d7, dish_d4, dish_d3, dish_d9, dish_d5, dish_d6, dish_d1, dish_d2, dish_d10`)
+- **Approved Remaining**: `23` / `33` (Completed `10` / `33`)
+- **Held (Unapproved)**: `246` | **Completed Total (incl. prior tests)**: `12` / `279`
+
+## Run 2026-12-30 09:18:41 
+- **172.18.30.155:8188 (heavy)**: Block 2 - completed 9, skipped 0, errors 0 (`decor_lantern, decor_lantern_gilded, decor_screen, decor_screen_gilded, decor_guzheng, decor_guzheng_gilded, decor_porcelain, decor_porcelain_gilded, decor_dragon_plaque`)
+- **Approved Remaining**: `14` / `33` (Completed `19` / `33`)
+- **Held (Unapproved)**: `246` | **Completed Total (incl. prior tests)**: `21` / `279`
+
+## Run 2026-12-30 09:19:21 
+- **172.18.30.155:8188 (heavy)**: Block 3 - completed 4, skipped 0, errors 0 (`scene_start_hero, scene_battle_arena, scene_festival_banner, scene_courtyard_tile`)
+- **Approved Remaining**: `10` / `33` (Completed `23` / `33`)
+- **Held (Unapproved)**: `246` | **Completed Total (incl. prior tests)**: `25` / `279`
+
+## Run 2026-12-30 09:20:04 
+- **172.18.30.155:8188 (heavy)**: Block 4 - completed 10, skipped 0, errors 0 (`map_south_pier, map_stone_market, map_border_cattle, map_herb_garden, map_spice_bazaar, map_jade_casino, map_capital_bank, map_kowloon_yamen, map_guild_hall, map_red_pavilion`)
+- **Approved Remaining**: `0` / `33` (Completed `33` / `33`)
+- **Held (Unapproved)**: `246` | **Completed Total (incl. prior tests)**: `35` / `279`
+
+## Run 2026-12-30 09:23:37 
+- **172.18.30.155:8188 (heavy)**: Block 1 - completed 10, skipped 0, errors 0 (`dish_d8, dish_d7, dish_d4, dish_d3, dish_d9, dish_d5, dish_d6, dish_d1, dish_d2, dish_d10`)
+- **Approved Remaining**: `49` / `59` (Completed `10` / `59`)
+- **Held (Unapproved)**: `242` | **Completed Total (incl. prior tests)**: `12` / `301`
+
+## Run 2026-12-30 09:24:21 
+- **172.18.30.155:8188 (heavy)**: Block 2 - completed 9, skipped 0, errors 0 (`decor_lantern, decor_lantern_gilded, decor_screen, decor_screen_gilded, decor_guzheng, decor_guzheng_gilded, decor_porcelain, decor_porcelain_gilded, decor_dragon_plaque`)
+- **Approved Remaining**: `40` / `59` (Completed `19` / `59`)
+- **Held (Unapproved)**: `242` | **Completed Total (incl. prior tests)**: `21` / `301`
+
+## Run 2026-12-30 09:25:00 
+- **172.18.30.155:8188 (heavy)**: Block 3 - completed 4, skipped 0, errors 0 (`scene_start_hero, scene_battle_arena, scene_festival_banner, scene_courtyard_tile`)
+- **Approved Remaining**: `36` / `59` (Completed `23` / `59`)
+- **Held (Unapproved)**: `242` | **Completed Total (incl. prior tests)**: `25` / `301`
+
+## Run 2026-12-30 09:25:50 
+- **172.18.30.155:8188 (heavy)**: Block 4 - completed 10, skipped 0, errors 0 (`map_south_pier, map_stone_market, map_border_cattle, map_herb_garden, map_spice_bazaar, map_jade_casino, map_capital_bank, map_kowloon_yamen, map_guild_hall, map_red_pavilion`)
+- **Approved Remaining**: `26` / `59` (Completed `33` / `59`)
+- **Held (Unapproved)**: `242` | **Completed Total (incl. prior tests)**: `35` / `301`
+
+## Run 2026-12-30 09:30:21 
+- **172.18.30.155:8188 (heavy)**: Block 5 - completed 4, skipped 0, errors 0 (`eq_stove, eq_wok, eq_knife, eq_icebox`)
+- **Approved Remaining**: `22` / `59` (Completed `37` / `59`)
+- **Held (Unapproved)**: `242` | **Completed Total (incl. prior tests)**: `39` / `301`
+
