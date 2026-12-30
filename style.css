@@ -972,9 +972,11 @@ canvas#gameCanvas.table-hover {
   min-width: 0;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   padding-bottom: 2px;
 }
+.dock-section::-webkit-scrollbar { display: none; }
 
 .dock-label {
   writing-mode: vertical-rl;
@@ -4363,7 +4365,7 @@ canvas#gameCanvas.table-hover {
   font-weight: 700;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1380px) {
   #top-bar {
     padding: 5px 10px;
     gap: 6px;
@@ -4373,9 +4375,11 @@ canvas#gameCanvas.table-hover {
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
     padding-bottom: 2px;
   }
+  nav.hud-group::-webkit-scrollbar { display: none; }
   nav.hud-group .btn-hud-icon,
   nav.hud-group .btn-hud {
     flex-shrink: 0;
@@ -5550,7 +5554,11 @@ canvas#gameCanvas.table-hover {
 .dock-dishes-wrap {
   height: 108px;
   align-items: center;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
+.dock-dishes-wrap::-webkit-scrollbar { display: none; }
 .dock-staff-wrap {
   display: flex;
   align-items: flex-end;
@@ -5564,7 +5572,10 @@ canvas#gameCanvas.table-hover {
   align-items: flex-end;
   padding-top: 14px;
   overflow-y: visible;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
+#dock-staff::-webkit-scrollbar { display: none; }
 .dock-controls-col {
   display: flex;
   flex-direction: column;
@@ -5856,7 +5867,7 @@ canvas#gameCanvas.table-hover {
   flex-shrink: 0;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1380px) {
   #top-bar {
     flex-wrap: wrap;
     padding: 5px 8px;
@@ -5918,20 +5929,21 @@ canvas#gameCanvas.table-hover {
 
 @media (max-width: 640px) {
   #bottom-dock {
-    height: 104px;
+    height: 110px;
     grid-template-columns: 0.9fr 1.1fr;
     gap: 6px;
     padding: 4px 6px 6px;
   }
   .dock-dishes-wrap {
-    height: 92px;
+    height: 98px;
+    overflow-y: hidden;
   }
   .dock-staff-wrap,
   #dock-staff {
-    height: 94px;
+    height: 100px;
   }
   #dock-staff {
-    padding-top: 12px;
+    padding-top: 16px;
   }
   .ready-dish-card {
     min-width: 82px;
@@ -5947,7 +5959,7 @@ canvas#gameCanvas.table-hover {
   .staff-card.inn-card {
     min-width: 64px;
     width: 66px;
-    height: 82px;
+    height: 78px;
   }
   .staff-overhead-orb {
     width: 24px;
