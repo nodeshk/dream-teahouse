@@ -3,6 +3,10 @@
 
   const SAVE_KEY = 'dream_teahouse_save_v1';
   const RANKS = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS'];
+  const RANK_LABELS = { F: '凡夫', E: '庸人', D: '平實', C: '能手', B: '出眾', A: '超群', S: '名家', SS: '絕代' };
+  function formatRankLabel(rank) {
+    return RANK_LABELS[rank] || String(rank || '凡夫');
+  }
   const RANK_SALARY = { F: 180, E: 220, D: 270, C: 340, B: 430, A: 550, S: 700, SS: 900 };
   const CLASS_SCORE_CAP = { F: 100, E: 180, D: 280, C: 400, B: 550, A: 720, S: 920, SS: 9999 };
   const CLASS_UPGRADE_COST = { F: 500, E: 750, D: 950, C: 5000, B: 18000, A: 50000, S: 2000000 };
@@ -161,7 +165,7 @@
       upgradeName: '鎏金大紅宮燈',
       ambienceBonus: 12,
       scoreBonus: 15,
-      desc: '市集惡霸進度達 100% 且茶樓達 F 級，永久升級「大紅宮燈 ➔ 鎏金大紅宮燈」（環境 +12、評分 +15）'
+      desc: '市集惡霸進度達 100% 且茶樓達凡夫級，永久升級「大紅宮燈 ➔ 鎏金大紅宮燈」（環境 +12、評分 +15）'
     },
     {
       id: 'bounty_plant',
@@ -173,7 +177,7 @@
       upgradeName: '描金山水屏風',
       ambienceBonus: 18,
       scoreBonus: 22,
-      desc: '山野毒菇怪進度達 100% 且茶樓達 D 級，永久升級「山水屏風 ➔ 描金山水屏風」（環境 +18、評分 +22）'
+      desc: '山野毒菇怪進度達 100% 且茶樓達平實級，永久升級「山水屏風 ➔ 描金山水屏風」（環境 +18、評分 +22）'
     },
     {
       id: 'bounty_cow',
@@ -185,7 +189,7 @@
       upgradeName: '御賜金龍匾額',
       ambienceBonus: 22,
       scoreBonus: 28,
-      desc: '草原牛王進度達 100% 且茶樓達 C 級，永久獲頒「御賜金龍匾額」（環境 +22、評分 +28）'
+      desc: '草原牛王進度達 100% 且茶樓達能手級，永久獲頒「御賜金龍匾額」（環境 +22、評分 +28）'
     },
     {
       id: 'bounty_fish',
@@ -197,7 +201,7 @@
       upgradeName: '紫檀鳳首古箏',
       ambienceBonus: 26,
       scoreBonus: 32,
-      desc: '漁霸黑龍進度達 100% 且茶樓達 B 級，永久升級「古箏雅座 ➔ 紫檀鳳首古箏」（環境 +26、評分 +32）'
+      desc: '漁霸黑龍進度達 100% 且茶樓達出眾級，永久升級「古箏雅座 ➔ 紫檀鳳首古箏」（環境 +26、評分 +32）'
     },
     {
       id: 'bounty_spice',
@@ -209,7 +213,7 @@
       upgradeName: '御窯描金青花瓷',
       ambienceBonus: 38,
       scoreBonus: 50,
-      desc: '大漠盜賊頭目進度達 100% 且茶樓達 S 級，永久升級「青花名瓷茶具 ➔ 御窯描金青花瓷」（環境 +38、評分 +50）'
+      desc: '大漠盜賊頭目進度達 100% 且茶樓達名家級，永久升級「青花名瓷茶具 ➔ 御窯描金青花瓷」（環境 +38、評分 +50）'
     }
   ];
   const STOCK_BASE_PRICES = { fish: 120, pig: 95, cow: 180, plant: 70, spice: 150 };
@@ -1372,7 +1376,7 @@
       icon: '🏮',
       name: '中秋節盛會',
       location: '怡紅院',
-      summary: '九龍城舉辦中秋節盛會，全數 SS 潛力傳奇人物均僅出現於「怡紅院」！挑戰 5 題猜燈謎贏取 SS 廚師聘書，挑戰 5 題對詩贏取 SS 跑堂聘書。',
+      summary: '九龍城舉辦中秋節盛會，全數絕代潛力傳奇人物均僅出現於「怡紅院」！挑戰 5 題猜燈謎贏取絕代廚師聘書，挑戰 5 題對詩贏取絕代跑堂聘書。',
       action: 'open-festival',
       actionMode: 'hub'
     }
@@ -1924,6 +1928,8 @@
     state: state,
     avgStats: avgStats,
     calcRank: calcRank,
+    RANK_LABELS: RANK_LABELS,
+    formatRankLabel: formatRankLabel,
     calcStaffSalary: calcStaffSalary,
     getClassLimits: getClassLimits,
     isDecorUnlocked: isDecorUnlocked,

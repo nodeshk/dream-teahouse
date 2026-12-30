@@ -5,6 +5,7 @@
   const CLASS_SCORE_CAP = TS.CLASS_SCORE_CAP;
   const state = TS.state;
   const calcRank = TS.calcRank;
+  const formatRankLabel = TS.formatRankLabel || function (r) { return String(r || ''); };
   const calcStaffSalary = TS.calcStaffSalary;
   const getStaffProfile = TS.getStaffProfile;
   const recordWantedBattleWin = TS.recordWantedBattleWin;
@@ -618,7 +619,7 @@
                   '<span><strong>' + escapeHtml(u.name) + '</strong>（' + (u.role === 'chef' ? '護衛·廚師' : '先鋒·跑堂') + ' · Lv.' + (u.levelNow || 1) + '） EXP +' + u.expGain + ' → ' + u.expNow + '/100</span>' +
                   '<span>' +
                     (u.leveledUp ? '<span class="rank-up-pill" style="margin-right:4px;">LEVEL UP! +2全屬性</span>' : '') +
-                    (rankChanged ? '<span class="rank-up-pill">晉升 ' + escapeHtml(u.beforeRank) + ' ➔ ' + escapeHtml(u.afterRank) + '</span>' : '<span class="rank-badge rank-' + escapeHtml(u.afterRank) + ' rank-badge-sm">' + escapeHtml(u.afterRank) + '</span>') +
+                    (rankChanged ? '<span class="rank-up-pill">晉升 ' + escapeHtml(formatRankLabel(u.beforeRank)) + ' ➔ ' + escapeHtml(formatRankLabel(u.afterRank)) + '</span>' : '<span class="rank-badge rank-' + escapeHtml(u.afterRank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(u.afterRank)) + '</span>') +
                   '</span>' +
                 '</div>' +
                 '<div class="reward-deltas">' + deltaPills + stSummary + cappedNote + '</div>' +
@@ -658,7 +659,7 @@
           '<div class="battle-turn-banner">' + turnBanner + '</div>' +
           '<div class="enemy-zone">' +
             '<div class="unit-box boss-unit ' + (b.activeId === enemy.id && !b.finished ? 'active-turn' : '') + ' ' + (enemy.hp <= 0 ? 'ko' : '') + '">' +
-              '<div style="font-size:15px;font-weight:900;color:#fca5a5;">' + escapeHtml(enemy.name) + ' <span class="rank-badge rank-' + escapeHtml(enemy.rank) + ' rank-badge-sm">' + escapeHtml(enemy.rank) + '</span></div>' +
+              '<div style="font-size:15px;font-weight:900;color:#fca5a5;">' + escapeHtml(enemy.name) + ' <span class="rank-badge rank-' + escapeHtml(enemy.rank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(enemy.rank)) + '</span></div>' +
               '<div style="font-size:11px;">HP ' + enemy.hp + '/' + enemy.maxHp + ' ｜ 攻 ' + enemy.atk + ' ｜ 防 ' + enemy.def + '</div>' +
               '<div class="hp-bar"><div class="hp-fill enemy" style="width:' + ((enemy.hp / enemy.maxHp) * 100) + '%"></div></div>' +
               (enemy.charging ? '<div class="unit-tags"><span class="unit-tag charge">⚠ 蓄力重擊中</span></div>' : '') +
@@ -677,7 +678,7 @@
               else if (a.staminaFactor < 1) tags.push('<span class="unit-tag fatigued">疲勞 -22%</span>');
               return (
                 '<div class="unit-box ' + roleCls + ' ' + (a.taunting ? 'taunting' : '') + ' ' + (b.activeId === a.id && !b.finished ? 'active-turn' : '') + ' ' + (a.hp <= 0 ? 'ko' : '') + '">' +
-                  '<div style="font-weight:800;font-size:13px;">' + escapeHtml(a.name) + ' <span class="rank-badge rank-' + escapeHtml(a.rank) + ' rank-badge-sm">' + escapeHtml(a.rank) + '</span></div>' +
+                  '<div style="font-weight:800;font-size:13px;">' + escapeHtml(a.name) + ' <span class="rank-badge rank-' + escapeHtml(a.rank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(a.rank)) + '</span></div>' +
                   '<div style="font-size:10px;color:#F0CA72;">' + (a.role === 'chef' ? '護衛·廚師' : '先鋒·跑堂') + ' ｜ 攻' + a.atk + ' 防' + a.def + '</div>' +
                   '<div style="font-size:10px;">HP ' + a.hp + '/' + a.maxHp + '</div>' +
                   '<div class="hp-bar"><div class="hp-fill" style="width:' + ((a.hp / a.maxHp) * 100) + '%"></div></div>' +

@@ -14,6 +14,7 @@
   const state = TS.state;
   const splitCurrency = TS.splitCurrency;
   const formatCurrency = TS.formatCurrency;
+  const formatRankLabel = TS.formatRankLabel || function (r) { return String(r || ''); };
   const formatNum = TS.formatNum;
   const addLog = TS.addLog;
 
@@ -281,7 +282,7 @@
     const bk = ensureBankState();
     const ls = getLoanStats();
     if (ls.remainingThisRank <= 0) {
-      notice = { text: ls.rank + ' 級的借貸額度已用盡（' + ls.maxPerRank + '/' + ls.maxPerRank + ' 次），請晉升茶樓等級以獲得新額度！', kind: 'warn' };
+      notice = { text: formatRankLabel(ls.rank) + '級的借貸額度已用盡（' + ls.maxPerRank + '/' + ls.maxPerRank + ' 次），請晉升茶樓等級以獲得新額度！', kind: 'warn' };
       render();
       return;
     }
@@ -407,7 +408,7 @@
               '<div class="list-item stock-row">' +
                 '<div class="stock-info">' +
                   '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-                    '<span class="rank-badge rank-' + escapeHtml(sup.rank) + '">' + escapeHtml(sup.rank) + '</span>' +
+                    '<span class="rank-badge rank-' + escapeHtml(sup.rank) + '">' + escapeHtml(formatRankLabel(sup.rank)) + '</span>' +
                     '<strong>' + escapeHtml(sup.name) + '</strong>' +
                     '<span style="font-size:11px;color:var(--ink-muted);">（' + escapeHtml(ING_LABELS[k]) + '）</span>' +
                     '<span class="stock-news-pill ' + newsCls + '">' + newsTxt + '</span>' +
@@ -449,7 +450,7 @@
           return (
             '<div class="list-item">' +
               '<div>' +
-                '<span class="rank-badge rank-' + escapeHtml(l.rank) + '">' + escapeHtml(l.rank) + '</span> ' +
+                '<span class="rank-badge rank-' + escapeHtml(l.rank) + '">' + escapeHtml(formatRankLabel(l.rank)) + '</span> ' +
                 '<strong>待還本金：' + escapeHtml(formatCurrency(l.remaining)) + '</strong>' +
                 '<div class="stat-grid">原借 ' + escapeHtml(formatCurrency(l.principal)) + ' ｜ 月利率 ' + rPct + '% ｜ 每月底利息 ' + escapeHtml(formatCurrency(mInt)) + '</div>' +
               '</div>' +
@@ -468,7 +469,7 @@
       const isCur = rk === ls.rank;
       return (
         '<tr class="' + (isCur ? 'cur-tier' : '') + '">' +
-          '<td><span class="rank-badge rank-' + escapeHtml(rk) + ' rank-badge-sm">' + escapeHtml(rk) + '</span></td>' +
+          '<td><span class="rank-badge rank-' + escapeHtml(rk) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(rk)) + '</span></td>' +
           '<td>' + escapeHtml(formatCurrency(t.amount)) + '</td>' +
           '<td>' + rp + '% / 月</td>' +
           '<td>' + BANK_LOANS_PER_RANK + ' 次</td>' +
@@ -480,7 +481,7 @@
       '<div class="loan-offer-box">' +
         '<div>' +
           '<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">' +
-            '<span class="rank-badge rank-' + escapeHtml(ls.rank) + '">' + escapeHtml(ls.rank) + '</span>' +
+            '<span class="rank-badge rank-' + escapeHtml(ls.rank) + '">' + escapeHtml(formatRankLabel(ls.rank)) + '</span>' +
             '<strong>本級可申借額度：' + escapeHtml(formatCurrency(ls.tier.amount)) + '</strong>' +
           '</div>' +
           '<div style="font-size:12px;color:var(--ink-muted);">' +
@@ -515,7 +516,7 @@
       const spreadPct = ((lr - dr) * 100).toFixed(1).replace(/\.0$/, '');
       return (
         '<tr class="' + (rk === ds.rank ? 'cur-tier' : '') + '">' +
-          '<td><span class="rank-badge rank-' + escapeHtml(rk) + ' rank-badge-sm">' + escapeHtml(rk) + '</span></td>' +
+          '<td><span class="rank-badge rank-' + escapeHtml(rk) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(rk)) + '</span></td>' +
           '<td style="color:var(--jade);font-weight:800;">' + (dr * 100).toFixed(1).replace(/\.0$/, '') + '% / 月</td>' +
           '<td style="color:var(--crimson);">' + (lr * 100).toFixed(1).replace(/\.0$/, '') + '% / 月</td>' +
           '<td>-' + spreadPct + '%</td>' +
@@ -527,7 +528,7 @@
       '<div class="deposit-offer-box">' +
         '<div>' +
           '<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap;">' +
-            '<span class="rank-badge rank-' + escapeHtml(ds.rank) + '">' + escapeHtml(ds.rank) + '</span>' +
+            '<span class="rank-badge rank-' + escapeHtml(ds.rank) + '">' + escapeHtml(formatRankLabel(ds.rank)) + '</span>' +
             '<strong>目前存款餘額：' + escapeHtml(formatCurrency(ds.balance)) + '</strong>' +
           '</div>' +
           '<div style="font-size:12px;color:var(--ink-muted);">' +

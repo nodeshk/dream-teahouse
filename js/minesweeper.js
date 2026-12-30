@@ -3,6 +3,7 @@
 
   const TS = window.TeahouseState;
   const state = TS.state;
+  const formatRankLabel = TS.formatRankLabel || function (r) { return String(r || ''); };
   const addLog = TS.addLog;
 
   const COLS = 20;
@@ -168,7 +169,7 @@
     if (outcome === 'won' && dish) {
       dish.unlocked = true;
       dish.enabled = true;
-      addLog('踩地雷試煉成功（20×20，耗時 ' + formatMMSS(game.elapsedSec) + '）！解鎖「' + dish.rank + ' 級」菜譜「' + dish.name + '」！');
+      addLog('踩地雷試煉成功（20×20，耗時 ' + formatMMSS(game.elapsedSec) + '）！解鎖「' + formatRankLabel(dish.rank) + '級」菜譜「' + dish.name + '」！');
       if (typeof callbacks.onUpdate === 'function') callbacks.onUpdate();
     }
     renderModal();
@@ -250,7 +251,7 @@
     if (game.status === 'won') {
       resultHtml =
         '<div class="ms-result-box win">' +
-          '<strong>試煉成功！耗時 ' + formatMMSS(elapsed) + '，已解鎖 ' + escapeHtml(dishRank) + ' 級菜譜「' + escapeHtml(dishName) + '」</strong>' +
+          '<strong>試煉成功！耗時 ' + formatMMSS(elapsed) + '，已解鎖 ' + escapeHtml(formatRankLabel(dishRank)) + '級菜譜「' + escapeHtml(dishName) + '」</strong>' +
           '<div>菜品已加入招牌菜譜並開始供應。</div>' +
           '<button type="button" class="btn btn-jade btn-sm" data-action="ms-back">返回後廚查看</button>' +
         '</div>';
@@ -309,7 +310,7 @@
       resultHtml +
       '<div class="ms-header">' +
         '<div class="ms-stats">' +
-          '<span><span class="rank-badge rank-' + escapeHtml(dishRank) + ' rank-badge-sm">' + escapeHtml(dishRank) + '</span> <strong>' + escapeHtml(dishName) + '</strong></span>' +
+          '<span><span class="rank-badge rank-' + escapeHtml(dishRank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(dishRank)) + '</span> <strong>' + escapeHtml(dishName) + '</strong></span>' +
           '<span>💣 剩餘 <strong>' + remMines + '</strong></span>' +
           '<span>已挖 <strong>' + game.revealedCount + ' / ' + safeTotal + '</strong></span>' +
           '<span class="sudoku-timer' + (remSec <= 60 ? ' urgent' : '') + '" id="ms-timer-wrap">剩餘 <b id="ms-timer-val">' + formatMMSS(remSec) + '</b></span>' +

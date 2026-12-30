@@ -20,6 +20,7 @@
   - `js/transition.js` — `window.TeahouseTransition` reusable zero-dependency APNG scene-transition overlay player with Blob-cache replay (`./assets/transitions/start-teahouse.png`, `1280×720` transparent play-once APNG generated via **文字画像APNGメーカー / くま。TRPG WEBツール観測所**), dynamic HTML badge/subtitle, click/key skip, fallback title, and floor/clock pause sync.
   - `js/main.js` — Starting Page, HUD & dock rendering, management modals (including Restaurant Overview, dedicated Inventory, Farmland, and Settings modals), cap-aware stock ordering, inline staff renaming, smooth weekly simulation clock, Month-End Settlement ledger & `茶樓風雲報`, Class Upgrade modal, City Map overworld, and delegated event wiring.
 - **Deployment:** Directly deployable to **GitHub Pages**, **Netlify**, or **Cloudflare Pages** (all relative `./` paths). Future custom PNG sprites and backgrounds should point to `./assets/`.
+- **Rank Naming:** Internal keys stay `F → SS` for save compatibility, while **all user-facing rank badges, tooltips, dialogs, and logs display classical Chinese titles**: `F` **`凡夫`**, `E` **`庸人`**, `D` **`平實`**, `C` **`能手`**, `B` **`出眾`**, `A` **`超群`**, `S` **`名家`**, `SS` **`絕代`** (via `RANK_LABELS` & `formatRankLabel()` in `js/state.js`).
 - **Aesthetic:** Warm, hand-drawn isometric ancient Chinese inn/teahouse (inspired by *夢幻西餐廳* & *仙劍客棧*):
   - Deep Lacquer Wood: `#3B2318` / `#5C3422` (deepest `#24130b`, light `#7A472E`)
   - Warm Parchment: `#F6EBD4` (deep `#EAD6B0`, borders `#C9A462`)

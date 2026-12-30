@@ -6,6 +6,7 @@
   const CLASS_SCORE_CAP = TS.CLASS_SCORE_CAP;
   const NEWSPAPER_AD_PER_RANK = TS.NEWSPAPER_AD_PER_RANK || 5;
   const state = TS.state;
+  const formatRankLabel = TS.formatRankLabel || function (r) { return String(r || ''); };
   const formatNum = TS.formatNum;
   const addLog = TS.addLog;
 
@@ -421,7 +422,7 @@
       game.rewardScore = actualScoreGain;
       game.rewardMoney = adStats.moneyReward;
 
-      addLog('報紙頭版廣告刊登成功（吃豆小精靈通關）！評分 +' + adStats.scoreReward + '，銅錢 +' + formatNum(adStats.moneyReward) + ' 文（' + state.restClass + ' 級已登 ' + na.usesByRank[state.restClass] + '/' + NEWSPAPER_AD_PER_RANK + ' 次）。');
+      addLog('報紙頭版廣告刊登成功（吃豆小精靈通關）！評分 +' + adStats.scoreReward + '，銅錢 +' + formatNum(adStats.moneyReward) + ' 文（' + formatRankLabel(state.restClass) + '級已登 ' + na.usesByRank[state.restClass] + '/' + NEWSPAPER_AD_PER_RANK + ' 次）。');
       if (typeof callbacks.onUpdate === 'function') callbacks.onUpdate();
     }
     renderModal();
@@ -626,7 +627,7 @@
           '<div class="tetris-stat-card">' +
             '<div class="tetris-stat-label">頭版廣告目標</div>' +
             '<div style="font-size:12px;font-weight:800;margin-top:3px;">吃光所有茶豆即可刊登！成功：評分 <b>+' + adStats.scoreReward + '</b>、銅錢 <b>+' + formatNum(adStats.moneyReward) + '</b></div>' +
-            '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">' + state.restClass + ' 級剩餘：<strong>' + adStats.remainingThisRank + ' / ' + adStats.maxPerRank + ' 次</strong></div>' +
+            '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">' + escapeHtml(formatRankLabel(state.restClass)) + '級剩餘：<strong>' + adStats.remainingThisRank + ' / ' + adStats.maxPerRank + ' 次</strong></div>' +
           '</div>' +
           '<div class="tetris-stat-card">' +
             '<div class="tetris-stat-label">得分 / 剩餘茶豆</div>' +

@@ -9,6 +9,7 @@
   const FARM_PLOT_READY_CAP = TS.FARM_PLOT_READY_CAP || 24;
   const state = TS.state;
   const getClassLimits = TS.getClassLimits;
+  const formatRankLabel = TS.formatRankLabel || function (r) { return String(r || ''); };
   const addLog = TS.addLog;
 
   const COLS = 10;
@@ -384,7 +385,7 @@
       game.rewardDirect = directAdd;
       game.rewardOverflow = overflow;
 
-      addLog('香料增香試煉成功！獲得香料 +' + gain + ' 份（入庫 ' + directAdd + ' 份），工坊永久升至每小時 +' + sw.level + ' 份！（' + state.restClass + ' 級已用 ' + sw.usesByRank[state.restClass] + '/' + SPICE_TETRIS_PER_RANK + ' 次）');
+      addLog('香料增香試煉成功！獲得香料 +' + gain + ' 份（入庫 ' + directAdd + ' 份），工坊永久升至每小時 +' + sw.level + ' 份！（' + formatRankLabel(state.restClass) + '級已用 ' + sw.usesByRank[state.restClass] + '/' + SPICE_TETRIS_PER_RANK + ' 次）');
       if (typeof callbacks.onUpdate === 'function') callbacks.onUpdate();
     }
     renderModal();
@@ -506,7 +507,7 @@
           '<div class="tetris-stat-card">' +
             '<div class="tetris-stat-label">增產目標（香料）</div>' +
             '<div style="font-size:13px;font-weight:900;margin-top:3px;color:#c2410c;">🌶 堅守 5 分鐘：立即 +10 起（+消行加成）並永久 +1 份/小時</div>' +
-            '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">目前產能：<strong>+' + sw.level + ' 份/小時</strong> ｜ ' + state.restClass + ' 級剩餘：<strong>' + spStats.remainingThisRank + '/' + spStats.maxPerRank + ' 次</strong></div>' +
+            '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">目前產能：<strong>+' + sw.level + ' 份/小時</strong> ｜ ' + escapeHtml(formatRankLabel(state.restClass)) + '級剩餘：<strong>' + spStats.remainingThisRank + '/' + spStats.maxPerRank + ' 次</strong></div>' +
           '</div>' +
           '<div class="tetris-stat-card">' +
             '<div class="tetris-stat-label">堅守倒數（目標 05:00）</div>' +

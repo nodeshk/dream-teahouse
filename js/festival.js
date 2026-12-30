@@ -6,6 +6,7 @@
   const isMidAutumnFestival = TS.isMidAutumnFestival;
   const getClassLimits = TS.getClassLimits;
   const calcRank = TS.calcRank;
+  const formatRankLabel = TS.formatRankLabel || function (r) { return String(r || ''); };
   const calcStaffSalary = TS.calcStaffSalary;
   const formatCurrency = TS.formatCurrency;
   const addLog = TS.addLog;
@@ -147,12 +148,12 @@
       return;
     }
     if (kind === 'riddle' && st.availChefs <= 0) {
-      notice = { text: '怡紅院 SS 潛力廚師已全數延攬入廚，無需再領取聘書！', kind: 'ok' };
+      notice = { text: '怡紅院絕代潛力廚師已全數延攬入廚，無需再領取聘書！', kind: 'ok' };
       renderHub();
       return;
     }
     if (kind === 'poetry' && st.availWaiters <= 0) {
-      notice = { text: '怡紅院 SS 潛力跑堂已全數延攬入堂，無需再領取聘書！', kind: 'ok' };
+      notice = { text: '怡紅院絕代潛力跑堂已全數延攬入堂，無需再領取聘書！', kind: 'ok' };
       renderHub();
       return;
     }
@@ -204,11 +205,11 @@
       if (quiz.kind === 'riddle') {
         fv.riddlesDone = true;
         fv.riddleTickets += 1;
-        addLog('中秋節怡紅院「猜燈謎」5/5 滿分通關！獲得「SS 廚師聘書」×1（現有 ' + fv.riddleTickets + ' 張），可於怡紅院任選聘請 SS 潛力大廚！');
+        addLog('中秋節怡紅院「猜燈謎」5/5 滿分通關！獲得「絕代廚師聘書」×1（現有 ' + fv.riddleTickets + ' 張），可於怡紅院任選聘請絕代潛力大廚！');
       } else {
         fv.poetryDone = true;
         fv.poetryTickets += 1;
-        addLog('中秋節怡紅院「對詩雅集」5/5 滿分通關！獲得「SS 跑堂聘書」×1（現有 ' + fv.poetryTickets + ' 張），可於怡紅院任選聘請 SS 潛力跑堂！');
+        addLog('中秋節怡紅院「對詩雅集」5/5 滿分通關！獲得「絕代跑堂聘書」×1（現有 ' + fv.poetryTickets + ' 張），可於怡紅院任選聘請絕代潛力跑堂！');
       }
       notifyUpdate();
     }
@@ -232,7 +233,7 @@
     const tickets = isChef ? fv.riddleTickets : fv.poetryTickets;
     if (tickets <= 0) {
       notice = {
-        text: '尚無「SS ' + (isChef ? '廚師' : '跑堂') + '聘書」！請於立秋中秋節完成怡紅院「' + (isChef ? '猜燈謎' : '對詩雅集') + '」5 題滿分賺取聘書。',
+        text: '尚無「絕代' + (isChef ? '廚師' : '跑堂') + '聘書」！請於立秋中秋節完成怡紅院「' + (isChef ? '猜燈謎' : '對詩雅集') + '」5 題滿分賺取聘書。',
         kind: 'warn'
       };
       renderHub();
@@ -243,7 +244,7 @@
     const maxCount = isChef ? limits.maxChefs : limits.maxWaiters;
     if (curCount >= maxCount) {
       notice = {
-        text: state.restClass + ' 級茶樓' + (isChef ? '廚師' : '跑堂') + '編制已滿（' + curCount + '/' + maxCount + '），請先晉升茶樓等級！聘書會永久保留。',
+        text: formatRankLabel(state.restClass) + '級茶樓' + (isChef ? '廚師' : '跑堂') + '編制已滿（' + curCount + '/' + maxCount + '），請先晉升茶樓等級！聘書會永久保留。',
         kind: 'warn'
       };
       renderHub();
@@ -286,8 +287,8 @@
     if (window.TeahouseFloor && typeof window.TeahouseFloor.syncStaff === 'function') {
       window.TeahouseFloor.syncStaff();
     }
-    addLog('中秋佳音！於怡紅院憑聘書成功聘請 SS 潛力' + (isChef ? '廚師' : '跑堂') + '「' + def.title + '·' + def.name + '」加入茶樓！');
-    notice = { text: '恭喜掌櫃！SS 潛力夥伴「' + def.title + '·' + def.name + '」已正式入職！', kind: 'ok' };
+    addLog('中秋佳音！於怡紅院憑聘書成功聘請絕代潛力' + (isChef ? '廚師' : '跑堂') + '「' + def.title + '·' + def.name + '」加入茶樓！');
+    notice = { text: '恭喜掌櫃！絕代潛力夥伴「' + def.title + '·' + def.name + '」已正式入職！', kind: 'ok' };
     quiz = null;
     notifyUpdate();
     renderHub();
@@ -312,11 +313,11 @@
         '<div class="list-item">' +
           '<div style="flex:1;min-width:220px;">' +
             '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-              '<span class="rank-badge rank-' + escapeHtml(curRank) + ' rank-badge-sm">' + escapeHtml(curRank) + '</span>' +
+              '<span class="rank-badge rank-' + escapeHtml(curRank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(curRank)) + '</span>' +
               '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(ch.title) + '</span></span>' +
               '<strong>' + escapeHtml(ch.name) + '</strong>' +
               '<span class="gender-badge gender-' + (ch.gender === 'F' ? 'F' : 'M') + '" title="' + (ch.gender === 'F' ? '女性' : '男性') + '">' + (ch.gender === 'F' ? '♀ 女' : '♂ 男') + '</span>' +
-              '<span class="staff-cap-tag">潛力 SS</span>' +
+              '<span class="staff-cap-tag">潛力 絕代</span>' +
               '<span style="font-size:11px;color:var(--ink-muted);">' + escapeHtml(metaTag) + '</span>' +
             '</div>' +
             '<div class="stat-grid">速 ' + ch.stats.spd + '/' + ch.statCaps.spd + ' ／ 技 ' + ch.stats.skill + '/' + ch.statCaps.skill + ' ／ ' + thirdLabel + ' ' + ch.stats[thirdKey] + '/' + ch.statCaps[thirdKey] + ' ／ 團 ' + ch.stats.teamwork + '/' + ch.statCaps.teamwork + ' ｜ ' + (isChef ? '保釋' : '聘銀') + ' ' + formatCurrency(fee) + '</div>' +
@@ -342,11 +343,11 @@
       ? '<div class="modal-notice ' + (notice.kind === 'warn' ? 'warn' : 'ok') + '"><span>' + escapeHtml(notice.text) + '</span></div>'
       : '';
 
-    titleEl.textContent = '怡紅院 — SS 傳奇專屬招募池（中秋節盛會）';
+    titleEl.textContent = '怡紅院 — 絕代傳奇專屬招募池（中秋節盛會）';
 
     const bannerHtml = st.active
-      ? '<div class="fest-banner active">🏮 <strong>立秋 · 中秋節盛會進行中！</strong> 全數 SS 潛力角色僅出現於怡紅院。每完成 5 題「燈謎」獲 <b>+1 SS 廚師聘書</b>、5 題「對詩」獲 <b>+1 SS 跑堂聘書</b>，聘書永久保留！</div>'
-      : '<div class="fest-banner offseason">🌙 非中秋節期（距離下次「立秋」尚餘 <b>' + st.monthsUntil + '</b> 個月）。全數 SS 潛力角色均僅出現於此，已獲得的聘書永久保留！</div>';
+      ? '<div class="fest-banner active">🏮 <strong>立秋 · 中秋節盛會進行中！</strong> 全數絕代潛力角色僅出現於怡紅院。每完成 5 題「燈謎」獲 <b>+1 絕代廚師聘書</b>、5 題「對詩」獲 <b>+1 絕代跑堂聘書</b>，聘書永久保留！</div>'
+      : '<div class="fest-banner offseason">🌙 非中秋節期（距離下次「立秋」尚餘 <b>' + st.monthsUntil + '</b> 個月）。全數絕代潛力角色均僅出現於此，已獲得的聘書永久保留！</div>';
 
     const riddleBtn = st.availChefs <= 0
       ? '<span class="inv-status-pill ok">✔ 已全數延攬</span>'
@@ -367,7 +368,7 @@
         '<div class="fest-activity-card' + (st.riddleTickets > 0 || st.availChefs <= 0 ? ' cleared' : '') + '">' +
           '<div class="fest-card-top">' +
             '<strong style="font-size:16px;">🏮 猜燈謎（5 題 → +1 廚師聘書）</strong>' +
-            '<span class="rank-badge rank-SS">SS 廚師</span>' +
+            '<span class="rank-badge rank-SS">絕代廚師</span>' +
           '</div>' +
           '<div style="font-size:12px;color:var(--ink-muted);line-height:1.5;">' +
             '持有聘書：<strong style="color:var(--jade);">' + st.riddleTickets + ' 張</strong> ｜ 已任職：<strong>' + st.hiredChefs + ' / ' + st.totalChefs + ' 位</strong>（可重複挑戰賺取聘書）' +
@@ -377,7 +378,7 @@
         '<div class="fest-activity-card' + (st.poetryTickets > 0 || st.availWaiters <= 0 ? ' cleared' : '') + '">' +
           '<div class="fest-card-top">' +
             '<strong style="font-size:16px;">📜 對詩雅集（5 題 → +1 跑堂聘書）</strong>' +
-            '<span class="rank-badge rank-SS">SS 跑堂</span>' +
+            '<span class="rank-badge rank-SS">絕代跑堂</span>' +
           '</div>' +
           '<div style="font-size:12px;color:var(--ink-muted);line-height:1.5;">' +
             '持有聘書：<strong style="color:var(--jade);">' + st.poetryTickets + ' 張</strong> ｜ 已任職：<strong>' + st.hiredWaiters + ' / ' + st.totalWaiters + ' 位</strong>（可重複挑戰賺取聘書）' +
@@ -386,13 +387,13 @@
         '</div>' +
       '</div>' +
       '<div class="panel-box">' +
-        '<h4>怡紅院專屬 · SS 潛力廚師名冊（已任職 ' + st.hiredChefs + ' / ' + st.totalChefs + ' 位 · 持有廚師聘書 ' + st.riddleTickets + ' 張）</h4>' +
+        '<h4>怡紅院專屬 · 絕代潛力廚師名冊（已任職 ' + st.hiredChefs + ' / ' + st.totalChefs + ' 位 · 持有廚師聘書 ' + st.riddleTickets + ' 張）</h4>' +
         '<div class="row-list" style="max-height:240px;overflow-y:auto;">' +
           renderPoolRows('chef', FESTIVAL_SS_CHEFS, st.riddleTickets, chefFull) +
         '</div>' +
       '</div>' +
       '<div class="panel-box">' +
-        '<h4>怡紅院專屬 · SS 潛力跑堂名冊（已任職 ' + st.hiredWaiters + ' / ' + st.totalWaiters + ' 位 · 持有跑堂聘書 ' + st.poetryTickets + ' 張）</h4>' +
+        '<h4>怡紅院專屬 · 絕代潛力跑堂名冊（已任職 ' + st.hiredWaiters + ' / ' + st.totalWaiters + ' 位 · 持有跑堂聘書 ' + st.poetryTickets + ' 張）</h4>' +
         '<div class="row-list" style="max-height:240px;overflow-y:auto;">' +
           renderPoolRows('waiter', FESTIVAL_SS_WAITERS, st.poetryTickets, waiterFull) +
         '</div>' +
@@ -417,13 +418,13 @@
       const st = getStats();
       const ticketCount = isPoetry ? st.poetryTickets : st.riddleTickets;
       const availCount = isPoetry ? st.availWaiters : st.availChefs;
-      const ticketLabel = isPoetry ? 'SS 跑堂聘書' : 'SS 廚師聘書';
+      const ticketLabel = isPoetry ? '絕代跑堂聘書' : '絕代廚師聘書';
       body.innerHTML =
         '<div class="fest-result-box win">' +
           '<strong>才華橫溢！「' + label + '」5 / 5 滿分通關！</strong>' +
-          '<div>獲得「<b>' + ticketLabel + '</b>」× 1（目前持有 <b>' + ticketCount + ' 張</b>），可至名冊任選尚待延攬的 SS 潛力夥伴！</div>' +
+          '<div>獲得「<b>' + ticketLabel + '</b>」× 1（目前持有 <b>' + ticketCount + ' 張</b>），可至名冊任選尚待延攬的絕代潛力夥伴！</div>' +
           '<div class="overview-quick-links">' +
-            '<button type="button" class="btn btn-jade btn-sm" data-action="fest-hub">前往名冊挑選 SS 夥伴</button>' +
+            '<button type="button" class="btn btn-jade btn-sm" data-action="fest-hub">前往名冊挑選絕代夥伴</button>' +
             (availCount > 0 && st.active
               ? '<button type="button" class="btn btn-sm" data-action="fest-retry">再挑戰一次（賺更多聘書）</button>'
               : '') +
@@ -436,7 +437,7 @@
       body.innerHTML =
         '<div class="fest-result-box lose">' +
           '<strong>答對 ' + quiz.correct + ' / ' + QUIZ_LEN + ' 題，尚未全對！</strong>' +
-          '<div>再接再厲，全對 5 題方可贏取 SS 級傳奇夥伴聘書。</div>' +
+          '<div>再接再厲，全對 5 題方可贏取絕代級傳奇夥伴聘書。</div>' +
           '<div class="overview-quick-links">' +
             '<button type="button" class="btn btn-sm" data-action="fest-retry">重新挑戰</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="fest-hub">返回怡紅院</button>' +
