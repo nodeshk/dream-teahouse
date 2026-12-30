@@ -87,3 +87,28 @@
 - **Approved Remaining**: `0` / `59` (Completed `59` / `59`)
 - **Held (Unapproved)**: `242` | **Completed Total (incl. prior tests)**: `61` / `301`
 
+## Run 2026-12-30 09:56:36 
+- **172.18.30.155:8188 (heavy)**: Block 9 - completed 16, skipped 0, errors 1 (`avatar_wm_004, avatar_wm_005, avatar_wm_036, avatar_wm_104, avatar_wm_106, avatar_rc_004, avatar_rc_006, avatar_rc_007, avatar_rc_012, avatar_rc_022, avatar_rc_025, avatar_rc_041, avatar_rc_042, avatar_rc_048, avatar_rc_059, avatar_rc_068`)
+- **Approved Remaining**: `275` / `352` (Completed `77` / `352`)
+- **Held (Unapproved)**: `0` | **Completed Total (incl. prior tests)**: `77` / `352`
+
+## Run 2026-12-30 09:58:23 
+- **172.18.30.155:8188 (heavy)**: Block 10 - completed 20, skipped 0, errors 0 (`cust_move_enter, cust_move_seat, cust_move_wait, cust_move_eat, cust_move_pay, cust_move_happy, cust_move_angry, cust_move_vip_enter, chef_move_idle, chef_move_wok, chef_move_prep, chef_move_sauce, chef_move_pass, chef_move_rest, waiter_move_walk, waiter_move_greet, waiter_move_order, waiter_move_serve, waiter_move_tea, waiter_move_bill`)
+- **Approved Remaining**: `255` / `352` (Completed `97` / `352`)
+- **Held (Unapproved)**: `0` | **Completed Total (incl. prior tests)**: `97` / `352`
+
+## Run 2026-12-30 09:59:50 
+- **172.18.30.155:8188 (heavy)**: Block 11 - completed 21, skipped 0, errors 0 (`ing_pig, ing_cow, ing_plant, ing_spice, fish_fish_1, fish_fish_2, fish_fish_3, fish_fish_4, fish_fish_5, event_ev_critic, event_ev_drunk, event_ev_inspect, event_ev_guild, event_ev_poet, event_ev_fire, event_ev_tea, boss_market_bully, boss_mushroom_fiend, boss_cattle_king, boss_fish_overlord, boss_desert_bandit`)
+- **Approved Remaining**: `234` / `352` (Completed `118` / `352`)
+- **Held (Unapproved)**: `0` | **Completed Total (incl. prior tests)**: `118` / `352`
+
+## Run 2026-12-30 10:02:02 
+- **172.18.30.155:8188 (heavy)**: Block 12 - completed 28, skipped 0, errors 0 (`patron_patron_1, patron_patron_2, patron_patron_3, patron_patron_4, patron_patron_5, patron_patron_6, patron_patron_7, patron_patron_8, patron_vip_critic, patron_vip_noble, patron_vip_heiress, role_role_wok, role_role_prep, role_role_sauce, role_role_pass, role_role_greet, role_role_serve, role_role_tea, role_role_cashier, rank_F, rank_E, rank_D, rank_C, rank_B, rank_A, rank_S, rank_SS, ui_signboard_frame`)
+- **Approved Remaining**: `206` / `352` (Completed `146` / `352`)
+- **Held (Unapproved)**: `0` | **Completed Total (incl. prior tests)**: `146` / `352`
+
+## Run 2026-12-30 10:04:02 
+- **172.18.30.155:8188 (heavy)**: Block 13 - completed 8, skipped 0, errors 0 (`curr_copper, curr_silver, curr_gold, scene_farmland, scene_fishpool, scene_newspaper, scene_casino, scene_bank`)
+- **Approved Remaining**: `198` / `352` (Completed `154` / `352`)
+- **Held (Unapproved)**: `0` | **Completed Total (incl. prior tests)**: `154` / `352`
+

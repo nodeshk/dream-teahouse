@@ -29,7 +29,7 @@ function Save-QueueState {
 
 function Test-ComfyOnline([string]$BaseUrl) {
   try {
-    $null = Invoke-RestMethod -Uri ("{0}/system_stats" -f $BaseUrl.TrimEnd('/')) -TimeoutSec 4
+    $null = Invoke-RestMethod -Uri ("{0}/system_stats" -f $BaseUrl.TrimEnd('/')) -TimeoutSec 10
     return $true
   } catch {
     return $false
