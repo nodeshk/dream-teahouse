@@ -3,7 +3,6 @@
 
   const TS = window.TeahouseState;
   const COPPER_PER_SILVER = TS.COPPER_PER_SILVER || 1000;
-  const COPPER_PER_GOLD = TS.COPPER_PER_GOLD || 1000000;
   const state = TS.state;
   const splitCurrency = TS.splitCurrency;
   const formatCurrency = TS.formatCurrency;
@@ -17,7 +16,7 @@
   // Game sub-states
   let bj = { phase: 'bet', betCopper: 10, deck: [], player: [], dealer: [], result: null };
   let mj = { phase: 'bet', betSilver: 5, wall: [], playerHand: [], playerMelds: [], bankerHand: [], bankerMelds: [], discards: [], bankerLastDiscard: null, drawnTile: null, turn: 'player', pendingClaim: null, result: null };
-  let tx = { phase: 'bet', betGold: 51, deck: [], playerHole: [], houseHole: [], community: [], street: 'preflop', pot: 0, playerIn: 0, houseIn: 0, houseBetToCall: 0, result: null };
+  let tx = { phase: 'bet', betSilver: 51, deck: [], playerHole: [], houseHole: [], community: [], street: 'preflop', pot: 0, playerIn: 0, houseIn: 0, houseBetToCall: 0, result: null };
 
   function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, function (ch) {
@@ -485,7 +484,7 @@
     render();
   }
 
-  // ── 3. Texas Hold'em (> 50 Gold: >= 51 金 = >= 51,000,000 銅) ──
+  // ── 3. Texas Hold'em (> 50 Silver: >= 51 銀 = >= 51,000 銅) ──
   const HAND_NAMES = ['高牌', '一對', '兩對', '三條', '順子', '同花', '葫蘆', '四條', '同花順'];
 
   function eval5Cards(cards) {
@@ -559,12 +558,12 @@
     return best;
   }
 
-  function txDeal(betGold) {
-    const bg = Math.max(51, Math.floor(Number(betGold) || 51));
-    const cost = bg * COPPER_PER_GOLD;
+  function txDeal(betSilver) {
+    const bs = Math.max(51, Math.floor(Number(betSilver) || 51));
+    const cost = bs * COPPER_PER_SILVER;
     if (state.money < cost) {
       sfx('knock');
-      notice = { text: '財富不足！德州撲克門檻須超過 50 金（至少 ' + bg + ' 金）。', kind: 'warn' };
+      notice = { text: '財富不足！德州撲克門檻須超過 50 銀（至少 ' + bs + ' 銀）。', kind: 'warn' };
       render();
       return;
     }
@@ -573,15 +572,15 @@
     const deck = createDeck();
     tx = {
       phase: 'play',
-      betGold: bg,
+      betSilver: bs,
       deck: deck,
       playerHole: [deck.pop(), deck.pop()],
       houseHole: [deck.pop(), deck.pop()],
       community: [],
       street: 'preflop',
-      pot: bg * 2,
-      playerIn: bg,
-      houseIn: bg,
+      pot: bs * 2,
+      playerIn: bs,
+      houseIn: bs,
       result: null
     };
     sfx('paper');
@@ -606,33 +605,35 @@
     render();
   }
 
-  function txRaise(extraGold) {
+  function txRaise(extraSilver) {
     if (tx.phase !== 'play') return;
-    const addGold = Math.max(1, Math.floor(Number(extraGold) || 10));
-    const addCopper = addGold * COPPER_PER_GOLD;
+    const addSilver = Math.max(1, Math.floor(Number(extraSilver) || 10));
+    const addCopper = addSilver * COPPER_PER_SILVER;
     if (state.money < addCopper) {
-      notice = { text: '財富不足，無法加注 ' + addGold + ' 金！', kind: 'warn' };
+      sfx('knock');
+      notice = { text: '財富不足，無法加注 ' + addSilver + ' 銀！', kind: 'warn' };
       render();
       return;
     }
     state.money -= addCopper;
-    tx.playerIn += addGold;
-    tx.pot += addGold;
+    tx.playerIn += addSilver;
+    tx.pot += addSilver;
 
     const houseEval = evaluateHoldem(tx.houseHole.concat(tx.community));
     const houseStrong = houseEval.rank >= 1 || Math.max(tx.houseHole[0].val, tx.houseHole[1].val) >= 11;
     if (!houseStrong && Math.random() < 0.35) {
       tx.phase = 'done';
-      state.money += tx.pot * COPPER_PER_GOLD;
-      tx.result = { kind: 'win', text: '莊家棄牌！你贏得底池 ' + tx.pot + ' 金（淨贏 ' + tx.houseIn + ' 金）！' };
-      addLog('賭坊德州撲克逼退莊家，淨贏 ' + tx.houseIn + ' 金！');
+      state.money += tx.pot * COPPER_PER_SILVER;
+      tx.result = { kind: 'win', text: '莊家棄牌！你贏得底池 ' + tx.pot + ' 銀（淨贏 ' + tx.houseIn + ' 銀）！' };
+      addLog('賭坊德州撲克逼退莊家，淨贏 ' + tx.houseIn + ' 銀！');
+      sfx('coins_big');
       notifyUpdate();
       render();
       return;
     }
-    tx.houseIn += addGold;
-    tx.pot += addGold;
-    notice = { text: '你加注 ' + addGold + ' 金，莊家選擇跟注！', kind: 'ok' };
+    tx.houseIn += addSilver;
+    tx.pot += addSilver;
+    notice = { text: '你加注 ' + addSilver + ' 銀，莊家選擇跟注！', kind: 'ok' };
     notifyUpdate();
     txAdvanceStreet();
   }
@@ -640,8 +641,8 @@
   function txFold() {
     if (tx.phase !== 'play') return;
     tx.phase = 'done';
-    tx.result = { kind: 'lose', text: '你已棄牌，損失投入的 ' + tx.playerIn + ' 金。' };
-    addLog('賭坊德州撲克棄牌，損失 ' + tx.playerIn + ' 金。');
+    tx.result = { kind: 'lose', text: '你已棄牌，損失投入的 ' + tx.playerIn + ' 銀。' };
+    addLog('賭坊德州撲克棄牌，損失 ' + tx.playerIn + ' 銀。');
     sfx('knock');
     notifyUpdate();
     render();
@@ -656,18 +657,18 @@
     const hName = HAND_NAMES[hEval.rank];
 
     if (cmp > 0) {
-      state.money += tx.pot * COPPER_PER_GOLD;
-      tx.result = { kind: 'win', text: '你以「' + pName + '」擊敗莊家「' + hName + '」！贏得底池 ' + tx.pot + ' 金（淨贏 ' + tx.houseIn + ' 金）！' };
-      addLog('賭坊德州撲克獲勝（' + pName + '），淨贏 ' + tx.houseIn + ' 金！');
+      state.money += tx.pot * COPPER_PER_SILVER;
+      tx.result = { kind: 'win', text: '你以「' + pName + '」擊敗莊家「' + hName + '」！贏得底池 ' + tx.pot + ' 銀（淨贏 ' + tx.houseIn + ' 銀）！' };
+      addLog('賭坊德州撲克獲勝（' + pName + '），淨贏 ' + tx.houseIn + ' 銀！');
       sfx('coins_big');
     } else if (cmp === 0) {
       const refund = Math.floor(tx.pot / 2);
-      state.money += refund * COPPER_PER_GOLD;
-      tx.result = { kind: 'push', text: '雙方皆為「' + pName + '」平手，平分底池各得 ' + refund + ' 金。' };
+      state.money += refund * COPPER_PER_SILVER;
+      tx.result = { kind: 'push', text: '雙方皆為「' + pName + '」平手，平分底池各得 ' + refund + ' 銀。' };
       sfx('knock');
     } else {
-      tx.result = { kind: 'lose', text: '莊家以「' + hName + '」勝出（你為「' + pName + '」），損失 ' + tx.playerIn + ' 金。' };
-      addLog('賭坊德州撲克惜敗，損失 ' + tx.playerIn + ' 金。');
+      tx.result = { kind: 'lose', text: '莊家以「' + hName + '」勝出（你為「' + pName + '」），損失 ' + tx.playerIn + ' 銀。' };
+      addLog('賭坊德州撲克惜敗，損失 ' + tx.playerIn + ' 銀。');
       sfx('error');
     }
     notifyUpdate();
@@ -828,14 +829,14 @@
     if (tx.phase === 'bet') {
       return (
         '<div class="panel-box casino-bet-box">' +
-          '<h4>德州撲克（單局門檻須超過 50 金：≥ 51 金）</h4>' +
-          '<div style="font-size:12px;color:var(--ink-muted);">翻牌前 → 翻牌 → 轉牌 → 河牌 → 攤牌（1 金 = 1,000,000 銅）</div>' +
+          '<h4>德州撲克（單局門檻須超過 50 銀：≥ 51 銀）</h4>' +
+          '<div style="font-size:12px;color:var(--ink-muted);">翻牌前 → 翻牌 → 轉牌 → 河牌 → 攤牌（1 銀 = 1,000 銅）</div>' +
           '<div class="casino-chip-row">' +
             [51, 60, 80, 100, 200].map(function (v) {
-              return '<button type="button" class="btn btn-sm ' + (tx.betGold === v ? 'btn-jade' : 'btn-wood') + '" data-action="casino-tx-bet" data-val="' + v + '">' + v + ' 金</button>';
+              return '<button type="button" class="btn btn-sm ' + (tx.betSilver === v ? 'btn-jade' : 'btn-wood') + '" data-action="casino-tx-bet" data-val="' + v + '">' + v + ' 銀</button>';
             }).join('') +
-            '<input type="number" id="casino-tx-input" class="inline-rename-input" style="width:74px;" min="51" value="' + tx.betGold + '" />' +
-            '<span style="font-size:12px;font-weight:700;">金</span>' +
+            '<input type="number" id="casino-tx-input" class="inline-rename-input" style="width:74px;" min="51" value="' + tx.betSilver + '" />' +
+            '<span style="font-size:12px;font-weight:700;">銀</span>' +
           '</div>' +
           '<button type="button" class="btn btn-jade" data-action="casino-tx-deal">入桌發牌</button>' +
         '</div>'
@@ -854,7 +855,7 @@
       '<div class="casino-table">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;color:#f6ebd4;">' +
           '<span>階段：' + streetLabel + '</span>' +
-          '<span class="tx-pot-pill">底池：' + tx.pot + ' 金</span>' +
+          '<span class="tx-pot-pill">底池：' + tx.pot + ' 銀</span>' +
         '</div>' +
         '<div class="casino-hand-area">' +
           '<div class="casino-hand-label">莊家底牌</div>' +
@@ -865,14 +866,14 @@
           '<div class="casino-cards-row tx-community">' + commHtml.join('') + '</div>' +
         '</div>' +
         '<div class="casino-hand-area">' +
-          '<div class="casino-hand-label">你的底牌（已投入 ' + tx.playerIn + ' 金）</div>' +
+          '<div class="casino-hand-label">你的底牌（已投入 ' + tx.playerIn + ' 銀）</div>' +
           '<div class="casino-cards-row">' + tx.playerHole.map(function (c) { return renderCardHtml(c, false); }).join('') + '</div>' +
         '</div>' +
         '<div class="casino-action-row">' +
           (tx.phase === 'play'
             ? '<button type="button" class="btn btn-jade btn-sm" data-action="casino-tx-check">過牌 / 下一街</button>' +
-              '<button type="button" class="btn btn-sm" data-action="casino-tx-raise" data-val="10">加注 +10 金</button>' +
-              '<button type="button" class="btn btn-sm" data-action="casino-tx-raise" data-val="25">加注 +25 金</button>' +
+              '<button type="button" class="btn btn-sm" data-action="casino-tx-raise" data-val="10">加注 +10 銀</button>' +
+              '<button type="button" class="btn btn-sm" data-action="casino-tx-raise" data-val="25">加注 +25 銀</button>' +
               '<button type="button" class="btn btn-wood btn-sm" data-action="casino-tx-fold">棄牌</button>'
             : '<button type="button" class="btn btn-jade btn-sm" data-action="casino-tx-reset">再戰一局</button>') +
         '</div>' +
@@ -897,7 +898,7 @@
       '<div class="casino-tabs">' +
         '<button type="button" class="btn btn-sm ' + (activeTab === 'blackjack' ? 'btn-jade' : 'btn-wood') + '" data-action="casino-tab" data-tab="blackjack"><span class="inline-art-row">' + (gIcon('blackjack') || '🃏 ') + '廿一點 (&lt;50銅)</span></button>' +
         '<button type="button" class="btn btn-sm ' + (activeTab === 'mahjong' ? 'btn-jade' : 'btn-wood') + '" data-action="casino-tab" data-tab="mahjong"><span class="inline-art-row">' + (gIcon('mahjong') || '🀄 ') + '麻將 (&lt;50銀)</span></button>' +
-        '<button type="button" class="btn btn-sm ' + (activeTab === 'texas' ? 'btn-jade' : 'btn-wood') + '" data-action="casino-tab" data-tab="texas"><span class="inline-art-row">' + (gIcon('texas') || '♠ ') + '德州撲克 (&gt;50金)</span></button>' +
+        '<button type="button" class="btn btn-sm ' + (activeTab === 'texas' ? 'btn-jade' : 'btn-wood') + '" data-action="casino-tab" data-tab="texas"><span class="inline-art-row">' + (gIcon('texas') || '♠ ') + '德州撲克 (&gt;50銀)</span></button>' +
       '</div>';
 
     const noticeHtml = notice
@@ -979,11 +980,11 @@
       notice = null;
       render();
     } else if (action === 'casino-tx-bet') {
-      tx.betGold = Math.max(51, Number(btn.getAttribute('data-val')) || 51);
+      tx.betSilver = Math.max(51, Number(btn.getAttribute('data-val')) || 51);
       render();
     } else if (action === 'casino-tx-deal') {
       const inp = document.getElementById('casino-tx-input');
-      txDeal(inp ? Number(inp.value) : tx.betGold);
+      txDeal(inp ? Number(inp.value) : tx.betSilver);
     } else if (action === 'casino-tx-check') {
       notice = null;
       txAdvanceStreet();

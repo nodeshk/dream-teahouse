@@ -758,12 +758,12 @@
         '<strong>三檔賭局門檻：</strong>' +
         '<div>🃏 廿一點：單局下注 <b>&lt; 50 銅</b>（1–49 銅）</div>' +
         '<div>🀄 麻將：單局下注 <b>&lt; 50 銀</b>（1–49 銀）</div>' +
-        '<div>♠ 德州撲克：單局下注 <b>&gt; 50 金</b>（≥ 51 金）</div>' +
+        '<div>♠ 德州撲克：單局下注 <b>&gt; 50 銀</b>（≥ 51 銀）</div>' +
       '</div>' +
       '<div class="district-actions">' +
         '<button type="button" class="btn btn-wood btn-sm" data-action="open-casino" data-tab="blackjack"><span class="inline-art-row">' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getCasinoArt('blackjack'), '', '', 'inline-art-icon', false) : '') + '廿一點 (&lt;50銅)</span></button>' +
         '<button type="button" class="btn btn-jade btn-sm" data-action="open-casino" data-tab="mahjong"><span class="inline-art-row">' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getCasinoArt('mahjong'), '', '', 'inline-art-icon', false) : '') + '麻將 (&lt;50銀)</span></button>' +
-        '<button type="button" class="btn btn-sm" data-action="open-casino" data-tab="texas"><span class="inline-art-row">' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getCasinoArt('texas'), '', '', 'inline-art-icon', false) : '') + '德州撲克 (&gt;50金)</span></button>' +
+        '<button type="button" class="btn btn-sm" data-action="open-casino" data-tab="texas"><span class="inline-art-row">' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getCasinoArt('texas'), '', '', 'inline-art-icon', false) : '') + '德州撲克 (&gt;50銀)</span></button>' +
       '</div>';
     grid.appendChild(casinoCard);
 
@@ -2784,7 +2784,7 @@
               '<div style="font-size:12.5px;line-height:1.65;">' +
                 '• <strong>廿一點（Blackjack）：</strong>單局下注 &lt; 50 銅（1–49 銅）。<br/>' +
                 '• <strong>麻將（136 張）：</strong>單局下注 &lt; 50 銀（1–49 銀），含碰、自摸、榮和與聽牌提示。<br/>' +
-                '• <strong>德州撲克（Texas Hold\'em）：</strong>單局下注 &gt; 50 金（≥51 金），完整七張比牌。' +
+                '• <strong>德州撲克（Texas Hold\'em）：</strong>單局下注 &gt; 50 銀（≥51 銀），完整七張比牌。' +
               '</div>' +
             '</div>' +
             '<div class="panel-box" id="help-sec-city">' +
