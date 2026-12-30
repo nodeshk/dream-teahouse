@@ -72,3 +72,13 @@
 - **Approved Remaining**: `22` / `59` (Completed `37` / `59`)
 - **Held (Unapproved)**: `242` | **Completed Total (incl. prior tests)**: `39` / `301`
 
+## Run 2026-12-30 09:30:38 
+- **172.18.30.155:8188 (heavy)**: Block 6 - completed 10, skipped 0, errors 0 (`furn_round_table, furn_square_table, furn_wooden_stool, furn_armchair, furn_cashier_desk, furn_tea_cabinet, furn_staircase, furn_wood_railing, furn_rest_daybed, furn_serving_cart`)
+- **Approved Remaining**: `12` / `59` (Completed `47` / `59`)
+- **Held (Unapproved)**: `242` | **Completed Total (incl. prior tests)**: `49` / `301`
+
+## Run 2026-12-30 09:31:23 
+- **172.18.30.155:8188 (heavy)**: Block 7 - completed 6, skipped 0, errors 0 (`kitchen_kitchen_main_scene, kitchen_kitchen_station_wok, kitchen_kitchen_station_prep, kitchen_kitchen_station_sauce, kitchen_kitchen_station_pass, kitchen_kitchen_pantry_cellar`)
+- **Approved Remaining**: `6` / `59` (Completed `53` / `59`)
+- **Held (Unapproved)**: `242` | **Completed Total (incl. prior tests)**: `55` / `301`
+

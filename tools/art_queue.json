@@ -5381,10 +5381,10 @@
                       "requiresGguf":  false,
                       "prompt":  "traditional round dark lacquered wooden Chinese dining table with carved cloud apron and warm polished tabletop grain, isometric 3/4 view, classic Chinese inn RPG game icon, warm hand-painted Song-Ming dynasty illustration style, crisp dark brown ink lineart, rich gouache and watercolor shading, antique gold and lacquer accents, centered single subject on clean solid neutral parchment background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark, no frame, blank wooden surfaces where present",
                       "seed":  7760,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
-                      "note":  ""
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:30:43.3749079+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
+                      "note":  "Saved opaque (server lacks Image Rembg node)"
                   },
                   {
                       "id":  "furn_square_table",
@@ -5401,10 +5401,10 @@
                       "requiresGguf":  false,
                       "prompt":  "refined square carved rosewood Chinese tea table inlaid with antique bronze corner brackets and smooth satin surface, isometric 3/4 view, classic Chinese inn RPG game icon, warm hand-painted Song-Ming dynasty illustration style, crisp dark brown ink lineart, rich gouache and watercolor shading, antique gold and lacquer accents, centered single subject on clean solid neutral parchment background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark, no frame, blank wooden surfaces where present",
                       "seed":  7843,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
-                      "note":  ""
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:30:47.6686198+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
+                      "note":  "Saved opaque (server lacks Image Rembg node)"
                   },
                   {
                       "id":  "furn_wooden_stool",
@@ -5421,10 +5421,10 @@
                       "requiresGguf":  false,
                       "prompt":  "sturdy round ancient Chinese tavern wooden stool with curved mortise legs and subtle brass footrest ring, isometric 3/4 view, classic Chinese inn RPG game icon, warm hand-painted Song-Ming dynasty illustration style, crisp dark brown ink lineart, rich gouache and watercolor shading, antique gold and lacquer accents, centered single subject on clean solid neutral parchment background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark, no frame, blank wooden surfaces where present",
                       "seed":  7926,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
-                      "note":  ""
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:30:52.1373521+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
+                      "note":  "Saved opaque (server lacks Image Rembg node)"
                   },
                   {
                       "id":  "furn_armchair",
@@ -5441,10 +5441,10 @@
                       "requiresGguf":  false,
                       "prompt":  "classic Song-Ming dynasty carved rosewood scholar armchair with crimson silk seat cushion and graceful arched backrest, isometric 3/4 view, classic Chinese inn RPG game icon, warm hand-painted Song-Ming dynasty illustration style, crisp dark brown ink lineart, rich gouache and watercolor shading, antique gold and lacquer accents, centered single subject on clean solid neutral parchment background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark, no frame, blank wooden surfaces where present",
                       "seed":  8009,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
-                      "note":  ""
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:30:56.3729564+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
+                      "note":  "Saved opaque (server lacks Image Rembg node)"
                   },
                   {
                       "id":  "furn_cashier_desk",
@@ -5461,10 +5461,10 @@
                       "requiresGguf":  false,
                       "prompt":  "tall antique lacquered wooden innkeeper counter desk with lattice front paneling, wooden abacus, brush holder and blank ledger book, isometric 3/4 view, classic Chinese inn RPG game icon, warm hand-painted Song-Ming dynasty illustration style, crisp dark brown ink lineart, rich gouache and watercolor shading, antique gold and lacquer accents, centered single subject on clean solid neutral parchment background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark, no frame, blank wooden surfaces where present",
                       "seed":  8092,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
-                      "note":  ""
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:31:00.7291458+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
+                      "note":  "Saved opaque (server lacks Image Rembg node)"
                   },
                   {
                       "id":  "furn_tea_cabinet",
@@ -5481,10 +5481,10 @@
                       "requiresGguf":  false,
                       "prompt":  "tall antique dark wood curio display shelf cabinet neatly holding celadon teapots, purple clay canisters and ceramic bowls, isometric 3/4 view, classic Chinese inn RPG game icon, warm hand-painted Song-Ming dynasty illustration style, crisp dark brown ink lineart, rich gouache and watercolor shading, antique gold and lacquer accents, centered single subject on clean solid neutral parchment background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark, no frame, blank wooden surfaces where present",
                       "seed":  8175,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
-                      "note":  ""
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:31:05.1172237+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
+                      "note":  "Saved opaque (server lacks Image Rembg node)"
                   },
                   {
                       "id":  "furn_staircase",
@@ -5501,10 +5501,10 @@
                       "requiresGguf":  false,
                       "prompt":  "crafted traditional Chinese timber indoor staircase with carved dark lacquer balustrades and warm brass post caps, isometric 3/4 view, classic Chinese inn RPG game icon, warm hand-painted Song-Ming dynasty illustration style, crisp dark brown ink lineart, rich gouache and watercolor shading, antique gold and lacquer accents, centered single subject on clean solid neutral parchment background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark, no frame, blank wooden surfaces where present",
                       "seed":  8258,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
-                      "note":  ""
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:31:09.4932728+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
+                      "note":  "Saved opaque (server lacks Image Rembg node)"
                   },
                   {
                       "id":  "furn_wood_railing",
@@ -5521,10 +5521,10 @@
                       "requiresGguf":  false,
                       "prompt":  "modular ancient Chinese wooden mezzanine railing section featuring delicate geometric lattice fretwork and warm amber highlights, isometric 3/4 view, classic Chinese inn RPG game icon, warm hand-painted Song-Ming dynasty illustration style, crisp dark brown ink lineart, rich gouache and watercolor shading, antique gold and lacquer accents, centered single subject on clean solid neutral parchment background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark, no frame, blank wooden surfaces where present",
                       "seed":  8341,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
-                      "note":  ""
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:31:13.8656051+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
+                      "note":  "Saved opaque (server lacks Image Rembg node)"
                   },
                   {
                       "id":  "furn_rest_daybed",
@@ -5541,10 +5541,10 @@
                       "requiresGguf":  false,
                       "prompt":  "cozy antique Chinese wooden luohan daybed couch with folded jade-green silk quilt, embroidered bolster pillows and low side armrest, isometric 3/4 view, classic Chinese inn RPG game icon, warm hand-painted Song-Ming dynasty illustration style, crisp dark brown ink lineart, rich gouache and watercolor shading, antique gold and lacquer accents, centered single subject on clean solid neutral parchment background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark, no frame, blank wooden surfaces where present",
                       "seed":  8424,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
-                      "note":  ""
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:31:18.2985522+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
+                      "note":  "Saved opaque (server lacks Image Rembg node)"
                   },
                   {
                       "id":  "furn_serving_cart",
@@ -5561,10 +5561,10 @@
                       "requiresGguf":  false,
                       "prompt":  "two-tier traditional wooden restaurant serving cart on iron-rimmed wheels carrying bamboo steamer baskets and porcelain plates, isometric 3/4 view, classic Chinese inn RPG game icon, warm hand-painted Song-Ming dynasty illustration style, crisp dark brown ink lineart, rich gouache and watercolor shading, antique gold and lacquer accents, centered single subject on clean solid neutral parchment background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark, no frame, blank wooden surfaces where present",
                       "seed":  8507,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
-                      "note":  ""
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:31:22.6746263+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
+                      "note":  "Saved opaque (server lacks Image Rembg node)"
                   },
                   {
                       "id":  "kitchen_kitchen_main_scene",
@@ -5581,9 +5581,9 @@
                       "requiresGguf":  false,
                       "prompt":  "spacious warm-lit ancient Chinese teahouse back kitchen overview featuring brick masonry double hearth woks with rising steam, sturdy wooden prep chopping tables, neatly stacked spice jars, hanging iron ladles, steaming bamboo baskets and open serving pass window, classic Chinese inn RPG wide environmental illustration, warm hand-painted Song-Ming dynasty aesthetic, rich ink linework and lush gouache coloring, glowing red lanterns, warm timber eaves, cinematic depth, blank wooden signboards without writing, strictly no text, no calligraphy, no Chinese characters, no UI, no logo, no watermark",
                       "seed":  8596,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:31:35.0502553+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
                       "note":  ""
                   },
                   {
@@ -5601,9 +5601,9 @@
                       "requiresGguf":  false,
                       "prompt":  "cozy close-up view of a traditional Chinese brick hearth wok cooking station with roaring orange fire flames beneath heavy forged black-iron woks, aromatic steam wisps and ceramic oil pitchers, classic Chinese inn RPG wide environmental illustration, warm hand-painted Song-Ming dynasty aesthetic, rich ink linework and lush gouache coloring, glowing red lanterns, warm timber eaves, cinematic depth, blank wooden signboards without writing, strictly no text, no calligraphy, no Chinese characters, no UI, no logo, no watermark",
                       "seed":  8685,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:31:42.6260159+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
                       "note":  ""
                   },
                   {
@@ -5621,9 +5621,9 @@
                       "requiresGguf":  false,
                       "prompt":  "organized ancient Chinese kitchen chopping and prep station with thick round wooden butcher block, gleaming steel cleaver, freshly sliced emerald scallions, bamboo baskets of vegetables and tidy mise-en-place bowls, classic Chinese inn RPG wide environmental illustration, warm hand-painted Song-Ming dynasty aesthetic, rich ink linework and lush gouache coloring, glowing red lanterns, warm timber eaves, cinematic depth, blank wooden signboards without writing, strictly no text, no calligraphy, no Chinese characters, no UI, no logo, no watermark",
                       "seed":  8774,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:31:49.5077783+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
                       "note":  ""
                   },
                   {
@@ -5641,9 +5641,9 @@
                       "requiresGguf":  false,
                       "prompt":  "aromatic traditional Chinese seasoning and garnish station packed with glazed earthenware jars of chili oil, soy sauce, star anise, Sichuan peppercorns, ginger roots and brass measuring spoons, classic Chinese inn RPG wide environmental illustration, warm hand-painted Song-Ming dynasty aesthetic, rich ink linework and lush gouache coloring, glowing red lanterns, warm timber eaves, cinematic depth, blank wooden signboards without writing, strictly no text, no calligraphy, no Chinese characters, no UI, no logo, no watermark",
                       "seed":  8863,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:31:56.8566364+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
                       "note":  ""
                   },
                   {
@@ -5661,9 +5661,9 @@
                       "requiresGguf":  false,
                       "prompt":  "warm wooden kitchen pass-through serving window framed by carved lattice trim where steaming porcelain dishes and bamboo dim-sum steamers await pickup under hanging amber paper lanterns, classic Chinese inn RPG wide environmental illustration, warm hand-painted Song-Ming dynasty aesthetic, rich ink linework and lush gouache coloring, glowing red lanterns, warm timber eaves, cinematic depth, blank wooden signboards without writing, strictly no text, no calligraphy, no Chinese characters, no UI, no logo, no watermark",
                       "seed":  8952,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:32:03.2574305+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
                       "note":  ""
                   },
                   {
@@ -5681,9 +5681,9 @@
                       "requiresGguf":  false,
                       "prompt":  "cool tidy ancient Chinese teahouse pantry cellar lined with timber shelving holding woven grain sacks, pickled vegetable crocks, hanging dried sausages, garlic braids and a carved wooden icebox chest, classic Chinese inn RPG wide environmental illustration, warm hand-painted Song-Ming dynasty aesthetic, rich ink linework and lush gouache coloring, glowing red lanterns, warm timber eaves, cinematic depth, blank wooden signboards without writing, strictly no text, no calligraphy, no Chinese characters, no UI, no logo, no watermark",
                       "seed":  9041,
-                      "status":  "pending",
-                      "generatedAt":  null,
-                      "serverUsed":  null,
+                      "status":  "done",
+                      "generatedAt":  "2026-12-30T09:32:10.1845329+08:00",
+                      "serverUsed":  "http://172.18.30.155:8188",
                       "note":  ""
                   },
                   {
