@@ -497,11 +497,13 @@
     canvasClickBound = false;
   }
 
+  let poolOpen = false;
   function cleanup() {
     stopPoolTimer();
     stopGameLoop();
     detachGameListeners();
     game = null;
+    poolOpen = false;
     poolNotice = null;
   }
 
@@ -701,6 +703,7 @@
     stopGameLoop();
     detachGameListeners();
     game = null;
+    poolOpen = true;
 
     const res = tickGrowth(Date.now());
     if (res.changed) notifyUpdate();
@@ -733,7 +736,11 @@
   }
 
   function isGameActive() {
-    return Boolean(game && game.status === 'playing');
+    return Boolean(game);
+  }
+
+  function isOpen() {
+    return Boolean(poolOpen || game);
   }
 
   window.TeahouseFishPool = {
@@ -743,6 +750,7 @@
     harvestAll: harvestAll,
     getStats: getStats,
     isGameActive: isGameActive,
+    isOpen: isOpen,
     cleanup: cleanup
   };
 })();

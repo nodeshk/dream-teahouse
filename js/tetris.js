@@ -594,7 +594,7 @@
   }
 
   function isActive() {
-    return Boolean(game && game.status === 'playing');
+    return Boolean(game);
   }
 
   function cleanup() {

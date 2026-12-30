@@ -201,10 +201,19 @@
     }
 
     const speedMeta = getSpeedMeta(state.speed);
-    document.getElementById('speed-icon').textContent = speedMeta.icon;
-    document.getElementById('speed-label').textContent = speedMeta.label;
+    const autoPaused = Boolean(window.TeahouseFloor && typeof window.TeahouseFloor.isPaused === 'function' && window.TeahouseFloor.isPaused());
     const speedBtn = document.getElementById('speed-btn');
-    speedBtn.classList.toggle('is-active', state.speed === 2);
+    if (autoPaused && state.speed !== 0) {
+      document.getElementById('speed-icon').textContent = '⏸';
+      document.getElementById('speed-label').textContent = '自動暫停';
+      speedBtn.classList.remove('is-active');
+      speedBtn.title = '小遊戲或切換場景中，茶樓已自動暫停（返回茶樓即自動恢復 ' + speedMeta.label + '）';
+    } else {
+      document.getElementById('speed-icon').textContent = speedMeta.icon;
+      document.getElementById('speed-label').textContent = speedMeta.label;
+      speedBtn.classList.toggle('is-active', state.speed === 2);
+      speedBtn.title = '切換速度 (1x / 2x / 暫停)';
+    }
 
     const eventHudBtn = document.getElementById('event-hud-btn');
     if (eventHudBtn) {
@@ -392,10 +401,14 @@
     const labelEl = btn.querySelector('.hud-icon-label');
     if (labelEl) labelEl.textContent = active ? '返回茶樓' : '九龍城';
     if (active) {
+      if (window.TeahouseFloor && typeof window.TeahouseFloor.closeOrderSlip === 'function') {
+        window.TeahouseFloor.closeOrderSlip();
+      }
       renderCityMap();
     } else {
       mapNotice = null;
     }
+    renderHUD();
     renderEventToast();
   }
 
@@ -1181,6 +1194,31 @@
   }
 
   // ── Generic Modal Helpers ──
+  const PAUSE_MODAL_TYPES = {
+    farm: 1,
+    fishpool: 1,
+    casino: 1,
+    festival: 1,
+    bank: 1,
+    yamen: 1,
+    guild: 1,
+    battle: 1,
+    minesweeper: 1,
+    tetris: 1,
+    pacman: 1
+  };
+  function setModalPauseSim(flag) {
+    const el = document.getElementById('modal-backdrop');
+    if (!el) return;
+    if (flag) {
+      el.setAttribute('data-pause-sim', '1');
+      if (window.TeahouseFloor && typeof window.TeahouseFloor.closeOrderSlip === 'function') {
+        window.TeahouseFloor.closeOrderSlip();
+      }
+    } else {
+      el.removeAttribute('data-pause-sim');
+    }
+  }
   let activeModalType = null;
   function openModal(type, preserveNotice) {
     cleanupMinigames();
@@ -1193,7 +1231,9 @@
 
     const titleEl = document.getElementById('modal-title');
     const body = document.getElementById('modal-body');
+    setModalPauseSim(Boolean(PAUSE_MODAL_TYPES[type]));
     document.getElementById('modal-backdrop').classList.add('active');
+    renderHUD();
     renderEventToast();
 
     if (type === 'restroom') {
@@ -1424,7 +1464,7 @@
       body.innerHTML =
         renderNoticeMarkup() +
         '<div class="panel-box">' +
-          '<h4>經典中華菜譜（已解鎖 ' + state.menu.filter(function (d) { return d.unlocked; }).length + '/' + state.menu.length + ' 道 · 依複雜度與食材 F→SS 分級，達等級後挑戰 20×20 踩地雷解鎖）</h4>' +
+          '<h4>經典中華菜譜（已解鎖 ' + state.menu.filter(function (d) { return d.unlocked; }).length + '/' + state.menu.length + ' 道 · 依複雜度與食材 F→SS 分級，達等級後挑戰 20×20 踩地雷解鎖 · 限時 10 分鐘）</h4>' +
           '<div class="row-list">' +
             state.menu.map(function (d) {
               const dishRank = d.rank || 'F';
@@ -1461,7 +1501,7 @@
                     (d.unlocked && cookInfo.missingRoles.length > 0 ? ' <span class="stock-empty-tag">缺崗減速</span>' : '') +
                     '<div class="dish-ing-list">' + ingTags + '</div>' +
                     '<div class="dish-role-list"><span style="font-size:10px;font-weight:800;color:var(--ink-muted);">所需崗位 (' + cookInfo.requiredRoles.length + ')：</span>' + roleTags + '</div>' +
-                    '<div class="stat-grid">售價 ' + d.price + ' 銅錢 ｜ 烹調效率 <b>' + cookInfo.speedPct + '%</b> · 傳菜 <b>' + delivPct + '%</b> ｜ ' + (d.unlocked ? '可做 ' + minStock + ' 份 ｜ 累計售出 ' + d.sold + ' 份' : (rankReady ? '已達解鎖等級，可挑戰 20×20 踩地雷解鎖' : '🔒 需茶樓達 ' + escapeHtml(dishRank) + ' 級後挑戰解鎖')) + '</div>' +
+                    '<div class="stat-grid">售價 ' + d.price + ' 銅錢 ｜ 烹調效率 <b>' + cookInfo.speedPct + '%</b> · 傳菜 <b>' + delivPct + '%</b> ｜ ' + (d.unlocked ? '可做 ' + minStock + ' 份 ｜ 累計售出 ' + d.sold + ' 份' : (rankReady ? '已達解鎖等級，可挑戰 20×20 踩地雷（10 分鐘）解鎖' : '🔒 需茶樓達 ' + escapeHtml(dishRank) + ' 級後挑戰解鎖')) + '</div>' +
                   '</div>' +
                   '<div class="list-actions">' +
                     (d.unlocked
@@ -1472,7 +1512,7 @@
                           (d.enabled ? '供應中' : '已下架') +
                         '</button>'
                       : (rankReady
-                          ? '<button type="button" class="btn btn-jade btn-sm" data-action="dish-open-minesweeper" data-id="' + escapeHtml(d.id) + '">挑戰 20×20 踩地雷解鎖</button>'
+                          ? '<button type="button" class="btn btn-jade btn-sm" data-action="dish-open-minesweeper" data-id="' + escapeHtml(d.id) + '">挑戰 20×20 踩地雷解鎖（10分鐘）</button>'
                           : '<button type="button" class="btn btn-wood btn-sm" disabled>需 ' + escapeHtml(dishRank) + ' 級解鎖</button>')) +
                   '</div>' +
                 '</div>'
@@ -2308,7 +2348,9 @@
     modalNotice = null;
     activeModalType = null;
     confirmingRestart = false;
+    setModalPauseSim(false);
     document.getElementById('modal-backdrop').classList.remove('active');
+    renderHUD();
     renderEventToast();
   }
 
@@ -2683,6 +2725,7 @@
   // ── Weekly Cycle, Random Events, Month-End & Newspaper ──
   function handleSimTick(simDt) {
     if (isTransitionActive()) return;
+    if (window.TeahouseFloor && typeof window.TeahouseFloor.isPaused === 'function' && window.TeahouseFloor.isPaused()) return;
     const startScreen = document.getElementById('start-screen');
     if (startScreen && startScreen.classList.contains('active')) return;
     const modalOpen = document.getElementById('modal-backdrop').classList.contains('active');
@@ -3112,6 +3155,7 @@
   // ── FF10-Style CTB RPG Battle Bridge ──
   function launchBattle(supplierId) {
     if (!window.TeahouseBattle) return;
+    setModalPauseSim(true);
     window.TeahouseBattle.start(supplierId, {
       onComplete: function () {
         renderHUD();
@@ -3126,6 +3170,7 @@
         maybePromptClassUpgrade();
       }
     });
+    renderHUD();
   }
 
   function formatSavedTime(ts) {
@@ -3462,6 +3507,7 @@
       const dish = state.menu.find(function (x) { return x.id === dishId; });
       if (dish && !dish.unlocked && isDishRankReached(dish, state.restClass) && window.TeahouseMinesweeper) {
         cleanupMinigames();
+        setModalPauseSim(true);
         window.TeahouseMinesweeper.start(dish.id, {
           onUpdate: function () {
             renderHUD();
@@ -3471,6 +3517,7 @@
             openModal('menu', true);
           }
         });
+        renderHUD();
       }
     } else if (action === 'ms-cell' || action === 'ms-toggle-flag' || action === 'ms-retry' || action === 'ms-back') {
       if (window.TeahouseMinesweeper) window.TeahouseMinesweeper.handleAction(action, btn);
@@ -3487,6 +3534,7 @@
           return;
         }
         cleanupMinigames();
+        setModalPauseSim(true);
         window.TeahouseTetris.start({
           onUpdate: function () {
             renderHUD();
@@ -3496,6 +3544,7 @@
             openModal(returnModal, true);
           }
         });
+        renderHUD();
       }
     } else if (action === 'newspaper-open-pacman') {
       if (window.TeahousePacman) {
@@ -3509,6 +3558,7 @@
           return;
         }
         cleanupMinigames();
+        setModalPauseSim(true);
         window.TeahousePacman.start({
           onUpdate: function () {
             renderHUD();
@@ -3518,6 +3568,7 @@
             openModal('newspaper', true);
           }
         });
+        renderHUD();
       }
     } else if (action === 'pacman-dir' || action === 'pacman-retry' || action === 'pacman-back') {
       if (window.TeahousePacman) window.TeahousePacman.handleAction(action, btn);
@@ -3572,6 +3623,7 @@
     } else if (action === 'open-casino') {
       if (window.TeahouseCasino) {
         cleanupMinigames();
+        setModalPauseSim(true);
         window.TeahouseCasino.open(btn.getAttribute('data-tab') || 'blackjack', {
           onUpdate: function () {
             renderHUD();
@@ -3579,12 +3631,14 @@
             saveGame();
           }
         });
+        renderHUD();
       }
     } else if (action && action.indexOf('casino-') === 0) {
       if (window.TeahouseCasino) window.TeahouseCasino.handleAction(action, btn);
     } else if (action === 'open-bank') {
       if (window.TeahouseBank) {
         cleanupMinigames();
+        setModalPauseSim(true);
         window.TeahouseBank.open(btn.getAttribute('data-tab') || 'stocks', {
           onUpdate: function () {
             renderHUD();
@@ -3592,6 +3646,7 @@
             saveGame();
           }
         });
+        renderHUD();
       }
     } else if (action && action.indexOf('bank-') === 0) {
       if (window.TeahouseBank) window.TeahouseBank.handleAction(action, btn);
@@ -3600,6 +3655,7 @@
     } else if (action === 'open-festival') {
       if (window.TeahouseFestival) {
         cleanupMinigames();
+        setModalPauseSim(true);
         window.TeahouseFestival.open(btn.getAttribute('data-mode') || 'hub', {
           onUpdate: function () {
             renderHUD();
@@ -3607,6 +3663,7 @@
             saveGame();
           }
         });
+        renderHUD();
       }
     } else if (action && action.indexOf('fest-') === 0) {
       if (window.TeahouseFestival) window.TeahouseFestival.handleAction(action, btn);
@@ -3744,6 +3801,7 @@
   window.setInterval(function () {
     const startScreen = document.getElementById('start-screen');
     if (startScreen && startScreen.classList.contains('active')) return;
+    if (window.TeahouseFloor && typeof window.TeahouseFloor.isPaused === 'function' && window.TeahouseFloor.isPaused()) return;
     let changed = false;
     if (window.TeahouseFarm && window.TeahouseFarm.tickGrowth().changed) changed = true;
     if (window.TeahouseTetris && window.TeahouseTetris.tickSpiceGrowth().changed) changed = true;

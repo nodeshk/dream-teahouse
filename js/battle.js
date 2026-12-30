@@ -722,7 +722,7 @@
   }
 
   function isActive() {
-    return Boolean(state.battle && !state.battle.finished);
+    return Boolean(state.battle);
   }
 
   window.TeahouseBattle = {

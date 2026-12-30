@@ -518,7 +518,11 @@
   }
 
   function isQuizActive() {
-    return Boolean(isOpen && quiz && quiz.status === 'playing');
+    return Boolean(isOpen && quiz);
+  }
+
+  function isModalOpen() {
+    return Boolean(isOpen);
   }
 
   function cleanup() {
@@ -532,6 +536,7 @@
     handleAction: handleAction,
     getStats: getStats,
     isQuizActive: isQuizActive,
+    isOpen: isModalOpen,
     cleanup: cleanup
   };
 })();

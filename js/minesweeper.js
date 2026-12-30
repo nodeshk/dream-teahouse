@@ -8,6 +8,7 @@
   const COLS = 20;
   const ROWS = 20;
   const TOTAL_CELLS = COLS * ROWS;
+  const TIME_LIMIT_SEC = 600;
   const RANK_MINES = { F: 36, E: 42, D: 46, C: 50, B: 54, A: 58, S: 62, SS: 68 };
 
   let game = null;
@@ -82,6 +83,7 @@
     }
     game.minesPlaced = true;
     game.startedAt = Date.now();
+    game.deadline = game.startedAt + TIME_LIMIT_SEC * 1000;
     startTimer();
   }
 
@@ -118,6 +120,7 @@
     if (game.mines[startIdx]) {
       game.revealed[startIdx] = true;
       game.detonatedIdx = startIdx;
+      game.lostReason = 'mine';
       finishGame('lost');
       return;
     }
@@ -157,7 +160,7 @@
   function finishGame(outcome) {
     if (!game || game.status !== 'playing') return;
     game.status = outcome;
-    game.elapsedSec = game.startedAt ? Math.floor((Date.now() - game.startedAt) / 1000) : 0;
+    game.elapsedSec = game.startedAt ? Math.min(TIME_LIMIT_SEC, Math.floor((Date.now() - game.startedAt) / 1000)) : 0;
     stopTimer();
     detachContextListener();
 
@@ -174,13 +177,19 @@
   function startTimer() {
     stopTimer();
     timerInterval = window.setInterval(function () {
-      if (!game || game.status !== 'playing' || !game.startedAt) {
+      if (!game || game.status !== 'playing' || !game.deadline) {
         stopTimer();
         return;
       }
-      const sec = Math.floor((Date.now() - game.startedAt) / 1000);
+      const remSec = Math.max(0, Math.ceil((game.deadline - Date.now()) / 1000));
       const el = document.getElementById('ms-timer-val');
-      if (el) el.textContent = formatMMSS(sec);
+      if (el) el.textContent = formatMMSS(remSec);
+      const wrap = document.getElementById('ms-timer-wrap');
+      if (wrap) wrap.classList.toggle('urgent', remSec <= 60);
+      if (remSec <= 0) {
+        game.lostReason = 'timeout';
+        finishGame('lost');
+      }
     }, 500);
   }
 
@@ -230,6 +239,9 @@
     const elapsed = game.status === 'playing'
       ? (game.startedAt ? Math.floor((Date.now() - game.startedAt) / 1000) : 0)
       : game.elapsedSec;
+    const remSec = game.status === 'playing'
+      ? (game.deadline ? Math.max(0, Math.ceil((game.deadline - Date.now()) / 1000)) : TIME_LIMIT_SEC)
+      : Math.max(0, TIME_LIMIT_SEC - game.elapsedSec);
     const isPlaying = game.status === 'playing';
 
     titleEl.textContent = '廚藝試煉 — 20×20 踩地雷解鎖「' + dishName + '」';
@@ -243,9 +255,12 @@
           '<button type="button" class="btn btn-jade btn-sm" data-action="ms-back">返回後廚查看</button>' +
         '</div>';
     } else if (game.status === 'lost') {
+      const loseTitle = game.lostReason === 'timeout'
+        ? '超過 10 分鐘限時，挑戰失敗！（已挖開 ' + game.revealedCount + ' / ' + safeTotal + ' 格）'
+        : '踩到地雷，挑戰失敗！（已挖開 ' + game.revealedCount + ' / ' + safeTotal + ' 格）';
       resultHtml =
         '<div class="ms-result-box lose">' +
-          '<strong>踩到地雷，挑戰失敗！（已挖開 ' + game.revealedCount + ' / ' + safeTotal + ' 格）</strong>' +
+          '<strong>' + loseTitle + '</strong>' +
           '<div class="overview-quick-links">' +
             '<button type="button" class="btn btn-sm" data-action="ms-retry">再試一次</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="ms-back">返回後廚</button>' +
@@ -297,13 +312,13 @@
           '<span><span class="rank-badge rank-' + escapeHtml(dishRank) + ' rank-badge-sm">' + escapeHtml(dishRank) + '</span> <strong>' + escapeHtml(dishName) + '</strong></span>' +
           '<span>💣 剩餘 <strong>' + remMines + '</strong></span>' +
           '<span>已挖 <strong>' + game.revealedCount + ' / ' + safeTotal + '</strong></span>' +
-          '<span class="sudoku-timer">耗時 <b id="ms-timer-val">' + formatMMSS(elapsed) + '</b></span>' +
+          '<span class="sudoku-timer' + (remSec <= 60 ? ' urgent' : '') + '" id="ms-timer-wrap">剩餘 <b id="ms-timer-val">' + formatMMSS(remSec) + '</b></span>' +
         '</div>' +
         '<button type="button" class="btn btn-sm ' + (game.flagMode ? '' : 'btn-jade') + '" data-action="ms-toggle-flag"' + (isPlaying ? '' : ' disabled') + '>' +
           (game.flagMode ? '🚩 目前：插旗模式' : '⛏ 目前：挖開模式') +
         '</button>' +
       '</div>' +
-      '<div style="font-size:11px;color:var(--ink-muted);text-align:center;">首擊必安全 ｜ 右鍵或切換模式插旗 ｜ 點擊已揭露且旗數相符的數字格可快速展開周圍</div>' +
+      '<div style="font-size:11px;color:var(--ink-muted);text-align:center;">限時 10 分鐘（首擊開始計時且必安全） ｜ 右鍵或切換模式插旗 ｜ 點擊已揭露且旗數相符的數字格可快速展開周圍</div>' +
       '<div class="ms-board" role="grid" aria-label="20x20 踩地雷棋盤">' + cellsHtml + '</div>' +
       '<div class="ms-controls">' +
         '<button type="button" class="btn btn-wood btn-sm" data-action="ms-retry">重新開局</button>' +
@@ -331,7 +346,9 @@
       flagCount: 0,
       flagMode: false,
       detonatedIdx: -1,
+      lostReason: '',
       startedAt: 0,
+      deadline: 0,
       elapsedSec: 0,
       status: 'playing'
     };
@@ -366,7 +383,7 @@
   }
 
   function isActive() {
-    return Boolean(game && game.status === 'playing');
+    return Boolean(game);
   }
 
   function cleanup() {

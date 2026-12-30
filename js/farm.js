@@ -17,9 +17,8 @@
   let sudokuInterval = null;
   let farmNotice = null;
   let sudokuState = null;
+  let farmOpen = false;
   let keyListenerAttached = false;
-
-  const CN_SUDOKU_DIGITS = ['零', '壹', '貳', '參', '肆', '伍', '陸', '柒', '捌', '玖'];
 
   const BASE_SOLUTION = [
     5, 3, 4, 6, 7, 8, 9, 1, 2,
@@ -390,11 +389,16 @@
     stopSudokuTimer();
     detachKeyListener();
     sudokuState = null;
+    farmOpen = false;
     farmNotice = null;
   }
 
   function isSudokuActive() {
     return Boolean(sudokuState);
+  }
+
+  function isOpen() {
+    return Boolean(farmOpen || sudokuState);
   }
 
   // ── Farmland Grid Modal ──
@@ -531,6 +535,7 @@
     stopSudokuTimer();
     detachKeyListener();
     sudokuState = null;
+    farmOpen = true;
 
     const res = tickGrowth(Date.now());
     if (res.changed && typeof callbacks.onUpdate === 'function') callbacks.onUpdate();
@@ -711,7 +716,7 @@
 
       boardHtml +=
         '<button type="button" class="' + classes.join(' ') + '" data-action="sudoku-select" data-cell="' + i + '"' + (isPlaying ? '' : ' disabled') + '>' +
-          (val ? CN_SUDOKU_DIGITS[val] : '') +
+          (val ? String(val) : '') +
         '</button>';
     }
 
@@ -736,7 +741,7 @@
 
     let numpadHtml = '';
     for (let n = 1; n <= 9; n++) {
-      numpadHtml += '<button type="button" class="btn btn-wood sudoku-num-btn" data-action="sudoku-input" data-num="' + n + '" title="鍵盤可按 ' + n + ' 輸入「' + CN_SUDOKU_DIGITS[n] + '」"' + (isPlaying ? '' : ' disabled') + '>' + CN_SUDOKU_DIGITS[n] + '</button>';
+      numpadHtml += '<button type="button" class="btn btn-wood sudoku-num-btn" data-action="sudoku-input" data-num="' + n + '" title="鍵盤可按 ' + n + ' 輸入 ' + n + '"' + (isPlaying ? '' : ' disabled') + '>' + n + '</button>';
     }
     numpadHtml += '<button type="button" class="btn btn-wood sudoku-num-btn clear" data-action="sudoku-clear"' + (isPlaying ? '' : ' disabled') + '>清除</button>';
 
@@ -744,7 +749,7 @@
       renderNotice(sudokuState.notice) +
       resultHtml +
       '<div class="sudoku-header">' +
-        '<span>規則：每列、每行與每個 3×3 九宮格皆須填入「壹～玖」且不重複（鍵盤 1–9 對應 壹～玖，0 或退格鍵清除）</span>' +
+        '<span>規則：每列、每行與每個 3×3 九宮格皆須填入 1～9 且不重複（支援鍵盤 1–9，0 或退格鍵清除）</span>' +
         '<div class="sudoku-header-stats">' +
           '<span>已填 <strong>' + filled + ' / 81</strong></span>' +
           '<span class="sudoku-timer' + (remSec <= 60 ? ' urgent' : '') + '">剩餘 <b id="sudoku-timer-val">' + formatMMSS(remSec) + '</b></span>' +
@@ -807,6 +812,7 @@
     harvestAll: harvestAll,
     getStats: getStats,
     isSudokuActive: isSudokuActive,
+    isOpen: isOpen,
     cleanup: cleanup
   };
 })();

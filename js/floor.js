@@ -1870,15 +1870,20 @@
 
   function isFloorPaused() {
     if (window.TeahouseTransition && typeof window.TeahouseTransition.isActive === 'function' && window.TeahouseTransition.isActive()) return true;
-    const el = document.getElementById('start-screen');
-    if (el && el.classList.contains('active')) return true;
-    if (window.TeahouseFarm && typeof window.TeahouseFarm.isSudokuActive === 'function' && window.TeahouseFarm.isSudokuActive()) return true;
+    const startEl = document.getElementById('start-screen');
+    if (startEl && startEl.classList.contains('active')) return true;
+    const mapEl = document.getElementById('city-map-view');
+    if (mapEl && mapEl.classList.contains('active')) return true;
+    if (state.battle || (window.TeahouseBattle && typeof window.TeahouseBattle.isActive === 'function' && window.TeahouseBattle.isActive())) return true;
+    const modalEl = document.getElementById('modal-backdrop');
+    if (modalEl && modalEl.classList.contains('active') && modalEl.getAttribute('data-pause-sim') === '1') return true;
+    if (window.TeahouseFarm && ((typeof window.TeahouseFarm.isOpen === 'function' && window.TeahouseFarm.isOpen()) || (typeof window.TeahouseFarm.isSudokuActive === 'function' && window.TeahouseFarm.isSudokuActive()))) return true;
     if (window.TeahouseTetris && typeof window.TeahouseTetris.isActive === 'function' && window.TeahouseTetris.isActive()) return true;
     if (window.TeahouseMinesweeper && typeof window.TeahouseMinesweeper.isActive === 'function' && window.TeahouseMinesweeper.isActive()) return true;
     if (window.TeahousePacman && typeof window.TeahousePacman.isActive === 'function' && window.TeahousePacman.isActive()) return true;
     if (window.TeahouseCasino && typeof window.TeahouseCasino.isActive === 'function' && window.TeahouseCasino.isActive()) return true;
-    if (window.TeahouseFishPool && typeof window.TeahouseFishPool.isGameActive === 'function' && window.TeahouseFishPool.isGameActive()) return true;
-    if (window.TeahouseFestival && typeof window.TeahouseFestival.isQuizActive === 'function' && window.TeahouseFestival.isQuizActive()) return true;
+    if (window.TeahouseFishPool && ((typeof window.TeahouseFishPool.isOpen === 'function' && window.TeahouseFishPool.isOpen()) || (typeof window.TeahouseFishPool.isGameActive === 'function' && window.TeahouseFishPool.isGameActive()))) return true;
+    if (window.TeahouseFestival && ((typeof window.TeahouseFestival.isOpen === 'function' && window.TeahouseFestival.isOpen()) || (typeof window.TeahouseFestival.isQuizActive === 'function' && window.TeahouseFestival.isQuizActive()))) return true;
     return false;
   }
 
@@ -1993,6 +1998,7 @@
     spawnBubble: spawnBubble,
     closeOrderSlip: closeOrderSlip,
     onClassPromoted: onClassPromoted,
-    resetFloor: resetFloor
+    resetFloor: resetFloor,
+    isPaused: isFloorPaused
   };
 })();
