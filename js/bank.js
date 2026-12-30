@@ -95,15 +95,23 @@
     return interest;
   }
 
+  function sfx(key) {
+    if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      window.TeahouseAudio.playSfx(key);
+    }
+  }
+
   function depositMoney(amount) {
     const bk = ensureBankState();
     const amt = Math.floor(Number(amount));
     if (!isFinite(amt) || amt <= 0) {
+      sfx('knock');
       notice = { text: '請輸入大於 0 的存款金額！', kind: 'warn' };
       render();
       return;
     }
     if (state.money <= 0 || amt > state.money) {
+      sfx('knock');
       notice = { text: '現金不足！存入 ' + formatCurrency(amt) + ' 超過目前持有現金（' + formatCurrency(state.money) + '）。', kind: 'warn' };
       render();
       return;
@@ -114,6 +122,7 @@
     const ratePct = (ds.rate * 100).toFixed(1).replace(/\.0$/, '');
     addLog('於京華錢莊存入 ' + formatCurrency(amt) + '（存款餘額 ' + formatCurrency(bk.deposit) + ' · 月息 ' + ratePct + '%）。');
     notice = { text: '成功存入 ' + formatCurrency(amt) + '！目前存款餘額 ' + formatCurrency(bk.deposit) + '（預估月息 +' + formatCurrency(ds.monthlyInterest) + '）。', kind: 'ok' };
+    sfx('coin');
     notifyUpdate();
     render();
   }
@@ -122,11 +131,13 @@
     const bk = ensureBankState();
     const amt = Math.floor(Number(amount));
     if (!isFinite(amt) || amt <= 0) {
+      sfx('knock');
       notice = { text: '請輸入大於 0 的提領金額！', kind: 'warn' };
       render();
       return;
     }
     if (bk.deposit <= 0 || amt > bk.deposit) {
+      sfx('knock');
       notice = { text: '存款餘額不足！提領 ' + formatCurrency(amt) + ' 超過目前存款（' + formatCurrency(bk.deposit) + '）。', kind: 'warn' };
       render();
       return;
@@ -135,6 +146,7 @@
     state.money += amt;
     addLog('自京華錢莊提領 ' + formatCurrency(amt) + '（剩餘存款 ' + formatCurrency(bk.deposit) + '）。');
     notice = { text: '成功提領 ' + formatCurrency(amt) + ' 入袋！剩餘存款 ' + formatCurrency(bk.deposit) + '。', kind: 'ok' };
+    sfx('coin');
     notifyUpdate();
     render();
   }
@@ -242,6 +254,7 @@
     const count = Math.max(1, Math.floor(Number(qty) || 1));
     const cost = s.price * count;
     if (state.money < cost) {
+      sfx('knock');
       notice = { text: '財富不足！買入 ' + sup.name + ' ' + count + ' 股需要 ' + formatCurrency(cost) + '。', kind: 'warn' };
       render();
       return;
@@ -252,6 +265,7 @@
     state.money -= cost;
     addLog('於京華錢莊買入「' + sup.name + '」股票 ' + count + ' 股（每股 ' + formatCurrency(s.price) + '，共 ' + formatCurrency(cost) + '）。');
     notice = { text: '成功買入「' + sup.name + '」' + count + ' 股！花費 ' + formatCurrency(cost) + '。', kind: 'ok' };
+    sfx('coin');
     notifyUpdate();
     render();
   }
@@ -262,6 +276,7 @@
     const sup = state.suppliers[id];
     if (!s || !sup) return;
     if (s.shares <= 0) {
+      sfx('knock');
       notice = { text: '尚未持有「' + sup.name + '」股票！', kind: 'warn' };
       render();
       return;
@@ -274,6 +289,7 @@
     state.money += proceeds;
     addLog('於京華錢莊賣出「' + sup.name + '」股票 ' + count + ' 股，入帳 ' + formatCurrency(proceeds) + '（損益 ' + (pnl >= 0 ? '+' : '') + formatCurrency(pnl) + '）。');
     notice = { text: '成功賣出「' + sup.name + '」' + count + ' 股！入帳 ' + formatCurrency(proceeds) + '（損益 ' + (pnl >= 0 ? '+' : '') + formatCurrency(pnl) + '）。', kind: 'ok' };
+    sfx('coin');
     notifyUpdate();
     render();
   }
@@ -283,6 +299,7 @@
     const bk = ensureBankState();
     const ls = getLoanStats();
     if (ls.remainingThisRank <= 0) {
+      sfx('knock');
       notice = { text: '「' + formatRestRankLabel(ls.rank) + '」的借貸額度已用盡（' + ls.maxPerRank + '/' + ls.maxPerRank + ' 次），請晉升茶樓等級以獲得新額度！', kind: 'warn' };
       render();
       return;
@@ -302,6 +319,7 @@
     const ratePct = (ls.tier.rate * 100).toFixed(1).replace(/\.0$/, '');
     addLog('向京華錢莊借款 ' + formatCurrency(ls.tier.amount) + '（' + ls.rank + ' 級 · 月利率 ' + ratePct + '%，本級第 ' + bk.loanUsesByRank[ls.rank] + '/' + BANK_LOANS_PER_RANK + ' 次）。');
     notice = { text: '借款成功！入帳 ' + formatCurrency(ls.tier.amount) + '，月利率 ' + ratePct + '%（月底計息）。', kind: 'ok' };
+    sfx('coin');
     notifyUpdate();
     render();
   }
@@ -313,6 +331,7 @@
     const loan = bk.loans[idx];
     const pay = mode === 'half' ? Math.ceil(loan.remaining / 2) : loan.remaining;
     if (state.money < pay) {
+      sfx('knock');
       notice = { text: '財富不足！償還需要 ' + formatCurrency(pay) + '。', kind: 'warn' };
       render();
       return;
@@ -323,9 +342,11 @@
       bk.loans.splice(idx, 1);
       addLog('已全額清償京華錢莊借貸 ' + formatCurrency(pay) + '！');
       notice = { text: '借貸已全額清償！共償還 ' + formatCurrency(pay) + '。', kind: 'ok' };
+      sfx('coins_big');
     } else {
       addLog('償還京華錢莊借貸 ' + formatCurrency(pay) + '，剩餘本金 ' + formatCurrency(loan.remaining) + '。');
       notice = { text: '已償還 ' + formatCurrency(pay) + '，剩餘待還 ' + formatCurrency(loan.remaining) + '。', kind: 'ok' };
+      sfx('coin');
     }
     notifyUpdate();
     render();

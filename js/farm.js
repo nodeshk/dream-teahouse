@@ -345,11 +345,17 @@
     const res = tickGrowth(Date.now());
     const maxStock = getClassLimits(state.restClass).maxStock;
     if (res.addedToStock > 0) {
+      if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+        window.TeahouseAudio.playSfx('success');
+      }
       farmNotice = {
         text: '成功收成瓜菜 +' + res.addedToStock + ' 份入庫！' + (res.pendingReady > 0 ? '（尚有 ' + res.pendingReady + ' 份待庫房騰出空間）' : ''),
         kind: 'ok'
       };
     } else if (res.pendingReady > 0) {
+      if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+        window.TeahouseAudio.playSfx('knock');
+      }
       farmNotice = {
         text: '瓜菜庫房已滿（' + (state.stock.plant || 0) + '/' + maxStock + ' 份），尚有 ' + res.pendingReady + ' 份保留在農地中！',
         kind: 'warn'
@@ -621,6 +627,9 @@
     stopSudokuTimer();
     detachKeyListener();
 
+    if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      window.TeahouseAudio.playSfx('success');
+    }
     addLog('數獨挑戰成功！成功開墾第 ' + (idx + 1) + ' 號農地，每小時自動生長 +1 瓜菜！');
     if (typeof callbacks.onUpdate === 'function') callbacks.onUpdate();
     renderSudokuView();
@@ -637,6 +646,11 @@
       completeSudokuWin();
       return;
     }
+    if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      const conflicts = val >= 1 ? getConflicts(sudokuState.grid) : null;
+      const hasConflict = Boolean(conflicts && conflicts[sel]);
+      window.TeahouseAudio.playSfx(hasConflict ? 'knock' : 'pop');
+    }
     renderSudokuView();
   }
 
@@ -647,11 +661,17 @@
       if (sudokuState.grid[i] === 0) emptyCount++;
     }
     if (emptyCount > 0) {
+      if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+        window.TeahouseAudio.playSfx('knock');
+      }
       sudokuState.notice = { text: '尚有 ' + emptyCount + ' 格尚未填入數字，請先完成所有格子。', kind: 'warn' };
       renderSudokuView();
       return;
     }
     if (!isBoardValidComplete(sudokuState.grid)) {
+      if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+        window.TeahouseAudio.playSfx('knock');
+      }
       sudokuState.notice = { text: '盤面尚有數字重複衝突（紅格標示），請修正後再試！', kind: 'warn' };
       renderSudokuView();
       return;

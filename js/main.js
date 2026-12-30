@@ -581,6 +581,14 @@
     return Boolean(window.TeahouseTransition && typeof window.TeahouseTransition.isActive === 'function' && window.TeahouseTransition.isActive());
   }
 
+  let lastAlertEventKey = null;
+
+  function sfx(key, opts) {
+    if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      window.TeahouseAudio.playSfx(key, opts);
+    }
+  }
+
   function syncBgmHud() {
     if (!window.TeahouseAudio || typeof window.TeahouseAudio.getState !== 'function') return;
     if (typeof window.TeahouseAudio.sync === 'function') window.TeahouseAudio.sync(activeModalType);
@@ -599,13 +607,23 @@
     syncBgmHud();
     const layer = document.getElementById('event-toast-layer');
     if (!layer) return;
+    if (!state.activeEvent) {
+      lastAlertEventKey = null;
+      layer.innerHTML = '';
+      return;
+    }
     const startScreen = document.getElementById('start-screen');
     const startOpen = Boolean(startScreen && startScreen.classList.contains('active'));
     const modalOpen = document.getElementById('modal-backdrop').classList.contains('active');
     const mapOpen = document.getElementById('city-map-view').classList.contains('active');
-    if (!state.activeEvent || startOpen || modalOpen || mapOpen || isTransitionActive()) {
+    if (startOpen || modalOpen || mapOpen || isTransitionActive()) {
       layer.innerHTML = '';
       return;
+    }
+    const evKey = (state.activeEvent.id || state.activeEvent.title || 'ev') + '_' + state.month + '_' + state.week;
+    if (evKey !== lastAlertEventKey) {
+      lastAlertEventKey = evKey;
+      sfx('alert');
     }
     layer.innerHTML =
       '<div class="event-toast">' +
@@ -619,6 +637,7 @@
     const order = [1, 2, 0];
     const idx = order.indexOf(state.speed);
     state.speed = order[(idx + 1) % order.length];
+    sfx(state.speed === 0 ? 'toggle_off' : 'toggle_on');
     renderHUD();
     saveGame();
   }
@@ -1627,6 +1646,9 @@
   let activeModalType = null;
   function openModal(type, preserveNotice) {
     cleanupMinigames();
+    const backdropEl = document.getElementById('modal-backdrop');
+    const wasOpen = backdropEl.classList.contains('active');
+    const prevType = activeModalType;
     if (!preserveNotice) modalNotice = null;
     if (activeModalType !== type) {
       editingStaffKey = null;
@@ -1637,7 +1659,10 @@
     const titleEl = document.getElementById('modal-title');
     const body = document.getElementById('modal-body');
     setModalPauseSim(Boolean(PAUSE_MODAL_TYPES[type]));
-    document.getElementById('modal-backdrop').classList.add('active');
+    backdropEl.classList.add('active');
+    if (!wasOpen || prevType !== type) {
+      sfx('paper');
+    }
     renderHUD();
     renderEventToast();
 
@@ -2862,8 +2887,10 @@
     } else if (type === 'settings') {
       const bgmInfo = (window.TeahouseAudio && typeof window.TeahouseAudio.getState === 'function')
         ? window.TeahouseAudio.getState()
-        : { muted: false, volume: 0.45, label: '未載入' };
+        : { muted: false, volume: 0.45, sfxMuted: false, sfxVolume: 0.75, label: '未載入' };
       const bgmPct = Math.round((bgmInfo.volume || 0) * 100);
+      const sfxPct = Math.round((typeof bgmInfo.sfxVolume === 'number' ? bgmInfo.sfxVolume : 0.75) * 100);
+      const sfxMuted = Boolean(bgmInfo.sfxMuted);
       titleEl.textContent = state.restaurantName + ' — 遊戲設定';
       body.innerHTML =
         renderNoticeMarkup() +
@@ -2880,6 +2907,24 @@
             '<span>音量</span>' +
             '<input type="range" id="settings-bgm-volume" class="bgm-volume-slider" min="0" max="100" step="5" value="' + bgmPct + '" />' +
             '<strong id="settings-bgm-pct">' + bgmPct + '%</strong>' +
+          '</label>' +
+        '</div>' +
+        '<div class="panel-box">' +
+          '<h4>音效（SFX）</h4>' +
+          '<div class="bgm-settings-row">' +
+            '<div style="font-size:13px;line-height:1.5;">' +
+              '操作與結果回饋音效（點擊、翻頁、結帳、急送、戰報與小遊戲）<br/>' +
+              '<span style="font-size:12px;color:var(--ink-muted);">C 大調五聲調式音效，與古風背景音樂和諧搭配</span>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              '<button type="button" class="btn btn-wood btn-sm" data-action="test-sfx">試聽音效</button>' +
+              '<button type="button" class="btn ' + (sfxMuted ? 'btn-wood' : 'btn-jade') + ' btn-sm" data-action="toggle-sfx">' + (sfxMuted ? '🔇 已靜音（點此開啟）' : '🔔 開啟中（點此靜音）') + '</button>' +
+            '</div>' +
+          '</div>' +
+          '<label class="bgm-volume-row" for="settings-sfx-volume">' +
+            '<span>音量</span>' +
+            '<input type="range" id="settings-sfx-volume" class="bgm-volume-slider" min="0" max="100" step="5" value="' + sfxPct + '" />' +
+            '<strong id="settings-sfx-pct">' + sfxPct + '%</strong>' +
           '</label>' +
         '</div>' +
         '<div class="panel-box">' +
@@ -2910,7 +2955,8 @@
         '<div class="panel-box">' +
           '<h4>素材鳴謝</h4>' +
           '<div style="font-size:12px;color:var(--ink-muted);line-height:1.6;">' +
-            '過場文字動畫素材：<strong>文字画像APNGメーカー / くま。TRPG WEBツール観測所</strong>' +
+            '過場文字動畫素材：<strong>文字画像APNGメーカー / くま。TRPG WEBツール観測所</strong><br/>' +
+            '遊戲音效素材：<strong>wyzowl/sfx-kit（CC0 公眾領域）</strong>' +
           '</div>' +
         '</div>' +
         '<div style="display:flex;justify-content:flex-end;">' +
@@ -2989,6 +3035,7 @@
     const curQty = state.stock[id] || 0;
     const room = Math.max(0, maxStock - curQty);
     if (room <= 0) {
+      sfx('knock');
       modalNotice = {
         text: ING_LABELS[id] + '已達「' + formatRestRankLabel(state.restClass) + '」庫容上限（' + curQty + '/' + maxStock + ' 份），請晉升茶樓等級擴充庫房！',
         kind: 'warn'
@@ -3011,6 +3058,7 @@
       text: '已向「' + s.name + '」訂購 ' + ING_LABELS[id] + ' +' + actualQty + ' 份' + capNote + discNote + '（月底記帳 ' + formatNum(bill) + ' 銅錢）。',
       kind: 'ok'
     };
+    sfx('coin');
     openModal(returnModal || 'suppliers', true);
     renderHUD();
     saveGame();
@@ -3022,6 +3070,7 @@
     if (!d || d.bought) return;
     if (!isDecorUnlocked(d, state.restClass)) {
       const reqRank = d.unlockRank || d.rank || 'F';
+      sfx('knock');
       modalNotice = { text: '「' + (d.supplier || '裝潢商') + '」需茶樓達「' + formatRestRankLabel(reqRank) + '」方可解鎖訂購！', kind: 'warn' };
       openModal(dest, true);
       return;
@@ -3034,6 +3083,7 @@
     d.bought = true;
     addLog('向「' + (d.supplier || '裝潢商') + '」訂購「' + d.name + '」，環境值 +' + d.ambience + '，評分 +' + bonus + '（月底記帳 ' + formatNum(d.cost) + ' 銅錢）。');
     modalNotice = { text: '已訂購「' + d.name + '」，環境值 +' + d.ambience + '、茶樓評分 +' + bonus + '！（月底記帳 ' + formatNum(d.cost) + ' 銅錢）', kind: 'ok' };
+    sfx('coin');
     openModal(dest, true);
     renderHUD();
     saveGame();
@@ -3046,18 +3096,21 @@
     const lv = Math.max(1, Number(eq.level) || 1);
     const maxLv = Math.max(1, Number(eq.maxLevel) || KITCHEN_EQUIPMENT_MAX_LEVEL);
     if (lv >= maxLv) {
+      sfx('knock');
       modalNotice = { text: '「' + eq.name + '」已達最高等級（Lv.' + maxLv + '）！', kind: 'warn' };
       openModal('kitchen', true);
       return;
     }
     const eqQuota = getEquipmentUpgradeStats();
     if (eqQuota.remainingThisRank <= 0) {
+      sfx('knock');
       modalNotice = { text: '「' + formatRestRankLabel(state.restClass) + '」後廚灶具升級已達上限（' + eqQuota.maxPerRank + '/' + eqQuota.maxPerRank + ' 次），請晉升茶樓等級刷新次數！', kind: 'warn' };
       openModal('kitchen', true);
       return;
     }
     const cost = getKitchenEquipmentUpgradeCost(eq);
     if (state.money < cost) {
+      sfx('knock');
       modalNotice = { text: '財富不足！升級「' + eq.name + '」需要 ' + formatCurrency(cost) + '。', kind: 'warn' };
       openModal('kitchen', true);
       return;
@@ -3068,6 +3121,7 @@
     const left = Math.max(0, eqQuota.maxPerRank - state.equipmentUpgradesByRank[state.restClass]);
     addLog('後廚灶具升級！「' + eq.name + '」升至 Lv.' + eq.level + '（花費 ' + formatCurrency(cost) + '，本級剩餘 ' + left + '/' + eqQuota.maxPerRank + ' 次）。');
     modalNotice = { text: '「' + eq.name + '」升級至 Lv.' + eq.level + '！（花費 ' + formatCurrency(cost) + '，本級剩餘升級次數 ' + left + '/' + eqQuota.maxPerRank + '）', kind: 'ok' };
+    sfx('coin');
     openModal('kitchen', true);
     renderHUD();
     saveGame();
@@ -3078,6 +3132,7 @@
     if (!d) return;
     const lv = Math.max(1, Number(d.level) || 1);
     if (lv >= DISH_MAX_LEVEL) {
+      sfx('knock');
       modalNotice = { text: '「' + d.name + '」已達最高等級！', kind: 'warn' };
       openModal('menu', true);
       return;
@@ -3085,6 +3140,7 @@
     const cost = getDishUpgradeCost(d);
     const costLabel = formatTierCost(cost, d.rank);
     if (state.money < cost) {
+      sfx('knock');
       modalNotice = { text: '財富不足！升級「' + d.name + '」需要 ' + costLabel + '。', kind: 'warn' };
       openModal('menu', true);
       return;
@@ -3095,6 +3151,7 @@
     d.price += delta;
     addLog('菜譜升級！「' + d.name + '」升至 Lv.' + d.level + '，售價提升至 ' + d.price + ' 銅（花費 ' + costLabel + '）。');
     modalNotice = { text: '「' + d.name + '」升級至 Lv.' + d.level + '！售價 +' + delta + ' 銅 → ' + d.price + ' 銅（花費 ' + costLabel + '）。', kind: 'ok' };
+    sfx('coin');
     openModal('menu', true);
     renderHUD();
     saveGame();
@@ -3107,11 +3164,13 @@
 
     const bossPct = wb.bossProgress[b.bossId] || 0;
     if (bossPct < 100) {
+      sfx('knock');
       modalNotice = { text: '該要犯通緝進度尚未達 100%（目前 ' + bossPct + '%）！', kind: 'warn' };
       openModal('yamen', true);
       return;
     }
     if (!isWantedRankMet(b, state.restClass)) {
+      sfx('knock');
       modalNotice = { text: '茶樓等級未達標！領取「' + b.tierLabel + '」須茶樓達「' + formatRestRankLabel(b.reqRank) + '」。', kind: 'warn' };
       openModal('yamen', true);
       return;
@@ -3164,6 +3223,7 @@
     addLog(msg);
     modalNotice = { text: msg, kind: 'ok' };
     spawnFloatingBubble('領賞 +' + formatCurrency(cashAward) + '！', 0.5, 0.36, 'coin');
+    sfx('coins_big');
     renderCityMap();
     renderHUD();
     saveGame();
@@ -3174,6 +3234,7 @@
     guildTab = 'waiters';
     const limits = getClassLimits(state.restClass);
     if (state.waiters.length >= limits.maxWaiters) {
+      sfx('knock');
       modalNotice = {
         text: '「' + formatRestRankLabel(state.restClass) + '」跑堂名額已滿（' + state.waiters.length + '/' + limits.maxWaiters + '），請晉升茶樓等級！',
         kind: 'warn'
@@ -3185,16 +3246,19 @@
     if (!rec) return;
     const offer = ensureMonthlyGuildOffer();
     if (offer.waiters.indexOf(rec.name) === -1) {
+      sfx('knock');
       modalNotice = { text: '「' + rec.name + '」不在本月官牙十三行引薦名單中！', kind: 'warn' };
       openModal('guild', true);
       return;
     }
     if (state.waiters.some(function (w) { return w.profileKey === rec.name || w.name === rec.name; })) {
+      sfx('knock');
       modalNotice = { text: '「' + rec.name + '」已在外堂任職！', kind: 'warn' };
       openModal('guild', true);
       return;
     }
     if (state.money < rec.fee) {
+      sfx('knock');
       modalNotice = { text: '財富不足！延攬「' + rec.name + '」需要 ' + formatCurrency(rec.fee) + '。', kind: 'warn' };
       openModal('guild', true);
       return;
@@ -3217,6 +3281,7 @@
     const assignedWaiterMeta = WAITER_ROLES[waiter.waiterRole];
     addLog('於官牙十三行花費 ' + formatCurrency(rec.fee) + '，延攬官奴「' + rec.title + '·' + rec.name + '」入外堂當差' + (assignedWaiterMeta ? ('（自動編入「' + assignedWaiterMeta.name + '」）') : '') + '！');
     modalNotice = { text: '延攬成功！「' + rec.title + '·' + rec.name + '」已加入外堂（' + formatRankLabel(calcRank(waiter.stats)) + '級 · 月薪 ' + formatCurrency(waiter.salary) + '）。', kind: 'ok' };
+    sfx('success');
     if (window.TeahouseFloor) window.TeahouseFloor.syncStaff();
     renderCityMap();
     renderHUD();
@@ -3228,6 +3293,7 @@
     guildTab = 'chefs';
     const limits = getClassLimits(state.restClass);
     if (state.chefs.length >= limits.maxChefs) {
+      sfx('knock');
       modalNotice = {
         text: '「' + formatRestRankLabel(state.restClass) + '」廚師名額已滿（' + state.chefs.length + '/' + limits.maxChefs + '），請晉升茶樓等級！',
         kind: 'warn'
@@ -3239,16 +3305,19 @@
     if (!inm) return;
     const offer = ensureMonthlyGuildOffer();
     if (offer.chefs.indexOf(inm.name) === -1) {
+      sfx('knock');
       modalNotice = { text: '「' + inm.name + '」不在本月官牙十三行引薦名單中！', kind: 'warn' };
       openModal('guild', true);
       return;
     }
     if (state.chefs.some(function (c) { return c.profileKey === inm.name || c.name === inm.name; })) {
+      sfx('knock');
       modalNotice = { text: '「' + inm.name + '」已在後廚任職！', kind: 'warn' };
       openModal('guild', true);
       return;
     }
     if (state.money < inm.bail) {
+      sfx('knock');
       modalNotice = { text: '財富不足！保釋「' + inm.name + '」需要 ' + formatCurrency(inm.bail) + '。', kind: 'warn' };
       openModal('guild', true);
       return;
@@ -3271,6 +3340,7 @@
     const assignedMeta = KITCHEN_ROLES[chef.kitchenRole];
     addLog('於官牙十三行繳交保釋金 ' + formatCurrency(inm.bail) + '，僱傭罪囚「' + inm.title + '·' + inm.name + '」入廚掌勺' + (assignedMeta ? ('（自動編入「' + assignedMeta.name + '」）') : '') + '！');
     modalNotice = { text: '保釋成功！「' + inm.title + '·' + inm.name + '」已出獄加入後廚（' + formatRankLabel(calcRank(chef.stats)) + '級 · 月薪 ' + formatCurrency(chef.salary) + '）。', kind: 'ok' };
+    sfx('success');
     if (window.TeahouseFloor) window.TeahouseFloor.syncStaff();
     renderCityMap();
     renderHUD();
@@ -3561,17 +3631,20 @@
           addLog(msg);
           modalNotice = { text: msg, kind: 'ok' };
           spawnFloatingBubble('外送完成 +' + formatNum(ev.totalRevenue) + '文 好感+' + favRes.gained, 0.5, 0.38, 'coin');
+          sfx('success');
         } else {
           const msg = '食材不足，未能完成「' + ev.partnerName + '」的外送急單（' + ev.dishName + '×' + ev.qty + '），對方表示體諒，無任何懲罰。';
           addLog(msg);
           modalNotice = { text: msg, kind: 'ok' };
           spawnFloatingBubble('食材不足，無懲罰取消', 0.5, 0.38, '');
+          sfx('knock');
         }
       } else {
         const msg = '已婉拒「' + ev.partnerName + '」的外送急單，對方表示理解，無任何懲罰。';
         addLog(msg);
         modalNotice = { text: msg, kind: 'ok' };
         spawnFloatingBubble('已婉拒外送（無懲罰）', 0.5, 0.38, '');
+        sfx('click');
       }
       state.activeEvent = null;
       if (shouldAdvance) {
@@ -3619,12 +3692,14 @@
       addLog(msg);
       modalNotice = { text: msg, kind: 'ok' };
       spawnFloatingBubble('事件成功 評分+' + opt.okScore, 0.5, 0.38, 'order');
+      sfx('success');
     } else {
       state.score = Math.max(0, state.score + opt.failScore);
       const msg = '事件「' + ev.title + '」處理失敗！評分 ' + opt.failScore + '。';
       addLog(msg);
       modalNotice = { text: msg, kind: 'warn' };
       spawnFloatingBubble('事件失誤 評分' + opt.failScore, 0.5, 0.38, '');
+      sfx('error');
     }
 
     state.activeEvent = null;
@@ -3863,6 +3938,7 @@
     const cost = CLASS_UPGRADE_COST[state.restClass];
     const costLabel = formatTierCost(cost, state.restClass);
     if (state.money < cost) {
+      sfx('knock');
       modalNotice = { text: '財富不足，尚差 ' + formatCurrency(cost - state.money) + '（需 ' + costLabel + '）。', kind: 'warn' };
       openClassUpgradeModal(true, true);
       return;
@@ -3886,6 +3962,7 @@
       kind: 'ok'
     };
     spawnFloatingBubble('晉升「' + formatRestRankLabel(nextRank) + '」！開放' + newLimits.tables + '桌', 0.5, 0.36, 'coin');
+    sfx('celebration');
     if (window.TeahouseFloor && typeof window.TeahouseFloor.onClassPromoted === 'function') {
       window.TeahouseFloor.onClassPromoted();
     }
@@ -4407,14 +4484,24 @@
       openModal(btn.getAttribute('data-modal-target'));
     } else if (action === 'manual-save') {
       saveGame();
+      sfx('success');
       modalNotice = { text: '已成功存檔！（' + formatSavedTime(state.lastSavedAt) + '）', kind: 'ok' };
       openModal('settings', true);
     } else if (action === 'toggle-bgm') {
       if (window.TeahouseAudio && typeof window.TeahouseAudio.toggleMute === 'function') {
-        window.TeahouseAudio.toggleMute();
+        const nextAudio = window.TeahouseAudio.toggleMute();
+        sfx(nextAudio && nextAudio.muted ? 'toggle_off' : 'toggle_on');
         renderHUD();
         if (activeModalType === 'settings') openModal('settings', true);
       }
+    } else if (action === 'toggle-sfx') {
+      if (window.TeahouseAudio && typeof window.TeahouseAudio.toggleSfxMute === 'function') {
+        window.TeahouseAudio.toggleSfxMute();
+        renderHUD();
+        if (activeModalType === 'settings') openModal('settings', true);
+      }
+    } else if (action === 'test-sfx') {
+      sfx('success');
     } else if (action === 'return-to-title') {
       returnToStartScreen();
     } else if (action === 'request-restart') {
@@ -4522,7 +4609,8 @@
     if (bgmBtn) {
       bgmBtn.addEventListener('click', function () {
         if (window.TeahouseAudio && typeof window.TeahouseAudio.toggleMute === 'function') {
-          window.TeahouseAudio.toggleMute();
+          const nextAudio = window.TeahouseAudio.toggleMute();
+          sfx(nextAudio && nextAudio.muted ? 'toggle_off' : 'toggle_on');
           renderHUD();
           if (activeModalType === 'settings') openModal('settings', true);
         }
@@ -4539,6 +4627,18 @@
           const pctEl = document.getElementById('settings-bgm-pct');
           if (pctEl) pctEl.textContent = pct + '%';
           renderHUD();
+        } else if (e.target && e.target.id === 'settings-sfx-volume') {
+          const pct = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+          if (window.TeahouseAudio && typeof window.TeahouseAudio.setSfxVolume === 'function') {
+            window.TeahouseAudio.setSfxVolume(pct / 100);
+          }
+          const pctEl = document.getElementById('settings-sfx-pct');
+          if (pctEl) pctEl.textContent = pct + '%';
+        }
+      });
+      modalBodyAudio.addEventListener('change', function (e) {
+        if (e.target && e.target.id === 'settings-sfx-volume') {
+          sfx('pop');
         }
       });
     }
@@ -4555,6 +4655,7 @@
     if (collapseBtn) {
       collapseBtn.addEventListener('click', function () {
         dockCollapsed = !dockCollapsed;
+        sfx(dockCollapsed ? 'toggle_off' : 'toggle_on');
         renderHUD();
         if (window.TeahouseFloor && typeof window.TeahouseFloor.resize === 'function') {
           window.requestAnimationFrame(function () { window.TeahouseFloor.resize(); });

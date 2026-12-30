@@ -121,7 +121,11 @@
   }
 
   function harvestSpice() {
-    return tickSpiceGrowth(Date.now());
+    const res = tickSpiceGrowth(Date.now());
+    if (res && res.addedToStock > 0 && window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      window.TeahouseAudio.playSfx('success');
+    }
+    return res;
   }
 
   // ── 10x20 Tetris Engine ──
@@ -218,7 +222,12 @@
         r++;
       }
     }
-    if (cleared > 0) game.lines += cleared;
+    if (cleared > 0) {
+      game.lines += cleared;
+      if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+        window.TeahouseAudio.playSfx('pop');
+      }
+    }
     spawnPiece();
   }
 
@@ -370,6 +379,10 @@
     game.status = outcome;
     stopLoop();
     detachKeyListener();
+
+    if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      window.TeahouseAudio.playSfx(outcome === 'won' ? 'success' : 'error');
+    }
 
     if (outcome === 'won') {
       const sw = ensureSpiceWorkshop();

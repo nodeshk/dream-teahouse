@@ -83,9 +83,16 @@
     return total;
   }
 
+  function sfx(key) {
+    if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      window.TeahouseAudio.playSfx(key);
+    }
+  }
+
   function bjDeal(betCopper) {
     const b = Math.max(1, Math.min(49, Math.floor(Number(betCopper) || 10)));
     if (state.money < b) {
+      sfx('knock');
       notice = { text: '財富不足！下注 ' + b + ' 銅需要至少 ' + b + ' 銅。', kind: 'warn' };
       render();
       return;
@@ -107,6 +114,7 @@
       bjResolve(pSum === 21 && dSum !== 21);
       return;
     }
+    sfx('paper');
     notifyUpdate();
     render();
   }
@@ -118,7 +126,10 @@
       bj.phase = 'done';
       bj.result = { kind: 'lose', text: '爆牌（' + bjScore(bj.player) + ' 點）！損失 ' + bj.betCopper + ' 銅。' };
       addLog('賭坊廿一點爆牌，損失 ' + bj.betCopper + ' 銅。');
+      sfx('error');
       notifyUpdate();
+    } else {
+      sfx('pop');
     }
     render();
   }
@@ -167,16 +178,20 @@
       state.money += bj.betCopper + profit;
       bj.result = { kind: 'win', text: '天生廿一點（3:2）！淨贏 ' + profit + ' 銅！' };
       addLog('賭坊廿一點天生 21 點，淨贏 ' + profit + ' 銅！');
+      sfx('coins_big');
     } else if (dSum > 21 || pSum > dSum) {
       state.money += bj.betCopper * 2;
       bj.result = { kind: 'win', text: '莊家 ' + dSum + ' 點，恭喜獲勝！淨贏 ' + bj.betCopper + ' 銅！' };
       addLog('賭坊廿一點獲勝，淨贏 ' + bj.betCopper + ' 銅！');
+      sfx('coin');
     } else if (pSum === dSum) {
       state.money += bj.betCopper;
       bj.result = { kind: 'push', text: '雙方 ' + pSum + ' 點平手，退還本金 ' + bj.betCopper + ' 銅。' };
+      sfx('knock');
     } else {
       bj.result = { kind: 'lose', text: '莊家 ' + dSum + ' 點勝出，損失 ' + bj.betCopper + ' 銅。' };
       addLog('賭坊廿一點惜敗，損失 ' + bj.betCopper + ' 銅。');
+      sfx('error');
     }
     notifyUpdate();
     render();
@@ -361,6 +376,7 @@
       pendingClaim: null,
       result: null
     };
+    sfx('paper');
     notifyUpdate();
     render();
   }
@@ -373,6 +389,7 @@
     mj.drawnTile = null;
     mj.discards.push({ who: '你', tile: tile });
     mj.turn = 'banker';
+    sfx('pop');
     mjBankerTurn();
   }
 
@@ -455,10 +472,13 @@
     if (kind === 'win') {
       state.money += betCopper + profitSilver * COPPER_PER_SILVER;
       addLog('賭坊麻將獲勝，淨贏 ' + profitSilver + ' 銀！');
+      sfx(profitSilver >= mj.betSilver * 2 ? 'coins_big' : 'coin');
     } else if (kind === 'push') {
       state.money += betCopper;
+      sfx('knock');
     } else {
       addLog('賭坊麻將惜敗，損失 ' + mj.betSilver + ' 銀。');
+      sfx('error');
     }
     mj.result = { kind: kind, text: msg };
     notifyUpdate();
@@ -543,6 +563,7 @@
     const bg = Math.max(51, Math.floor(Number(betGold) || 51));
     const cost = bg * COPPER_PER_GOLD;
     if (state.money < cost) {
+      sfx('knock');
       notice = { text: '財富不足！德州撲克門檻須超過 50 金（至少 ' + bg + ' 金）。', kind: 'warn' };
       render();
       return;
@@ -563,6 +584,7 @@
       houseIn: bg,
       result: null
     };
+    sfx('paper');
     notifyUpdate();
     render();
   }
@@ -620,6 +642,7 @@
     tx.phase = 'done';
     tx.result = { kind: 'lose', text: '你已棄牌，損失投入的 ' + tx.playerIn + ' 金。' };
     addLog('賭坊德州撲克棄牌，損失 ' + tx.playerIn + ' 金。');
+    sfx('knock');
     notifyUpdate();
     render();
   }
@@ -636,13 +659,16 @@
       state.money += tx.pot * COPPER_PER_GOLD;
       tx.result = { kind: 'win', text: '你以「' + pName + '」擊敗莊家「' + hName + '」！贏得底池 ' + tx.pot + ' 金（淨贏 ' + tx.houseIn + ' 金）！' };
       addLog('賭坊德州撲克獲勝（' + pName + '），淨贏 ' + tx.houseIn + ' 金！');
+      sfx('coins_big');
     } else if (cmp === 0) {
       const refund = Math.floor(tx.pot / 2);
       state.money += refund * COPPER_PER_GOLD;
       tx.result = { kind: 'push', text: '雙方皆為「' + pName + '」平手，平分底池各得 ' + refund + ' 金。' };
+      sfx('knock');
     } else {
       tx.result = { kind: 'lose', text: '莊家以「' + hName + '」勝出（你為「' + pName + '」），損失 ' + tx.playerIn + ' 金。' };
       addLog('賭坊德州撲克惜敗，損失 ' + tx.playerIn + ' 金。');
+      sfx('error');
     }
     notifyUpdate();
     render();

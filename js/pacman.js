@@ -359,6 +359,9 @@
         if (cell === 2) {
           game.score += 50;
           game.frightTimer = FRIGHT_DURATION;
+          if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+            window.TeahouseAudio.playSfx('pop');
+          }
         } else {
           game.score += 10;
         }
@@ -388,6 +391,9 @@
       if (Math.hypot(g.x - p.x, g.y - p.y) < 0.56) {
         if (game.frightTimer > 0) {
           game.score += 200;
+          if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+            window.TeahouseAudio.playSfx('pop');
+          }
           g.x = g.homeCol;
           g.y = g.homeRow;
           g.dir = 'up';
@@ -412,6 +418,10 @@
     game.status = outcome;
     stopLoop();
     detachKeyListener();
+
+    if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      window.TeahouseAudio.playSfx(outcome === 'won' ? 'success' : 'error');
+    }
 
     if (outcome === 'won') {
       const na = ensureNewspaperAds();

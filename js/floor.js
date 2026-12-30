@@ -601,6 +601,9 @@
     const logReason = reason === 'no_stock' ? '後廚缺料無法出菜' : '上菜過慢久候生怒';
     addLog('「' + p.title + '」因' + logReason + '拂袖離去，茶樓評分 -' + penalty + '。');
 
+    if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      window.TeahouseAudio.playSfx('error');
+    }
     releaseTableEmpty(tbl, '');
     if (selectedTableId === tbl.id) renderOrderSlip();
     if (typeof onPenaltyCb === 'function') onPenaltyCb();
@@ -644,6 +647,9 @@
     const msg = (isPicky ? '貴客重賞 +' : '感謝奉茶 ') + earned + ' 銅錢' + (tbl.manualBonusTotal ? '（急送+' + tbl.manualBonusTotal + '）' : '');
     spawnBubble(msg, tbl.x, tbl.y - 0.08, 'coin');
     spawnParticles(tbl.x, tbl.y - 0.03, 'coin', 8);
+    if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      window.TeahouseAudio.playSfx('coin');
+    }
 
     releaseTableEmpty(tbl, waiterName);
     if (selectedTableId === tbl.id) renderOrderSlip();
@@ -706,6 +712,9 @@
       // Mark for priority pickup as soon as a waiter frees up
       ord.manualBoost = true;
       spawnBubble('急送「' + ord.dish.name + '」！', KITCHEN_PASS.x, KITCHEN_PASS.y - 0.08, 'order');
+      if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+        window.TeahouseAudio.playSfx('rush');
+      }
       if (typeof onHudUpdateCb === 'function') onHudUpdateCb();
       return { ok: true, waiterName: '排隊急送', queued: true };
     }
@@ -728,6 +737,9 @@
     syncTableSummary(tbl);
     spawnBubble(bestWaiter.name + ' 急送「' + ord.dish.name + '」！', tbl.x, tbl.y - 0.08, 'order');
     spawnParticles(tbl.x, tbl.y - 0.03, 'rush', 6);
+    if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      window.TeahouseAudio.playSfx('rush');
+    }
     if (selectedTableId === tbl.id) renderOrderSlip();
     if (typeof onHudUpdateCb === 'function') onHudUpdateCb();
     return { ok: true, waiterName: bestWaiter.name };
@@ -2582,6 +2594,9 @@
     if (hit) {
       selectedTableId = hit.id;
       slipRefreshTimer = 0;
+      if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+        window.TeahouseAudio.playSfx('paper');
+      }
       renderOrderSlip();
     } else {
       closeOrderSlip();

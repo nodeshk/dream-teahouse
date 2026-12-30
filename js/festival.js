@@ -198,12 +198,23 @@
     renderQuiz();
   }
 
+  function sfx(key) {
+    if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      window.TeahouseAudio.playSfx(key);
+    }
+  }
+
   function answerQuestion(optIdx) {
     if (!quiz || quiz.status !== 'playing' || quiz.chosen !== null) return;
     const cur = quiz.items[quiz.idx];
     if (!cur || optIdx < 0 || optIdx >= cur.options.length) return;
     quiz.chosen = optIdx;
-    if (optIdx === cur.ans) quiz.correct += 1;
+    if (optIdx === cur.ans) {
+      quiz.correct += 1;
+      sfx('success');
+    } else {
+      sfx('error');
+    }
     renderQuiz();
   }
 
@@ -243,6 +254,7 @@
     if (!def) return;
 
     if (isStaffHired(role, def.name)) {
+      sfx('knock');
       notice = { text: '「' + def.title + '·' + def.name + '」已在茶樓任職中！', kind: 'warn' };
       renderHub();
       return;
@@ -250,6 +262,7 @@
 
     const tickets = isChef ? fv.riddleTickets : fv.poetryTickets;
     if (tickets <= 0) {
+      sfx('knock');
       notice = {
         text: '尚無「絕代' + (isChef ? '廚師' : '跑堂') + '聘書」！請於立秋中秋節完成怡紅院「' + (isChef ? '猜燈謎' : '對詩雅集') + '」5 題滿分賺取聘書。',
         kind: 'warn'
@@ -261,6 +274,7 @@
     const curCount = isChef ? state.chefs.length : state.waiters.length;
     const maxCount = isChef ? limits.maxChefs : limits.maxWaiters;
     if (curCount >= maxCount) {
+      sfx('knock');
       notice = {
         text: '「' + formatRestRankLabel(state.restClass) + '」' + (isChef ? '廚師' : '跑堂') + '名額已滿（' + curCount + '/' + maxCount + '），請先晉升茶樓等級！聘書會永久保留。',
         kind: 'warn'
@@ -273,6 +287,7 @@
     const fee = applyPartnerDiscount(baseFee, 'yihong');
     const discPct = getPartnerDiscountPct('yihong');
     if (state.money < fee) {
+      sfx('knock');
       notice = { text: '財富不足！聘請「' + def.name + '」需要 ' + formatCurrency(fee) + (discPct > 0 ? '（已享好感 ' + discPct + '% 折扣）' : '') + '。', kind: 'warn' };
       renderHub();
       return;
@@ -310,6 +325,7 @@
     addLog('中秋佳音！於怡紅院憑聘書成功聘請絕代潛力' + (isChef ? '廚師' : '跑堂') + '「' + def.title + '·' + def.name + '」加入茶樓！');
     notice = { text: '恭喜掌櫃！絕代潛力夥伴「' + def.title + '·' + def.name + '」已正式入職！', kind: 'ok' };
     quiz = null;
+    sfx('celebration');
     notifyUpdate();
     renderHub();
   }
@@ -376,21 +392,25 @@
     const hasFullBuff = (Number(member.staminaBuffSec) || 0) >= YIHONG_SLOW_DRAIN_SEC - 1;
 
     if (act.weeklyFreeLimit && member.lastFreeTeaKey === weekKey) {
+      sfx('knock');
       notice = { text: '「' + member.name + '」本週已享用過「' + act.name + '」，下週再來或選用薰香午寐／雅集清歡。', kind: 'warn' };
       renderHub();
       return;
     }
     if (activityId !== 'music' && isFull) {
+      sfx('knock');
       notice = { text: '「' + member.name + '」體力已滿，無需調養。', kind: 'warn' };
       renderHub();
       return;
     }
     if (activityId === 'music' && isFull && hasFullBuff) {
+      sfx('knock');
       notice = { text: '「' + member.name + '」體力已滿且正享有雅集清歡緩耗效果。', kind: 'warn' };
       renderHub();
       return;
     }
     if (cost > 0 && state.money < cost) {
+      sfx('knock');
       notice = { text: '財富不足！為「' + member.name + '」安排「' + act.name + '」需要 ' + formatCurrency(cost) + '。', kind: 'warn' };
       renderHub();
       return;
@@ -416,6 +436,7 @@
       text: '「' + member.name + '」已享用「' + act.name + '」（' + costLabel + '），體力恢復 +' + actualGain + '（' + Math.round(member.stamina) + '/' + member.maxStamina + '）' + buffNote + '！',
       kind: 'ok'
     };
+    sfx('rush');
     notifyUpdate();
     renderHub();
   }

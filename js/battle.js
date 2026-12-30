@@ -261,6 +261,9 @@
       enemy.charging = false;
 
       target.hp = Math.max(0, target.hp - dmg);
+      if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+        window.TeahouseAudio.playSfx('hit');
+      }
       b.log.unshift(
         enemy.name + (isCharged ? ' 釋放蓄力重擊' : ' 襲擊') +
         ' ' + target.name + '，造成 ' + dmg + ' 點傷害' +
@@ -286,6 +289,9 @@
         actor.taunting = true;
         actor.sp = Math.min(actor.maxSp, actor.sp + 15);
         actor.hp = Math.min(actor.maxHp, actor.hp + 10);
+        if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+          window.TeahouseAudio.playSfx('rush');
+        }
         b.log.unshift(actor.name + ' 施展「護衛」！吸引敵方火力並減傷 60%，回氣 +15 SP、生命 +10。');
         spendUnitStamina(actor, 5, b.log);
         costMult = 0.8;
@@ -295,6 +301,9 @@
         const dmg = Math.max(8, Math.floor(actor.atk * 1.35) + 8 - Math.floor(enemy.def * 0.5));
         enemy.hp = Math.max(0, enemy.hp - dmg);
         enemy.ctb += 24;
+        if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+          window.TeahouseAudio.playSfx('hit');
+        }
         b.log.unshift(actor.name + ' 施展「鐵鍋震擊」，造成 ' + dmg + ' 點傷害並震退敵方 CTB +24！');
         spendUnitStamina(actor, 10, b.log);
         costMult = 1.05;
@@ -302,6 +311,9 @@
         const dmg = Math.max(6, actor.atk + Math.floor(Math.random() * 6) - Math.floor(enemy.def * 0.5));
         enemy.hp = Math.max(0, enemy.hp - dmg);
         actor.sp = Math.min(actor.maxSp, actor.sp + 20);
+        if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+          window.TeahouseAudio.playSfx('hit');
+        }
         b.log.unshift(actor.name + ' 使出「鐵鏟重擊」，造成 ' + dmg + ' 點傷害，回氣 +20 SP。');
         spendUnitStamina(actor, 6, b.log);
         costMult = 1.0;
@@ -316,6 +328,9 @@
         const dmg = isCrit ? Math.round(base * 1.4) : base;
         enemy.hp = Math.max(0, enemy.hp - dmg);
         actor.sp = Math.min(actor.maxSp, actor.sp + 25);
+        if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+          window.TeahouseAudio.playSfx('hit');
+        }
         b.log.unshift(actor.name + ' 發動「迅捷攻擊」' + (isCrit ? '（會心一擊！）' : '') + '，造成 ' + dmg + ' 點傷害，回氣 +25 SP。');
         spendUnitStamina(actor, 6, b.log);
         costMult = 0.78;
@@ -324,6 +339,9 @@
         actor.sp -= 30;
         const dmg = Math.floor(actor.atk * 1.75) + 10;
         enemy.hp = Math.max(0, enemy.hp - dmg);
+        if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+          window.TeahouseAudio.playSfx('hit');
+        }
         b.log.unshift(actor.name + ' 施展跑堂絕技「穿花上菜連擊」，無視防禦造成 ' + dmg + ' 點傷害！');
         spendUnitStamina(actor, 10, b.log);
         costMult = 1.1;
@@ -331,6 +349,9 @@
         if (b.suppliesLeft <= 0) return;
         b.suppliesLeft -= 1;
         spendUnitStamina(actor, 4, b.log);
+        if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+          window.TeahouseAudio.playSfx('rush');
+        }
         b.units.filter(function (u) { return u.team === 'ally' && u.hp > 0; }).forEach(function (u) {
           const heal = Math.round(u.maxHp * 0.35) + 12;
           u.hp = Math.min(u.maxHp, u.hp + heal);
@@ -357,6 +378,9 @@
     const b = state.battle;
     b.finished = true;
     b.victory = win;
+    if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      window.TeahouseAudio.playSfx(win ? 'success' : 'error');
+    }
     const s = state.suppliers[b.supplierId];
     const cap = CLASS_SCORE_CAP[state.restClass] || 100;
     const unitRewards = [];

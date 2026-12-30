@@ -146,11 +146,17 @@
     const res = tickGrowth(Date.now());
     const maxStock = getClassLimits(state.restClass).maxStock;
     if (res.addedToStock > 0) {
+      if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+        window.TeahouseAudio.playSfx('success');
+      }
       poolNotice = {
         text: '成功收成海鮮 +' + res.addedToStock + ' 份入庫！' + (res.pendingReady > 0 ? '（尚有 ' + res.pendingReady + ' 份暫存魚塘）' : ''),
         kind: 'ok'
       };
     } else if (res.pendingReady > 0) {
+      if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+        window.TeahouseAudio.playSfx('knock');
+      }
       poolNotice = {
         text: '海鮮庫房已滿（' + (state.stock.fish || 0) + '/' + maxStock + ' 份），尚有 ' + res.pendingReady + ' 份暫存於魚塘！',
         kind: 'warn'
@@ -205,6 +211,10 @@
     game.status = outcome;
     stopGameLoop();
     detachGameListeners();
+
+    if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      window.TeahouseAudio.playSfx(outcome === 'won' ? 'success' : 'error');
+    }
 
     if (outcome === 'won') {
       const fp = ensureFishPool();
@@ -285,6 +295,9 @@
         if (h.caughtFish) {
           const got = h.caughtFish;
           game.score += got.type.score;
+          if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+            window.TeahouseAudio.playSfx('splash');
+          }
           game.popups.push({
             text: got.type.name + ' +' + got.type.score + '分',
             x: ANCHOR_X,

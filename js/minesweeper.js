@@ -149,6 +149,8 @@
       }
       game.flagCount = game.mineCount;
       finishGame('won');
+    } else if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      window.TeahouseAudio.playSfx('pop');
     }
   }
 
@@ -165,6 +167,10 @@
     game.elapsedSec = game.startedAt ? Math.min(TIME_LIMIT_SEC, Math.floor((Date.now() - game.startedAt) / 1000)) : 0;
     stopTimer();
     detachContextListener();
+
+    if (window.TeahouseAudio && typeof window.TeahouseAudio.playSfx === 'function') {
+      window.TeahouseAudio.playSfx(outcome === 'won' ? 'success' : 'error');
+    }
 
     const dish = state.menu.find(function (d) { return d.id === game.dishId; });
     if (outcome === 'won' && dish) {
