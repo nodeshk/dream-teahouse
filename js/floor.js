@@ -29,8 +29,8 @@
     right: { x: 0.97, y: 0.56 }
   };
 
-  const ENTRANCE = { x: 0.84, y: 0.72 };
-  const KITCHEN_PASS = { x: 0.23, y: 0.48 };
+  const ENTRANCE = { x: 0.76, y: 0.67 };
+  const KITCHEN_PASS = { x: 0.26, y: 0.42 };
   const MAX_BUBBLES = 16;
   const AUTO_SERVE_DELAY = 2.0; // seconds before idle waiters auto-pick a ready dish (hybrid mode)
   const MANUAL_SPEED_BONUS = 1.15;
@@ -1371,16 +1371,16 @@
     ctx.strokeStyle = '#d9a74a';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(cw * 0.13, ch * 0.62);
-    ctx.lineTo(cw * 0.28, ch * 0.50);
-    ctx.lineTo(cw * 0.36, ch * 0.58);
-    ctx.lineTo(cw * 0.21, ch * 0.70);
+    ctx.moveTo(cw * 0.16, ch * 0.64);
+    ctx.lineTo(cw * 0.26, ch * 0.55);
+    ctx.lineTo(cw * 0.34, ch * 0.63);
+    ctx.lineTo(cw * 0.24, ch * 0.72);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.strokeStyle = 'rgba(240, 202, 114, 0.45)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(cw * 0.20, ch * 0.59, 1, 1);
+    ctx.strokeRect(cw * 0.24, ch * 0.63, 1, 1);
 
     // Bottom-right crimson-jade welcome carpet at Entrance (迎賓正門)
     const ex = ENTRANCE.x * cw;
@@ -1439,8 +1439,8 @@
     ctx.textBaseline = 'alphabetic';
 
     // Cashier Desk sprite & label (bottom-left perimeter)
-    const deskX = cw * 0.19;
-    const deskY = ch * 0.56;
+    const deskX = cw * 0.24;
+    const deskY = ch * 0.63;
     const deskImg = (window.TeahouseAssets && typeof window.TeahouseAssets.getLoadedImage === 'function')
       ? window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getFurnitureArt('cashier_desk'))
       : null;
@@ -1490,7 +1490,7 @@
       const chairImg = getF('armchair');
       if (chairImg) ctx.drawImage(chairImg, cw * 0.80, ch * 0.44, 36, 36);
       const bedImg = getF('rest_daybed');
-      if (bedImg) ctx.drawImage(bedImg, cw * 0.14, ch * 0.68, 52, 36);
+      if (bedImg) ctx.drawImage(bedImg, cw * 0.31, ch * 0.72, 52, 36);
     }
 
     // Owned decoration: ink-wash folding screen
@@ -1566,13 +1566,13 @@
     ctx.strokeStyle = '#d9a74a';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(xEnd + 2, yBot + 6, 58, 16, 4);
+    ctx.roundRect(xEnd + 2, yBot - 2, 58, 16, 4);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#f0ca72';
     ctx.font = 'bold 10px "Noto Serif TC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('雅座樓梯', xEnd + 31, yBot + 18);
+    ctx.fillText('雅座樓梯', xEnd + 31, yBot + 10);
     ctx.restore();
   }
 
@@ -1623,10 +1623,10 @@
   }
 
   function drawKitchen() {
-    const kx = cw * 0.13;
-    const ky = ch * 0.30;
-    const kw = cw * 0.145;
-    const kh = ch * 0.21;
+    const kx = cw * 0.145;
+    const ky = ch * 0.25;
+    const kw = cw * 0.135;
+    const kh = ch * 0.175;
     const cooking = isCookingActive();
     const outOfStock = !hasAnyCookableDish() && !cooking;
 
@@ -1721,13 +1721,13 @@
       ctx.strokeStyle = '#f6ebd4';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.roundRect(kx + kw * 0.06, ky + kh + 4, kw * 0.88, 20, 5);
+      ctx.roundRect(kx + kw * 0.08, ky + kh - 22, kw * 0.84, 18, 5);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#fff';
       ctx.font = '900 10px "Noto Serif TC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('缺料停炊', kx + kw * 0.5, ky + kh + 18);
+      ctx.fillText('缺料停炊', kx + kw * 0.5, ky + kh - 9);
     }
 
     // Ready dish icons stacked on pass counter
@@ -1813,9 +1813,9 @@
     ctx.ellipse(x, y + 15, 39, 16, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Vertical wooden table standee beside table (仙劍客棧 2 style)
-    const sx = x - 44;
-    const sy = y + 6;
+    // Vertical wooden table standee at front-left foreground corner (unobstructed by seated patrons)
+    const sx = x - 32;
+    const sy = y + 26;
     ctx.fillStyle = '#efe2c6';
     ctx.strokeStyle = '#5c3422';
     ctx.lineWidth = 1.4;
@@ -2147,7 +2147,10 @@
     let left = tbl.x * cw + gap;
     if (left + slipW > cw - 10) left = tbl.x * cw - slipW - gap;
     left = clamp(left, 10, Math.max(10, cw - slipW - 10));
-    const top = clamp(tbl.y * ch - slipH * 0.5, 10, Math.max(10, ch - slipH - 10));
+    const toastLayer = document.getElementById('event-toast-layer');
+    const hasToast = Boolean(toastLayer && toastLayer.querySelector('.event-toast'));
+    const minTop = hasToast ? 68 : 10;
+    const top = clamp(tbl.y * ch - slipH * 0.5, minTop, Math.max(minTop, ch - slipH - 10));
     slipEl.style.left = left + 'px';
     slipEl.style.top = top + 'px';
   }

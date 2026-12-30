@@ -18,6 +18,9 @@
   const getWantedBountyCash = TS.getWantedBountyCash;
   const ensureWantedBoard = TS.ensureWantedBoard;
   const getClaimableBounties = TS.getClaimableBounties;
+  const ensureMonthlyChronicle = TS.ensureMonthlyChronicle;
+  const recordMonthlyBounty = TS.recordMonthlyBounty;
+  const archiveMonthlyChronicle = TS.archiveMonthlyChronicle;
   const WEEK_DURATION_SEC = TS.WEEK_DURATION_SEC;
   const NEWSPAPER_STORIES = TS.NEWSPAPER_STORIES;
   const ING_KEYS = TS.ING_KEYS;
@@ -862,6 +865,84 @@
     saveGame();
   }
 
+  function renderChronicleBlock(label, battles, bounties) {
+    const bList = Array.isArray(battles) ? battles : [];
+    const aList = Array.isArray(bounties) ? bounties : [];
+    if (!bList.length && !aList.length) return '';
+
+    const wins = bList.filter(function (x) { return x.victory; });
+    const losses = bList.length - wins.length;
+    const totalCash = wins.reduce(function (sum, x) { return sum + (Number(x.cashGain) || 0); }, 0);
+
+    const bossMap = {};
+    wins.forEach(function (w) {
+      const key = w.boss || w.district || '未知要犯';
+      if (!bossMap[key]) {
+        bossMap[key] = { boss: key, district: w.district, supplierName: w.supplierName, count: 0, unlocked: false, maxPct: 0 };
+      }
+      bossMap[key].count += 1;
+      if (w.newlyUnlocked) bossMap[key].unlocked = true;
+      if ((Number(w.wantedPct) || 0) > bossMap[key].maxPct) bossMap[key].maxPct = Number(w.wantedPct) || 0;
+    });
+
+    const lossMap = {};
+    bList.filter(function (x) { return !x.victory; }).forEach(function (l) {
+      const key = l.boss || l.district || '未知要犯';
+      lossMap[key] = (lossMap[key] || 0) + 1;
+    });
+
+    let battleHtml = '';
+    if (bList.length) {
+      const bossTags = Object.keys(bossMap).map(function (k) {
+        const info = bossMap[k];
+        return (
+          '<span class="news-chronicle-pill win">' +
+            escapeHtml(info.boss) + (info.count > 1 ? ' ×' + info.count : '') +
+            (info.unlocked ? ' · 已解鎖' + escapeHtml(info.supplierName) : '') +
+          '</span>'
+        );
+      }).join('');
+      const lossTags = Object.keys(lossMap).map(function (k) {
+        return '<span class="news-chronicle-pill loss">' + escapeHtml(k) + ' 撤退' + (lossMap[k] > 1 ? ' ×' + lossMap[k] : '') + '</span>';
+      }).join('');
+      battleHtml =
+        '<div class="news-chronicle-section">' +
+          '<div class="news-chronicle-line">出戰簡報：共 <b>' + bList.length + '</b> 場（勝 <b style="color:var(--jade);">' + wins.length + '</b> · 敗 <b style="color:var(--crimson);">' + losses + '</b>）' +
+          (totalCash > 0 ? ' ｜ 戰利賞銀 <b>+' + escapeHtml(formatCurrency(totalCash)) + '</b>' : '') + '</div>' +
+          '<div class="news-chronicle-list">' + bossTags + lossTags + '</div>' +
+        '</div>';
+    }
+
+    let bountyHtml = '';
+    if (aList.length) {
+      const rows = aList.map(function (a) {
+        return (
+          '<div class="news-chronicle-item">' +
+            '<span class="news-chronicle-pill award">衙門領賞</span> ' +
+            '<strong>' + escapeHtml(a.tierLabel) + '</strong>' +
+            (a.bossName ? '（' + escapeHtml(a.bossName) + '）' : '') +
+            '：賞銀 <b style="color:var(--jade);">+' + escapeHtml(formatCurrency(a.cashAward)) + '</b>' +
+            (a.upgradeName ? ' ｜ 獲頒「<b>' + escapeHtml(a.upgradeName) + '</b>」' : '') +
+            (a.scoreBonus > 0 ? ' ｜ 評分 +' + a.scoreBonus : '') +
+          '</div>'
+        );
+      }).join('');
+      bountyHtml =
+        '<div class="news-chronicle-section">' +
+          '<div class="news-chronicle-line">廣南東道九龍司衙門捷報（共領賞 <b>' + aList.length + '</b> 項）：</div>' +
+          rows +
+        '</div>';
+    }
+
+    return (
+      '<div class="news-chronicle-sub">' +
+        '<div class="news-chronicle-subhead">' + escapeHtml(label) + '</div>' +
+        battleHtml +
+        bountyHtml +
+      '</div>'
+    );
+  }
+
   function renderNewspaperMarkup() {
     const cats = ING_KEYS;
     const subline = state.trends.subline || '本月來客偏好已隨報紙報導更新，請掌櫃適時調整菜單與庫存。';
@@ -877,6 +958,19 @@
       const priceTxt = st ? ('（現價 ' + formatCurrency(st.price) + '）') : '';
       return '<span class="stock-news-pill ' + cls + '">' + escapeHtml(sup ? sup.name : ING_LABELS[c]) + ' ' + label + escapeHtml(priceTxt) + '</span>';
     }).join('');
+    const prevChron = state.newspaperChronicle;
+    const curChron = typeof ensureMonthlyChronicle === 'function' ? ensureMonthlyChronicle() : { battles: [], bounties: [] };
+    const prevHtml = prevChron
+      ? renderChronicleBlock('上期月報（' + formatChineseMonth(prevChron.settledMonth, true) + '）', prevChron.battles, prevChron.bounties)
+      : '';
+    const curHtml = renderChronicleBlock('本月即時戰訊（' + formatChineseMonth(state.month, true) + '）', curChron.battles, curChron.bounties);
+    const chronicleHtml =
+      '<div class="news-chronicle-box">' +
+        '<div class="news-chronicle-head">⚔ 江湖戰報與衙門捷報</div>' +
+        ((prevHtml || curHtml)
+          ? (prevHtml + curHtml)
+          : '<div class="news-chronicle-empty">四境安寧，尚無江湖出戰與衙門領賞紀錄。</div>') +
+      '</div>';
     return (
       '<div class="newspaper">' +
         renderSceneBanner('newspaper', '', '', 'newspaper-banner') +
@@ -894,6 +988,7 @@
         (stockItems
           ? '<div class="news-stock-strip"><strong>📈 商號股行快報（股市漲跌連動本報）：</strong><div class="news-stock-items">' + stockItems + '</div></div>'
           : '') +
+        chronicleHtml +
       '</div>'
     );
   }
@@ -2908,6 +3003,19 @@
     const cap = CLASS_SCORE_CAP[state.restClass] || 100;
     state.score = Math.min(cap, state.score + b.scoreBonus);
 
+    if (typeof recordMonthlyBounty === 'function') {
+      const targetSup = state.suppliers && state.suppliers[b.bossId];
+      recordMonthlyBounty({
+        month: state.month,
+        week: state.week,
+        tierLabel: b.tierLabel,
+        bossName: targetSup ? targetSup.boss : b.bossId,
+        cashAward: cashAward,
+        upgradeName: b.upgradeName,
+        scoreBonus: b.scoreBonus
+      });
+    }
+
     const msg = '領取「' + b.tierLabel + '」成功！依「' + formatRestRankLabel(state.restClass) + '」獲賞銀 ' + formatCurrency(cashAward) + '，並' + decoMsg + '！';
     addLog(msg);
     modalNotice = { text: msg, kind: 'ok' };
@@ -3451,6 +3559,10 @@
     state.trends.subline = pick
       ? pick.subline + '（熱賣：' + ING_LABELS[hot] + ' +40% ／ 暢銷：' + ING_LABELS[warm] + ' +15% ／ 偏冷：' + ING_LABELS[cold] + ' -20%）'
       : '下月來客偏好已隨報紙報導更新，請掌櫃適時調整菜單與庫存。';
+
+    if (typeof archiveMonthlyChronicle === 'function') {
+      archiveMonthlyChronicle(settledMonth);
+    }
 
     state.month++;
     state.week = 1;

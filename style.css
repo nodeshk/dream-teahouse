@@ -523,7 +523,7 @@ canvas#gameCanvas.table-hover {
   inset: 0;
   pointer-events: none;
   overflow: hidden;
-  z-index: 12;
+  z-index: 16;
 }
 
 .speech-bubble {
@@ -761,7 +761,7 @@ canvas#gameCanvas.table-hover {
   top: 62px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 13;
+  z-index: 14;
   pointer-events: none;
   max-width: calc(100% - 24px);
 }
@@ -5788,8 +5788,9 @@ canvas#gameCanvas.table-hover {
 }
 .inn-rank-corner {
   position: absolute;
-  right: 2px;
-  bottom: 2px;
+  top: 3px;
+  right: 3px;
+  bottom: auto;
   font-size: 8px;
   padding: 0 3px;
   line-height: 1.25;
@@ -5888,4 +5889,86 @@ canvas#gameCanvas.table-hover {
     font-size: 12px;
     padding: 5px 8px;
   }
+}
+
+/* ── Newspaper Monthly Combat & City Hall Chronicle ── */
+.news-chronicle-box {
+  margin-top: 10px;
+  padding: 9px 11px;
+  background: rgba(255, 250, 238, 0.72);
+  border: 1.5px solid rgba(139, 90, 43, 0.45);
+  border-radius: 6px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.news-chronicle-head {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--wood-dark);
+  border-bottom: 1px dashed rgba(92, 52, 34, 0.35);
+  padding-bottom: 4px;
+}
+.news-chronicle-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.news-chronicle-sub + .news-chronicle-sub {
+  padding-top: 6px;
+  border-top: 1px dotted rgba(92, 52, 34, 0.28);
+}
+.news-chronicle-subhead {
+  font-size: 12px;
+  font-weight: 800;
+  color: #7c4a03;
+}
+.news-chronicle-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.news-chronicle-line {
+  font-size: 12px;
+  color: var(--ink);
+  line-height: 1.45;
+}
+.news-chronicle-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.news-chronicle-item {
+  font-size: 12px;
+  color: var(--wood-dark);
+  line-height: 1.45;
+}
+.news-chronicle-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1px solid transparent;
+}
+.news-chronicle-pill.win {
+  background: rgba(46, 111, 94, 0.14);
+  color: var(--jade);
+  border-color: rgba(46, 111, 94, 0.38);
+}
+.news-chronicle-pill.loss {
+  background: rgba(184, 50, 39, 0.12);
+  color: var(--crimson);
+  border-color: rgba(184, 50, 39, 0.35);
+}
+.news-chronicle-pill.award {
+  background: rgba(217, 167, 74, 0.26);
+  color: #7c4a03;
+  border-color: rgba(180, 125, 30, 0.48);
+}
+.news-chronicle-empty {
+  font-size: 12px;
+  color: var(--ink-muted);
 }

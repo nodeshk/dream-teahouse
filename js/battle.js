@@ -449,6 +449,21 @@
         ? recordWantedBattleWin(b.supplierId)
         : null;
 
+      if (typeof TS.recordMonthlyBattle === 'function') {
+        TS.recordMonthlyBattle({
+          month: state.month,
+          week: state.week,
+          district: s.district,
+          boss: s.boss,
+          supplierName: s.name,
+          victory: true,
+          newlyUnlocked: newlyUnlocked,
+          cashGain: cashGain,
+          scoreGain: scoreGain,
+          wantedPct: wantedInfo ? wantedInfo.afterPct : 0
+        });
+      }
+
       b.rewards = {
         newlyUnlocked: newlyUnlocked,
         supplierName: s.name,
@@ -524,6 +539,20 @@
         scoreGain: -10,
         unitRewards: unitRewards
       };
+      if (typeof TS.recordMonthlyBattle === 'function') {
+        TS.recordMonthlyBattle({
+          month: state.month,
+          week: state.week,
+          district: s.district,
+          boss: s.boss,
+          supplierName: s.name,
+          victory: false,
+          newlyUnlocked: false,
+          cashGain: 0,
+          scoreGain: -10,
+          wantedPct: 0
+        });
+      }
       b.log.unshift('戰敗！請招募或鍛鍊夥伴後再戰。評分 -10，參戰夥伴獲得安慰經驗 +15 EXP。');
       addLog('挑戰「' + s.boss + '」失利，評分 -10。');
     }

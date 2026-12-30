@@ -466,6 +466,8 @@
       pendingSupplierBill: 0,
       monthlyRevenue: 0,
       monthlyDishesSold: 0,
+      monthlyChronicle: createInitialMonthlyChronicle(),
+      newspaperChronicle: null,
       stock: { fish: 12, pig: 14, cow: 10, plant: 18, spice: 14 },
       trends: {
         headline: '百草農莊雨潤豐收，鮮嫩瓜菜引爆清雅食尚！',
@@ -1285,6 +1287,75 @@
     return state.guildOffer;
   }
 
+  function createInitialMonthlyChronicle() {
+    return { battles: [], bounties: [] };
+  }
+
+  function sanitizeChronicleBattle(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    return {
+      month: Math.max(1, Math.floor(Number(raw.month) || 1)),
+      week: Math.max(1, Math.min(4, Math.floor(Number(raw.week) || 1))),
+      district: String(raw.district || ''),
+      boss: String(raw.boss || ''),
+      supplierName: String(raw.supplierName || ''),
+      victory: Boolean(raw.victory),
+      newlyUnlocked: Boolean(raw.newlyUnlocked),
+      cashGain: Math.max(0, Math.floor(Number(raw.cashGain) || 0)),
+      scoreGain: Math.floor(Number(raw.scoreGain) || 0),
+      wantedPct: Math.max(0, Math.min(100, Math.round(Number(raw.wantedPct) || 0)))
+    };
+  }
+
+  function sanitizeChronicleBounty(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    return {
+      month: Math.max(1, Math.floor(Number(raw.month) || 1)),
+      week: Math.max(1, Math.min(4, Math.floor(Number(raw.week) || 1))),
+      tierLabel: String(raw.tierLabel || ''),
+      bossName: String(raw.bossName || ''),
+      cashAward: Math.max(0, Math.floor(Number(raw.cashAward) || 0)),
+      upgradeName: String(raw.upgradeName || ''),
+      scoreBonus: Math.max(0, Math.floor(Number(raw.scoreBonus) || 0))
+    };
+  }
+
+  function ensureMonthlyChronicle() {
+    if (!state.monthlyChronicle || typeof state.monthlyChronicle !== 'object') {
+      state.monthlyChronicle = createInitialMonthlyChronicle();
+    }
+    const mc = state.monthlyChronicle;
+    if (!Array.isArray(mc.battles)) mc.battles = [];
+    if (!Array.isArray(mc.bounties)) mc.bounties = [];
+    return mc;
+  }
+
+  function recordMonthlyBattle(entry) {
+    const mc = ensureMonthlyChronicle();
+    const clean = sanitizeChronicleBattle(entry);
+    if (!clean) return;
+    mc.battles.push(clean);
+    if (mc.battles.length > 30) mc.battles = mc.battles.slice(-30);
+  }
+
+  function recordMonthlyBounty(entry) {
+    const mc = ensureMonthlyChronicle();
+    const clean = sanitizeChronicleBounty(entry);
+    if (!clean) return;
+    mc.bounties.push(clean);
+    if (mc.bounties.length > 20) mc.bounties = mc.bounties.slice(-20);
+  }
+
+  function archiveMonthlyChronicle(settledMonth) {
+    const cur = ensureMonthlyChronicle();
+    state.newspaperChronicle = {
+      settledMonth: Math.max(1, Math.floor(Number(settledMonth) || state.month)),
+      battles: cur.battles.slice(),
+      bounties: cur.bounties.slice()
+    };
+    state.monthlyChronicle = createInitialMonthlyChronicle();
+  }
+
   function createInitialWantedBoard() {
     return {
       battlesWon: 0,
@@ -1650,6 +1721,19 @@
         } else if (key === 'monthlyRevenue' || key === 'monthlyDishesSold') {
           const n = Number(parsed[key]);
           state[key] = isFinite(n) && n >= 0 ? n : 0;
+        } else if (key === 'monthlyChronicle') {
+          const mc = (parsed.monthlyChronicle && typeof parsed.monthlyChronicle === 'object') ? parsed.monthlyChronicle : {};
+          state.monthlyChronicle = {
+            battles: Array.isArray(mc.battles) ? mc.battles.map(sanitizeChronicleBattle).filter(Boolean).slice(-30) : [],
+            bounties: Array.isArray(mc.bounties) ? mc.bounties.map(sanitizeChronicleBounty).filter(Boolean).slice(-20) : []
+          };
+        } else if (key === 'newspaperChronicle') {
+          const nc = (parsed.newspaperChronicle && typeof parsed.newspaperChronicle === 'object') ? parsed.newspaperChronicle : null;
+          state.newspaperChronicle = nc ? {
+            settledMonth: Math.max(1, Math.floor(Number(nc.settledMonth) || 1)),
+            battles: Array.isArray(nc.battles) ? nc.battles.map(sanitizeChronicleBattle).filter(Boolean).slice(-30) : [],
+            bounties: Array.isArray(nc.bounties) ? nc.bounties.map(sanitizeChronicleBounty).filter(Boolean).slice(-20) : []
+          } : null;
         } else if (key === 'suppliers' && typeof parsed.suppliers === 'object') {
           const mergedSuppliers = {};
           Object.keys(defaults.suppliers).forEach(function (sid) {
@@ -2055,6 +2139,11 @@
     ensureWantedBoard: ensureWantedBoard,
     getClaimableBounties: getClaimableBounties,
     recordWantedBattleWin: recordWantedBattleWin,
+    createInitialMonthlyChronicle: createInitialMonthlyChronicle,
+    ensureMonthlyChronicle: ensureMonthlyChronicle,
+    recordMonthlyBattle: recordMonthlyBattle,
+    recordMonthlyBounty: recordMonthlyBounty,
+    archiveMonthlyChronicle: archiveMonthlyChronicle,
     BANK_LOAN_TIERS: BANK_LOAN_TIERS,
     BANK_DEPOSIT_RATES: BANK_DEPOSIT_RATES,
     STOCK_BASE_PRICES: STOCK_BASE_PRICES,
