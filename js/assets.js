@@ -208,6 +208,15 @@
     patron_vip: './assets/sprites/floor/patron_vip.png'
   };
 
+  const MINIGAMES = {
+    fisherman_boat: './assets/sprites/minigames/fisherman_boat.png',
+    fishing_hook: './assets/sprites/minigames/fishing_hook.png',
+    pinball_board: './assets/sprites/minigames/pinball_board.png',
+    bumper_lantern: './assets/sprites/minigames/pinball_bumper_lantern.png',
+    bumper_gong: './assets/sprites/minigames/pinball_bumper_gong.png',
+    bumper_teapot: './assets/sprites/minigames/pinball_bumper_teapot.png'
+  };
+
   const UI = {
     signboard_frame: './assets/ui/signboard_frame.png'
   };
@@ -286,6 +295,7 @@
     crucian: './assets/icons/fish/fish_2.png',
     bass: './assets/icons/fish/fish_3.png',
     bream: './assets/icons/fish/fish_4.png',
+    carp: './assets/icons/fish/fish_5.png',
     dragon: './assets/icons/fish/fish_5.png',
     koi: './assets/icons/fish/fish_5.png',
     '1': './assets/icons/fish/fish_1.png',
@@ -413,6 +423,7 @@
   function getCurrencyArt(curKey) { return CURRENCY[curKey] || null; }
   function getFurnitureArt(key) { return FURNITURE[key] || null; }
   function getFloorSpriteArt(key) { return FLOOR_SPRITES[key] || null; }
+  function getMinigameArt(key) { return MINIGAMES[key] || null; }
   function getMovementArt(who, key) {
     const grp = MOVEMENT[who];
     return (grp && grp[key]) || null;
@@ -515,6 +526,7 @@
     CURRENCY: CURRENCY,
     FURNITURE: FURNITURE,
     FLOOR_SPRITES: FLOOR_SPRITES,
+    MINIGAMES: MINIGAMES,
     MOVEMENT: MOVEMENT,
     UI: UI,
     getLoadedImage: getLoadedImage,
@@ -539,6 +551,7 @@
     getCurrencyArt: getCurrencyArt,
     getFurnitureArt: getFurnitureArt,
     getFloorSpriteArt: getFloorSpriteArt,
+    getMinigameArt: getMinigameArt,
     getMovementArt: getMovementArt,
     getUiArt: getUiArt,
     renderAvatarHtml: renderAvatarHtml,

@@ -332,63 +332,218 @@
     const canvas = document.getElementById('fishpool-canvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
+    const A = window.TeahouseAssets;
+    const WATER_Y = 74;
 
-    // Warm sky & distant bank above water
-    const sky = ctx.createLinearGradient(0, 0, 0, 74);
-    sky.addColorStop(0, '#f3e3c3');
-    sky.addColorStop(1, '#d7be92');
+    // 1. Warm Jiangnan golden-hour sky & distant misty hills
+    const sky = ctx.createLinearGradient(0, 0, 0, WATER_Y);
+    sky.addColorStop(0, '#f8ebd0');
+    sky.addColorStop(0.58, '#ebd3a5');
+    sky.addColorStop(1, '#d6b685');
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, CANVAS_W, 74);
+    ctx.fillRect(0, 0, CANVAS_W, WATER_Y);
 
-    // Layered jade fish pool water
-    const water = ctx.createLinearGradient(0, 74, 0, CANVAS_H);
-    water.addColorStop(0, '#3b8d7a');
-    water.addColorStop(0.5, '#256153');
-    water.addColorStop(1, '#123830');
-    ctx.fillStyle = water;
-    ctx.fillRect(0, 74, CANVAS_W, CANVAS_H - 74);
-
-    // Gentle ripples
-    ctx.strokeStyle = 'rgba(246, 235, 212, 0.16)';
-    ctx.lineWidth = 1.5;
-    for (let r = 0; r < 5; r++) {
-      const ry = 92 + r * 46;
-      const offset = Math.sin(game.elapsedSec * 1.4 + r) * 18;
-      ctx.beginPath();
-      ctx.moveTo(20 + offset, ry);
-      ctx.lineTo(130 + offset, ry);
-      ctx.moveTo(310 - offset, ry + 12);
-      ctx.lineTo(440 - offset, ry + 12);
-      ctx.stroke();
-    }
-
-    // Wooden pier & fisherman
-    ctx.fillStyle = '#5C3422';
-    ctx.fillRect(ANCHOR_X - 58, 46, 116, 16);
-    ctx.strokeStyle = '#C9A462';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(ANCHOR_X - 58, 46, 116, 16);
-
-    ctx.fillStyle = '#3B2318';
+    // Warm sun glow near right horizon
+    const sunGrad = ctx.createRadialGradient(412, 26, 4, 412, 26, 36);
+    sunGrad.addColorStop(0, 'rgba(255, 250, 224, 0.85)');
+    sunGrad.addColorStop(0.45, 'rgba(246, 206, 126, 0.35)');
+    sunGrad.addColorStop(1, 'rgba(246, 206, 126, 0)');
+    ctx.fillStyle = sunGrad;
     ctx.beginPath();
-    ctx.arc(ANCHOR_X, 26, 9, 0, Math.PI * 2);
+    ctx.arc(412, 26, 36, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#B83227';
-    ctx.fillRect(ANCHOR_X - 10, 35, 20, 16);
-    // Bamboo hat
-    ctx.fillStyle = '#D9A74A';
+
+    // Distant ink-wash mountain ridges
+    ctx.fillStyle = 'rgba(130, 146, 134, 0.30)';
     ctx.beginPath();
-    ctx.moveTo(ANCHOR_X - 18, 22);
-    ctx.lineTo(ANCHOR_X, 10);
-    ctx.lineTo(ANCHOR_X + 18, 22);
+    ctx.moveTo(0, WATER_Y);
+    ctx.quadraticCurveTo(75, 26, 165, 54);
+    ctx.quadraticCurveTo(255, 22, 355, 48);
+    ctx.quadraticCurveTo(445, 24, CANVAS_W, 52);
+    ctx.lineTo(CANVAS_W, WATER_Y);
     ctx.closePath();
     ctx.fill();
 
-    // Draw swimming fish
+    ctx.fillStyle = 'rgba(92, 118, 102, 0.34)';
+    ctx.beginPath();
+    ctx.moveTo(0, WATER_Y);
+    ctx.quadraticCurveTo(60, 48, 138, 62);
+    ctx.quadraticCurveTo(240, 44, 330, 64);
+    ctx.quadraticCurveTo(435, 42, CANVAS_W, 60);
+    ctx.lineTo(CANVAS_W, WATER_Y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Far left & right bank reed clusters (kept at outer margins)
+    ctx.strokeStyle = 'rgba(72, 92, 68, 0.55)';
+    ctx.lineWidth = 1.6;
+    [14, 22, 31, 42, 478, 490, 500, 509].forEach(function (rx, idx) {
+      const sway = Math.sin(game.elapsedSec * 1.6 + idx * 0.9) * 3.5;
+      const h = 22 + (idx % 3) * 8;
+      ctx.beginPath();
+      ctx.moveTo(rx, WATER_Y + 2);
+      ctx.quadraticCurveTo(rx + sway * 0.6, WATER_Y - h * 0.55, rx + sway, WATER_Y - h);
+      ctx.stroke();
+    });
+
+    // 2. Layered jade fish pool water
+    const water = ctx.createLinearGradient(0, WATER_Y, 0, CANVAS_H);
+    water.addColorStop(0, '#419985');
+    water.addColorStop(0.14, '#337f6e');
+    water.addColorStop(0.55, '#21594c');
+    water.addColorStop(1, '#10322a');
+    ctx.fillStyle = water;
+    ctx.fillRect(0, WATER_Y, CANVAS_W, CANVAS_H - WATER_Y);
+
+    // Underwater diagonal caustic light shafts
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, WATER_Y, CANVAS_W, CANVAS_H - WATER_Y);
+    ctx.clip();
+    for (let s = 0; s < 4; s++) {
+      const sx = 75 + s * 118 + Math.sin(game.elapsedSec * 0.7 + s * 1.4) * 14;
+      const rayGrad = ctx.createLinearGradient(sx, WATER_Y, sx - 28, WATER_Y + 170);
+      rayGrad.addColorStop(0, 'rgba(255, 245, 210, 0.11)');
+      rayGrad.addColorStop(1, 'rgba(255, 245, 210, 0)');
+      ctx.fillStyle = rayGrad;
+      ctx.beginPath();
+      ctx.moveTo(sx - 14, WATER_Y);
+      ctx.lineTo(sx + 20, WATER_Y);
+      ctx.lineTo(sx - 14, WATER_Y + 175);
+      ctx.lineTo(sx - 56, WATER_Y + 175);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Soft rising ambient bubbles
+    ctx.strokeStyle = 'rgba(232, 250, 244, 0.24)';
+    ctx.lineWidth = 1;
+    for (let b = 0; b < 8; b++) {
+      const span = CANVAS_H - WATER_Y - 18;
+      const progress = ((game.elapsedSec * (14 + (b % 3) * 6) + b * 41) % span);
+      const by = CANVAS_H - 10 - progress;
+      const bx = 38 + ((b * 67) % (CANVAS_W - 76)) + Math.sin(game.elapsedSec * 2 + b) * 4;
+      const br = 1.6 + (b % 3) * 0.7;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Warm surface shimmer band at waterline
+    const surfGrad = ctx.createLinearGradient(0, WATER_Y, 0, WATER_Y + 12);
+    surfGrad.addColorStop(0, 'rgba(255, 243, 206, 0.42)');
+    surfGrad.addColorStop(1, 'rgba(255, 243, 206, 0)');
+    ctx.fillStyle = surfGrad;
+    ctx.fillRect(0, WATER_Y, CANVAS_W, 12);
+
+    // Gentle ripples
+    ctx.strokeStyle = 'rgba(246, 235, 212, 0.16)';
+    ctx.lineWidth = 1.4;
+    for (let r = 0; r < 5; r++) {
+      const ry = 94 + r * 45;
+      const offset = Math.sin(game.elapsedSec * 1.4 + r) * 18;
+      ctx.beginPath();
+      ctx.moveTo(24 + offset, ry);
+      ctx.lineTo(132 + offset, ry);
+      ctx.moveTo(312 - offset, ry + 11);
+      ctx.lineTo(442 - offset, ry + 11);
+      ctx.stroke();
+    }
+
+    // Corner floating lotus pads & blossoms (tucked at outer edges so fish remain unobstructed)
+    [
+      { x: 34, y: 81, rx: 19, ry: 5.5, bloom: true },
+      { x: 56, y: 86, rx: 12, ry: 3.8, bloom: false },
+      { x: 486, y: 82, rx: 18, ry: 5.2, bloom: true },
+      { x: 462, y: 87, rx: 11, ry: 3.5, bloom: false }
+    ].forEach(function (pad, idx) {
+      const py = pad.y + Math.sin(game.elapsedSec * 1.8 + idx) * 1.1;
+      ctx.fillStyle = '#2d6e52';
+      ctx.strokeStyle = '#184231';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(pad.x, py, pad.rx, pad.ry, 0, 0.15, Math.PI * 1.92);
+      ctx.lineTo(pad.x, py);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      if (pad.bloom) {
+        ctx.fillStyle = '#f8c8c4';
+        ctx.beginPath();
+        ctx.arc(pad.x - 4, py - 4, 4.2, 0, Math.PI * 2);
+        ctx.arc(pad.x + 4, py - 4, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc(pad.x, py - 5.5, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    // 3. Fisherman & wooden sampan boat (upgraded sprite with gentle bob + water-contact ripples)
+    const boatImg = (A && typeof A.getLoadedImage === 'function' && typeof A.getMinigameArt === 'function')
+      ? A.getLoadedImage(A.getMinigameArt('fisherman_boat'))
+      : null;
+
+    if (boatImg) {
+      const bob = Math.sin(game.elapsedSec * 2.1) * 2.0;
+      const tilt = Math.sin(game.elapsedSec * 1.35) * 0.022;
+      const drawW = 128;
+      const drawH = 80;
+      const cx = ANCHOR_X + 6;
+      const cy = 42 + bob;
+
+      // Soft hull reflection on water
+      ctx.save();
+      ctx.fillStyle = 'rgba(14, 42, 35, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(cx + 2, WATER_Y + 7 + bob * 0.4, 54, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(tilt);
+      ctx.drawImage(boatImg, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.restore();
+
+      // Animated waterline contact ripples hugging the boat keel
+      ctx.strokeStyle = 'rgba(246, 235, 212, 0.38)';
+      ctx.lineWidth = 1.4;
+      const rip = Math.sin(game.elapsedSec * 2.6) * 3;
+      ctx.beginPath();
+      ctx.moveTo(cx - 52 - rip, WATER_Y + 5 + bob * 0.4);
+      ctx.quadraticCurveTo(cx, WATER_Y + 9.5 + bob * 0.4, cx + 52 + rip, WATER_Y + 5 + bob * 0.4);
+      ctx.stroke();
+    } else {
+      // Procedural fallback while sprite loads
+      ctx.fillStyle = '#5C3422';
+      ctx.fillRect(ANCHOR_X - 58, 46, 116, 16);
+      ctx.strokeStyle = '#C9A462';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(ANCHOR_X - 58, 46, 116, 16);
+
+      ctx.fillStyle = '#3B2318';
+      ctx.beginPath();
+      ctx.arc(ANCHOR_X, 26, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#B83227';
+      ctx.fillRect(ANCHOR_X - 10, 35, 20, 16);
+      ctx.fillStyle = '#D9A74A';
+      ctx.beginPath();
+      ctx.moveTo(ANCHOR_X - 18, 22);
+      ctx.lineTo(ANCHOR_X, 10);
+      ctx.lineTo(ANCHOR_X + 18, 22);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 4. Draw swimming fish
     game.fishes.forEach(function (f) {
       const t = f.type;
-      const sprite = (window.TeahouseAssets && typeof window.TeahouseAssets.getLoadedImage === 'function')
-        ? window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getFishArt(t.id, t.score))
+      const sprite = (A && typeof A.getLoadedImage === 'function')
+        ? A.getLoadedImage(A.getFishArt(t.id, t.score))
         : null;
       ctx.save();
       ctx.translate(f.x, f.y);
@@ -399,7 +554,6 @@
         const fh = t.size * 1.65;
         ctx.drawImage(sprite, -fw / 2, -fh / 2, fw, fh);
       } else {
-        // Tail
         const wag = Math.sin(f.phase) * 3;
         ctx.fillStyle = t.fin;
         ctx.beginPath();
@@ -408,7 +562,6 @@
         ctx.lineTo(-t.size * 1.35, t.size * 0.45 + wag);
         ctx.closePath();
         ctx.fill();
-        // Body
         ctx.fillStyle = t.color;
         ctx.beginPath();
         ctx.ellipse(0, 0, t.size * 0.9, t.size * 0.52, 0, 0, Math.PI * 2);
@@ -416,7 +569,6 @@
         ctx.strokeStyle = 'rgba(0,0,0,0.28)';
         ctx.lineWidth = 1;
         ctx.stroke();
-        // Eye
         ctx.fillStyle = '#1f2937';
         ctx.beginPath();
         ctx.arc(t.size * 0.45, -t.size * 0.12, 2, 0, Math.PI * 2);
@@ -424,28 +576,76 @@
       }
       ctx.restore();
 
-      // Score badge above fish
-      ctx.fillStyle = '#fffaf0';
+      // Score badge above fish with crisp outline
       ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(16, 40, 32, 0.75)';
+      ctx.fillText('+' + t.score, f.x + 1, f.y - t.size * 0.65 + 1);
+      ctx.fillStyle = '#fffaf0';
       ctx.fillText('+' + t.score, f.x, f.y - t.size * 0.65);
     });
 
-    // Draw fishing line & golden hook
+    // 5. Braided silk fishing line, waterline entry ripple, bobber & ornate hook sprite
     const hx = ANCHOR_X + Math.sin(game.hook.angle) * game.hook.len;
     const hy = ANCHOR_Y + Math.cos(game.hook.angle) * game.hook.len;
-    ctx.strokeStyle = '#F6EBD4';
-    ctx.lineWidth = 1.8;
+
+    // Water-entry ripple ring when line crosses surface
+    if (hy > WATER_Y + 2) {
+      const cosA = Math.max(0.22, Math.cos(game.hook.angle));
+      const entryX = ANCHOR_X + Math.sin(game.hook.angle) * ((WATER_Y - ANCHOR_Y) / cosA);
+      const pulse = (game.elapsedSec * 2.4) % 1;
+      ctx.strokeStyle = 'rgba(246, 235, 212, ' + ((1 - pulse) * 0.48).toFixed(2) + ')';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.ellipse(entryX, WATER_Y + 2, 5 + pulse * 14, 2 + pulse * 3.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Dual-stroke silk line
+    ctx.strokeStyle = 'rgba(36, 19, 11, 0.38)';
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
     ctx.moveTo(ANCHOR_X, ANCHOR_Y);
     ctx.lineTo(hx, hy);
     ctx.stroke();
 
-    ctx.strokeStyle = '#F0CA72';
-    ctx.lineWidth = 2.8;
+    ctx.strokeStyle = '#F6EBD4';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(hx, hy, 5.5, 0, Math.PI * 1.3);
+    ctx.moveTo(ANCHOR_X, ANCHOR_Y);
+    ctx.lineTo(hx, hy);
     ctx.stroke();
+
+    // Small crimson-and-gold lacquer bobber bead near upper line
+    const bobDist = Math.min(game.hook.len * 0.45, 18);
+    const bx = ANCHOR_X + Math.sin(game.hook.angle) * bobDist;
+    const by = ANCHOR_Y + Math.cos(game.hook.angle) * bobDist;
+    ctx.fillStyle = '#B83227';
+    ctx.strokeStyle = '#F0CA72';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(bx, by, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Ornate golden fishing hook sprite aligned to swing angle
+    const hookImg = (A && typeof A.getLoadedImage === 'function' && typeof A.getMinigameArt === 'function')
+      ? A.getLoadedImage(A.getMinigameArt('fishing_hook'))
+      : null;
+
+    if (hookImg) {
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(-game.hook.angle);
+      ctx.drawImage(hookImg, -14, -4, 28, 28);
+      ctx.restore();
+    } else {
+      ctx.strokeStyle = '#F0CA72';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(hx, hy, 5.5, 0, Math.PI * 1.3);
+      ctx.stroke();
+    }
 
     // Floating score popups
     game.popups.forEach(function (pop) {

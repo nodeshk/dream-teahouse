@@ -76,10 +76,10 @@
   ];
 
   const BUMPER_DEFS = [
-    { x: 102, y: 178, r: 20, pts: 120, color: '#b83227', rim: '#f0ca72', glyph: '燈', sfx: 'pop' },
-    { x: 218, y: 178, r: 20, pts: 120, color: '#b83227', rim: '#f0ca72', glyph: '燈', sfx: 'pop' },
-    { x: 160, y: 224, r: 24, pts: 200, color: '#d99728', rim: '#fff4b8', glyph: '鑼', sfx: 'coin' },
-    { x: 160, y: 294, r: 18, pts: 150, color: '#2e6f5e', rim: '#f0ca72', glyph: '壺', sfx: 'pop' }
+    { x: 102, y: 178, r: 20, pts: 120, color: '#b83227', rim: '#f0ca72', glyph: '燈', artKey: 'bumper_lantern', sfx: 'pop' },
+    { x: 218, y: 178, r: 20, pts: 120, color: '#b83227', rim: '#f0ca72', glyph: '燈', artKey: 'bumper_lantern', sfx: 'pop' },
+    { x: 160, y: 224, r: 24, pts: 200, color: '#d99728', rim: '#fff4b8', glyph: '鑼', artKey: 'bumper_gong', sfx: 'coin' },
+    { x: 160, y: 294, r: 18, pts: 150, color: '#2e6f5e', rim: '#f0ca72', glyph: '壺', artKey: 'bumper_teapot', sfx: 'pop' }
   ];
 
   const TARGET_DEFS = [
@@ -643,16 +643,17 @@
     const canvas = document.getElementById('pinball-canvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
+    const A = window.TeahouseAssets;
 
     // Deep mahogany lacquer backdrop
     const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-    bgGrad.addColorStop(0, '#2a130b');
-    bgGrad.addColorStop(0.55, '#3b1e12');
-    bgGrad.addColorStop(1, '#1d0d08');
+    bgGrad.addColorStop(0, '#241009');
+    bgGrad.addColorStop(0.55, '#34190f');
+    bgGrad.addColorStop(1, '#190b06');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle decorative diamond lattice on playfield floor
+    // Clipped playfield surface (inlaid mahogany board art + vignette or fallback lattice)
     ctx.save();
     ctx.beginPath();
     ctx.arc(ARCH_CX, ARCH_CY, ARCH_R, Math.PI, Math.PI * 2);
@@ -661,84 +662,159 @@
     ctx.closePath();
     ctx.clip();
 
-    ctx.strokeStyle = 'rgba(217, 167, 74, 0.08)';
-    ctx.lineWidth = 1;
-    for (let y = 0; y < H; y += 36) {
-      for (let x = 0; x < W; x += 36) {
-        ctx.beginPath();
-        ctx.moveTo(x + 18, y);
-        ctx.lineTo(x + 36, y + 18);
-        ctx.lineTo(x + 18, y + 36);
-        ctx.lineTo(x, y + 18);
-        ctx.closePath();
-        ctx.stroke();
+    const boardImg = (A && typeof A.getLoadedImage === 'function' && typeof A.getMinigameArt === 'function')
+      ? A.getLoadedImage(A.getMinigameArt('pinball_board'))
+      : null;
+
+    if (boardImg) {
+      ctx.save();
+      ctx.globalAlpha = 0.84;
+      ctx.drawImage(boardImg, 0, 0, W, H);
+      ctx.restore();
+
+      // Subtle moody inner vignette so bright gold ball & bumpers pop cleanly
+      const vig = ctx.createRadialGradient(160, 236, 60, 160, 260, 290);
+      vig.addColorStop(0, 'rgba(20, 8, 4, 0)');
+      vig.addColorStop(1, 'rgba(14, 5, 2, 0.42)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      ctx.strokeStyle = 'rgba(217, 167, 74, 0.08)';
+      ctx.lineWidth = 1;
+      for (let y = 0; y < H; y += 36) {
+        for (let x = 0; x < W; x += 36) {
+          ctx.beginPath();
+          ctx.moveTo(x + 18, y);
+          ctx.lineTo(x + 36, y + 18);
+          ctx.lineTo(x + 18, y + 36);
+          ctx.lineTo(x, y + 18);
+          ctx.closePath();
+          ctx.stroke();
+        }
       }
     }
 
-    // Center decorative medallion ring
-    ctx.strokeStyle = 'rgba(217, 167, 74, 0.14)';
-    ctx.lineWidth = 2;
+    // Center decorative medallion ring guiding eye to main gong bumper
+    ctx.strokeStyle = 'rgba(240, 202, 114, 0.16)';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(160, 224, 62, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Shooter lane recessed background
-    ctx.fillStyle = 'rgba(18, 8, 4, 0.55)';
+    // Shooter lane recessed track
+    ctx.fillStyle = 'rgba(14, 6, 3, 0.62)';
     ctx.fillRect(DIVIDER_X, 135, WALL_RIGHT - DIVIDER_X, H - 145);
 
     // Drain danger glow at bottom center
     const drainGrad = ctx.createRadialGradient(158, H, 6, 158, H, 88);
-    drainGrad.addColorStop(0, 'rgba(184, 50, 39, 0.35)');
+    drainGrad.addColorStop(0, 'rgba(184, 50, 39, 0.38)');
     drainGrad.addColorStop(1, 'rgba(184, 50, 39, 0)');
     ctx.fillStyle = drainGrad;
     ctx.fillRect(68, H - 80, 180, 80);
     ctx.restore();
 
-    // Gold-trimmed outer dome arch & cabinet rails
-    ctx.strokeStyle = '#d9a74a';
-    ctx.lineWidth = 4;
+    // Beveled walnut & brushed antique-gold outer dome arch
+    ctx.strokeStyle = '#1b0b05';
+    ctx.lineWidth = 8;
     ctx.beginPath();
     ctx.arc(ARCH_CX, ARCH_CY, ARCH_R, Math.PI, Math.PI * 2);
     ctx.stroke();
 
-    STATIC_SEGMENTS.forEach(function (seg) {
-      if (seg.kind === 'sling') {
-        const hit = game.slingHit[seg.slingIdx] > 0;
-        ctx.strokeStyle = hit ? '#fff4b8' : '#f0ca72';
-        ctx.lineWidth = hit ? 5.5 : 4;
-      } else if (seg.kind === 'pin') {
-        ctx.strokeStyle = '#d9a74a';
-        ctx.lineWidth = 4.5;
+    ctx.strokeStyle = '#c99136';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(ARCH_CX, ARCH_CY, ARCH_R, Math.PI, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#f6d98c';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(ARCH_CX, ARCH_CY, ARCH_R - 1, Math.PI, Math.PI * 2);
+    ctx.stroke();
+
+    // Carved crimson-lacquer slingshot pads (drawn before rail trims)
+    [
+      { pts: [[42, 336], [82, 396], [34, 386]], hit: game.slingHit[0] > 0 },
+      { pts: [[274, 336], [234, 396], [282, 386]], hit: game.slingHit[1] > 0 }
+    ].forEach(function (sl) {
+      const grad = ctx.createLinearGradient(sl.pts[0][0], sl.pts[0][1], sl.pts[1][0], sl.pts[1][1]);
+      if (sl.hit) {
+        grad.addColorStop(0, '#e3533d');
+        grad.addColorStop(1, '#a8261c');
       } else {
-        ctx.strokeStyle = seg.kind === 'guide' ? '#e5be68' : '#c8923a';
-        ctx.lineWidth = 3.5;
+        grad.addColorStop(0, '#7c231a');
+        grad.addColorStop(1, '#44140d');
       }
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(sl.pts[0][0], sl.pts[0][1]);
+      ctx.lineTo(sl.pts[1][0], sl.pts[1][1]);
+      ctx.lineTo(sl.pts[2][0], sl.pts[2][1]);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // Beveled metallic rails & pins
+    STATIC_SEGMENTS.forEach(function (seg) {
       ctx.lineCap = 'round';
+      // Dark bronze under-bevel
+      ctx.strokeStyle = 'rgba(20, 8, 4, 0.78)';
+      ctx.lineWidth = (seg.kind === 'sling' ? 7 : 6);
       ctx.beginPath();
       ctx.moveTo(seg.x1, seg.y1);
       ctx.lineTo(seg.x2, seg.y2);
       ctx.stroke();
+
+      if (seg.kind === 'sling') {
+        const hit = game.slingHit[seg.slingIdx] > 0;
+        ctx.strokeStyle = hit ? '#fff7cc' : '#f0ca72';
+        ctx.lineWidth = hit ? 5 : 3.6;
+      } else if (seg.kind === 'pin') {
+        ctx.strokeStyle = '#d9a74a';
+        ctx.lineWidth = 4;
+      } else {
+        ctx.strokeStyle = seg.kind === 'guide' ? '#e5be68' : '#c8923a';
+        ctx.lineWidth = 3.2;
+      }
+      ctx.beginPath();
+      ctx.moveTo(seg.x1, seg.y1);
+      ctx.lineTo(seg.x2, seg.y2);
+      ctx.stroke();
+
+      // Thin specular gold highlight on guides & pins
+      if (seg.kind === 'guide' || seg.kind === 'pin') {
+        ctx.strokeStyle = 'rgba(255, 245, 200, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(seg.x1, seg.y1);
+        ctx.lineTo(seg.x2, seg.y2);
+        ctx.stroke();
+      }
     });
 
-    // Draw filled slingshot wood pads
-    ctx.fillStyle = game.slingHit[0] > 0 ? '#b83227' : '#5c2b1a';
-    ctx.beginPath();
-    ctx.moveTo(42, 336);
-    ctx.lineTo(82, 396);
-    ctx.lineTo(34, 386);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = game.slingHit[1] > 0 ? '#b83227' : '#5c2b1a';
-    ctx.beginPath();
-    ctx.moveTo(274, 336);
-    ctx.lineTo(234, 396);
-    ctx.lineTo(282, 386);
-    ctx.closePath();
-    ctx.fill();
+    // Domed brass pin caps on upper rollover lane dividers & guide posts
+    [
+      [112, 66], [112, 106], [152, 66], [152, 106],
+      [192, 66], [192, 106], [232, 66], [232, 106],
+      [42, 336], [82, 396], [274, 336], [234, 396],
+      [WALL_LEFT, 385], [DIVIDER_X, 385], [DIVIDER_X, 135]
+    ].forEach(function (pt) {
+      ctx.fillStyle = '#3b1c10';
+      ctx.beginPath();
+      ctx.arc(pt[0], pt[1], 4.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f0ca72';
+      ctx.beginPath();
+      ctx.arc(pt[0], pt[1], 3.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fffce6';
+      ctx.beginPath();
+      ctx.arc(pt[0] - 1, pt[1] - 1, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    });
 
     // One-way gate visual indicator
-    ctx.strokeStyle = game.ball.inPlay ? 'rgba(240, 202, 114, 0.72)' : 'rgba(240, 202, 114, 0.25)';
+    ctx.strokeStyle = game.ball.inPlay ? 'rgba(240, 202, 114, 0.78)' : 'rgba(240, 202, 114, 0.28)';
     ctx.lineWidth = 2;
     ctx.setLineDash(game.ball.inPlay ? [] : [4, 4]);
     ctx.beginPath();
@@ -751,14 +827,23 @@
     for (let i = 0; i < LANE_DEFS.length; i++) {
       const ln = LANE_DEFS[i];
       const lit = game.lanesLit[i];
-      ctx.fillStyle = lit ? '#f0ca72' : 'rgba(38, 18, 10, 0.85)';
-      ctx.strokeStyle = lit ? '#fff8d6' : '#8b5e34';
-      ctx.lineWidth = 1.6;
+      if (lit) {
+        const lg = ctx.createRadialGradient(ln.x, ln.y, 2, ln.x, ln.y, 18);
+        lg.addColorStop(0, 'rgba(255, 240, 166, 0.55)');
+        lg.addColorStop(1, 'rgba(255, 200, 90, 0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(ln.x, ln.y, 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = lit ? '#f0ca72' : 'rgba(34, 15, 8, 0.88)';
+      ctx.strokeStyle = lit ? '#fff8d6' : '#9c6c39';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.arc(ln.x, ln.y, 12, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = lit ? '#3b1c10' : '#d9a74a';
+      ctx.fillStyle = lit ? '#3b1c10' : '#e6bc68';
       ctx.font = '900 11px "Noto Serif TC", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -769,7 +854,7 @@
     for (let i = 0; i < TARGET_DEFS.length; i++) {
       const tg = TARGET_DEFS[i];
       const lit = game.targetLit[i];
-      ctx.fillStyle = lit ? '#2e6f5e' : '#3b1e12';
+      ctx.fillStyle = lit ? '#2e6f5e' : '#35190f';
       ctx.strokeStyle = lit ? '#a7f3d0' : '#d9a74a';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
@@ -783,48 +868,75 @@
       ctx.fillText(tg.label, tg.x, tg.y + 0.5);
     }
 
-    // 4 Pop Bumpers
+    // 4 Pop Bumpers (upgraded circular painted sprites + hit flash + crisp calligraphy glyph)
     for (let i = 0; i < BUMPER_DEFS.length; i++) {
       const bmp = BUMPER_DEFS[i];
       const hitAmt = game.bumperHit[i] / 0.22;
       const r = bmp.r + hitAmt * 4.5;
 
+      // Ambient contact shadow
+      ctx.fillStyle = 'rgba(12, 4, 2, 0.50)';
+      ctx.beginPath();
+      ctx.arc(bmp.x, bmp.y + 3.5, r + 2, 0, Math.PI * 2);
+      ctx.fill();
+
       if (hitAmt > 0) {
-        const glow = ctx.createRadialGradient(bmp.x, bmp.y, bmp.r * 0.4, bmp.x, bmp.y, bmp.r + 18);
-        glow.addColorStop(0, 'rgba(255, 240, 166, ' + (0.65 * hitAmt).toFixed(2) + ')');
+        const glow = ctx.createRadialGradient(bmp.x, bmp.y, bmp.r * 0.4, bmp.x, bmp.y, bmp.r + 20);
+        glow.addColorStop(0, 'rgba(255, 240, 166, ' + (0.72 * hitAmt).toFixed(2) + ')');
         glow.addColorStop(1, 'rgba(255, 200, 90, 0)');
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(bmp.x, bmp.y, bmp.r + 18, 0, Math.PI * 2);
+        ctx.arc(bmp.x, bmp.y, bmp.r + 20, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      ctx.fillStyle = hitAmt > 0 ? '#fff4b8' : bmp.color;
-      ctx.strokeStyle = bmp.rim;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(bmp.x, bmp.y, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      const bmpImg = (A && typeof A.getLoadedImage === 'function' && typeof A.getMinigameArt === 'function' && bmp.artKey)
+        ? A.getLoadedImage(A.getMinigameArt(bmp.artKey))
+        : null;
 
-      ctx.strokeStyle = 'rgba(26, 12, 6, 0.45)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(bmp.x, bmp.y, r - 4, 0, Math.PI * 2);
-      ctx.stroke();
+      if (bmpImg) {
+        const diam = r * 2.28;
+        ctx.drawImage(bmpImg, bmp.x - diam / 2, bmp.y - diam / 2, diam, diam);
+        if (hitAmt > 0) {
+          ctx.strokeStyle = 'rgba(255, 248, 200, ' + (0.85 * hitAmt).toFixed(2) + ')';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(bmp.x, bmp.y, r + 1, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // Subtle center medallion backing so glyph stays razor-sharp
+        ctx.fillStyle = hitAmt > 0 ? 'rgba(255, 244, 184, 0.82)' : 'rgba(26, 11, 6, 0.56)';
+        ctx.beginPath();
+        ctx.arc(bmp.x, bmp.y, bmp.r * 0.46, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = hitAmt > 0 ? '#fff4b8' : bmp.color;
+        ctx.strokeStyle = bmp.rim;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(bmp.x, bmp.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
 
-      ctx.fillStyle = hitAmt > 0 ? '#3b1c10' : '#fff8e1';
-      ctx.font = '900 ' + (bmp.r >= 22 ? 15 : 13) + 'px "Noto Serif TC", sans-serif';
+        ctx.strokeStyle = 'rgba(26, 12, 6, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(bmp.x, bmp.y, r - 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.font = '900 ' + (bmp.r >= 22 ? 14 : 12) + 'px "Noto Serif TC", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(bmp.glyph, bmp.x, bmp.y + 1);
+      ctx.fillStyle = hitAmt > 0 ? '#3b1c10' : '#fff8e1';
+      ctx.fillText(bmp.glyph, bmp.x, bmp.y + 0.5);
     }
 
-    // Plunger spring & brass head
+    // Machined brass plunger spring & grooved head
     const comp = game.launchCharge * 22;
     const plungerTop = PLUNGER_REST_Y + BALL_R + 1 + comp;
-    ctx.strokeStyle = game.launchCharge > 0.7 ? '#f59e0b' : '#c9a462';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#3b1c10';
+    ctx.lineWidth = 3.4;
     ctx.beginPath();
     const coils = 5;
     for (let i = 0; i <= coils; i++) {
@@ -834,40 +946,83 @@
       else ctx.lineTo(px, py);
     }
     ctx.stroke();
-    ctx.fillStyle = '#f0ca72';
-    ctx.strokeStyle = '#3b1c10';
+
+    ctx.strokeStyle = game.launchCharge > 0.7 ? '#fbbf24' : '#d9a74a';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    const plGrad = ctx.createLinearGradient(LANE_X - 7, plungerTop - 5, LANE_X + 7, plungerTop + 3);
+    plGrad.addColorStop(0, '#fff3bf');
+    plGrad.addColorStop(0.5, '#d9a74a');
+    plGrad.addColorStop(1, '#8c5a1a');
+    ctx.fillStyle = plGrad;
+    ctx.strokeStyle = '#2b130a';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(LANE_X - 7, plungerTop - 4, 14, 7, 2);
+    ctx.roundRect(LANE_X - 7.5, plungerTop - 4.5, 15, 7.5, 2.5);
     ctx.fill();
     ctx.stroke();
 
-    // Flippers
+    // Tapered carved brass-and-crimson flippers
     [
       { p: LEFT_PIVOT, f: game.leftFlip },
       { p: RIGHT_PIVOT, f: game.rightFlip }
     ].forEach(function (item) {
-      const x2 = item.p.x + Math.cos(item.f.angle) * FLIPPER_LEN;
-      const y2 = item.p.y + Math.sin(item.f.angle) * FLIPPER_LEN;
-      ctx.lineCap = 'round';
+      ctx.save();
+      ctx.translate(item.p.x, item.p.y);
+      ctx.rotate(item.f.angle);
+
+      const r0 = 8;
+      const r1 = 5;
+      const L = FLIPPER_LEN;
+
+      // Drop shadow
+      ctx.fillStyle = 'rgba(12, 4, 2, 0.45)';
+      ctx.beginPath();
+      ctx.arc(0, 3, r0, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.arc(L, 3, r1, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Tapered brass body
+      const flGrad = ctx.createLinearGradient(0, -r0, 0, r0);
+      flGrad.addColorStop(0, '#fff2bc');
+      flGrad.addColorStop(0.45, '#e2b554');
+      flGrad.addColorStop(1, '#9c6821');
+      ctx.fillStyle = flGrad;
       ctx.strokeStyle = '#24110a';
-      ctx.lineWidth = FLIPPER_R * 2 + 4;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(item.p.x, item.p.y);
-      ctx.lineTo(x2, y2);
+      ctx.arc(0, 0, r0, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.arc(L, 0, r1, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
 
-      ctx.strokeStyle = '#e5be68';
-      ctx.lineWidth = FLIPPER_R * 2;
+      // Crimson lacquer spine inlay
+      ctx.strokeStyle = '#a82920';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(item.p.x, item.p.y);
-      ctx.lineTo(x2, y2);
+      ctx.moveTo(10, 0);
+      ctx.lineTo(L - 5, 0);
       ctx.stroke();
 
+      // Domed brass & crimson pivot rivet
+      ctx.fillStyle = '#3b1c10';
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#b83227';
       ctx.beginPath();
-      ctx.arc(item.p.x, item.p.y, 4.5, 0, Math.PI * 2);
+      ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#f6d98c';
+      ctx.beginPath();
+      ctx.arc(-1, -1, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
     });
 
     // Golden comet trail
@@ -881,8 +1036,13 @@
       ctx.fill();
     }
 
-    // Jade-gold pinball (玉珠)
+    // Jade-gold pinball (玉珠) with soft contact drop shadow
     const b = game.ball;
+    ctx.fillStyle = 'rgba(12, 4, 2, 0.48)';
+    ctx.beginPath();
+    ctx.arc(b.x + 2, b.y + 3.5, BALL_R, 0, Math.PI * 2);
+    ctx.fill();
+
     const ballGrad = ctx.createRadialGradient(b.x - 3, b.y - 3, 1.5, b.x, b.y, BALL_R);
     ballGrad.addColorStop(0, '#ffffff');
     ballGrad.addColorStop(0.4, '#fef08a');
@@ -894,6 +1054,24 @@
     ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    // Subtle glass-cover diagonal sheen across upper cabinet
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(ARCH_CX, ARCH_CY, ARCH_R - 2, Math.PI, Math.PI * 2);
+    ctx.lineTo(WALL_RIGHT - 2, H - 12);
+    ctx.lineTo(WALL_LEFT + 2, H - 12);
+    ctx.closePath();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255, 248, 224, 0.045)';
+    ctx.beginPath();
+    ctx.moveTo(0, 88);
+    ctx.lineTo(240, 0);
+    ctx.lineTo(310, 0);
+    ctx.lineTo(0, 148);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
 
     // Sparks
     for (let i = 0; i < game.sparks.length; i++) {
