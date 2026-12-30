@@ -82,7 +82,7 @@ $starterNames = @('白勝', '王定六', '傻大姐', '墜兒', '焦大')
 $ssNames = @('盧俊義', '關勝', '公孫勝', '燕青', '賈元春', '平兒', '薛寶釵', '北靜王', '賈母', '王熙鳳', '探春', '鴛鴦')
 
 $styleIcon = 'classic Chinese inn RPG game icon, warm hand-painted Song-Ming dynasty illustration style, crisp dark brown ink lineart, rich gouache and watercolor shading, antique gold and lacquer accents, centered single subject on clean solid neutral parchment background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark, no frame, blank wooden surfaces where present'
-$stylePortrait = 'classic Chinese inn RPG character bust portrait, warm hand-painted Song-Ming dynasty illustration style, expressive face, crisp ink lineart, soft watercolor gouache shading, warm amber lantern rim light, crimson jade antique gold clothing accents, solid warm parchment cream studio background, head and shoulders centered, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark, no signature'
+$stylePortrait = 'classic Chinese inn RPG character bust portrait, warm hand-painted Song-Ming dynasty illustration style, expressive face, crisp ink lineart, soft watercolor gouache shading, soft warm studio rim lighting, crimson jade antique gold clothing accents, solo single character only, completely empty plain solid warm parchment cream studio background for clean cutout, head and shoulders centered, strictly no lanterns, no lamps, no furniture, no tables, no teapots, no windows, no lattice, no other people, no background objects, no props, no text, no calligraphy, no Chinese characters, no logo, no watermark, no signature'
 $styleBoss = 'classic Chinese inn RPG enemy boss full upper-body portrait, warm hand-painted Song-Ming dynasty illustration style, dramatic crisp ink lineart, rich gouache shading, imposing martial aura, centered on clean solid dark neutral background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark'
 $styleScene = 'classic Chinese inn RPG wide environmental illustration, warm hand-painted Song-Ming dynasty aesthetic, rich ink linework and lush gouache coloring, glowing red lanterns, warm timber eaves, cinematic depth, blank wooden signboards without writing, strictly no text, no calligraphy, no Chinese characters, no UI, no logo, no watermark'
 
@@ -429,7 +429,7 @@ foreach ($ch in $allChars) {
     $folder = if ($ch.role -eq 'chef') { 'water_margin' } else { 'red_chamber' }
     $tag = if ($isSS) { 'SS傳奇' } else { '初始夥伴' }
     Add-Task -Id ("avatar_{0}" -f $ch.code) -Server 'remote' -Block 1 -Category 'avatar_pilot' -Title ("立繪({0})·{1}「{2}」" -f $tag, $ch.name, $ch.nickname) `
-      -OutputPath ("assets/avatars/{0}/{1}.png" -f $folder, $ch.code) -Width 768 -Height 768 -Transparent $false `
+      -OutputPath ("assets/avatars/{0}/{1}.png" -f $folder, $ch.code) -Width 768 -Height 768 -Transparent $true `
       -Pipeline 'z_image_turbo' -RequiresGguf $false `
       -Prompt (Build-CharPrompt $ch $isSS $isStarter) -Seed $seedCounter
   }
@@ -495,7 +495,7 @@ $remRC = @($redChamber | Where-Object { ($starterNames -notcontains $_.name) -an
 foreach ($ch in $remRC) {
   $seedCounter += 13
   Add-Task -Id ("avatar_{0}" -f $ch.code) -Server 'remote' -Block 3 -Category 'avatar_red_chamber' -Title ("紅樓跑堂·{0}「{1}」" -f $ch.name, $ch.nickname) `
-    -OutputPath ("assets/avatars/red_chamber/{0}.png" -f $ch.code) -Width 768 -Height 768 -Transparent $false `
+    -OutputPath ("assets/avatars/red_chamber/{0}.png" -f $ch.code) -Width 768 -Height 768 -Transparent $true `
     -Pipeline 'z_image_turbo' -RequiresGguf $false `
     -Prompt (Build-CharPrompt $ch $false $false) -Seed $seedCounter
 }
@@ -508,7 +508,7 @@ for ($i = 0; $i -lt $remWM.Count; $i++) {
   $blk = if ($i -lt 52) { 11 } else { 12 }
   $seedCounter += 13
   Add-Task -Id ("avatar_{0}" -f $ch.code) -Server 'remote' -Block $blk -Category $wmCat -Title ("水滸廚師·{0}「{1}」" -f $ch.name, $ch.nickname) `
-    -OutputPath ("assets/avatars/water_margin/{0}.png" -f $ch.code) -Width 768 -Height 768 -Transparent $false `
+    -OutputPath ("assets/avatars/water_margin/{0}.png" -f $ch.code) -Width 768 -Height 768 -Transparent $true `
     -Pipeline 'z_image_turbo' -RequiresGguf $false `
     -Prompt (Build-CharPrompt $ch $false $false) -Seed $seedCounter
 }

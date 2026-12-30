@@ -58,6 +58,12 @@
   let callbacks = {};
   let keyListenerAttached = false;
 
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
   // ── Newspaper Ad Stats & Persistence ──
   function ensureNewspaperAds() {
     if (!state.newspaperAds || typeof state.newspaperAds !== 'object') {
