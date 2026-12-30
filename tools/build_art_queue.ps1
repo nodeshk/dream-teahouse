@@ -129,9 +129,16 @@ function Add-Task {
     'furniture' = 6
     'kitchen_area' = 7
     'interior_design' = 8
+    'avatar_pilot' = 9
+    'avatar_red_chamber' = 10
+    'avatar_water_margin_1' = 11
+    'avatar_water_margin_2' = 12
+    'customer_movement' = 13
+    'chef_movement' = 14
+    'waiter_movement' = 15
   }
   $isApproved = $approvedMap.ContainsKey($Category)
-  $effBlock = if ($isApproved) { $approvedMap[$Category] } else { $Block + 8 }
+  $effBlock = if ($isApproved) { $approvedMap[$Category] } else { $Block + 15 }
   $tasks.Add([ordered]@{
     id = $Id
     server = $Server
@@ -327,25 +334,71 @@ Add-Task -Id 'ui_signboard_frame' -Server 'remote' -Block 4 -Category 'ui' -Titl
 # ── HEAVY DUTY (172.18.30.155:8188 · 211 tasks) ──
 function Build-CharPrompt($ch, [bool]$isSS, [bool]$isStarter) {
   $genderWord = if ($ch.gender -eq 'F') { 'female' } else { 'male' }
+  $palettes = @(
+    'crimson lacquer and antique gold embroidered trim',
+    'celadon jade and deep teal silk accents',
+    'indigo navy and brushed silver weave',
+    'warm plum burgundy and ivory linen collar',
+    'burnished bronze ochre and chestnut brown sash',
+    'emerald forest green and pale gold piping'
+  )
+  $chefLooks = @(
+    'neat tied-back topknot with cloth headband, resolute brow',
+    'braided side-lock with wooden hair pin, warm hearty grin',
+    'folded linen chef wrap cap, calm focused gaze',
+    'short tousled bangs with dark silk bandana, spirited smirk',
+    'tidy bearded jawline and scholar-hero hair bun, steady expression',
+    'youthful clean-shaven face with ribboned ponytail, eager smile'
+  )
+  $waiterLooks = @(
+    'graceful coiled bun with delicate jade hairpin, serene smile',
+    'soft side-swept hair with pearl comb ornament, bright attentive eyes',
+    'classic refined silk hair ribbon and gentle dimpled expression',
+    'elegant low chignon with tiny gold plum blossom pin, poised bearing',
+    'tidy scholar cap with silk cord and polite welcoming smile',
+    'neat youthful twin-loop coiffure with coral bead pin, lively charm'
+  )
+  $pIdx = ([int]$ch.index) % $palettes.Count
+  $palette = $palettes[$pIdx]
+  $look = if ($ch.role -eq 'chef') {
+    $chefLooks[([int]$ch.index) % $chefLooks.Count]
+  } else {
+    $waiterLooks[([int]$ch.index) % $waiterLooks.Count]
+  }
+  $moodDesc = if ($ch.group -like '天*星') {
+    'charismatic senior martial commander presence'
+  } elseif ($ch.group -like '地*星') {
+    'resourceful spirited martial hero presence'
+  } elseif ($ch.group -eq '金陵十二釵') {
+    'poetic noble aristocratic lady demeanor'
+  } elseif ($ch.group -eq '副冊名姝' -or $ch.group -eq '又副冊名姝') {
+    'graceful quick-witted classic mansion attendant demeanor'
+  } elseif ($ch.group -eq '榮寧公子' -or $ch.group -eq '京華名士') {
+    'refined handsome classical Chinese noble scholar demeanor'
+  } elseif ($ch.group -eq '府中長輩') {
+    'dignified wise elder matriarch or senior steward demeanor'
+  } else {
+    'lively warm classical Song-Ming teahouse character demeanor'
+  }
   $roleAttire = if ($ch.role -eq 'chef') {
     if ($isSS) {
-      'legendary grandmaster Song-dynasty outlaw hero chef in ornate crimson-gold silk martial tunic, embroidered apron and heroic aura'
+      "legendary grandmaster Song-dynasty outlaw hero chef in ornate $palette martial tunic, embroidered apron and heroic aura"
     } elseif ($isStarter) {
-      'humble spirited Song-dynasty rookie tavern cook wearing neat linen tunic, cloth headscarf and cotton apron'
+      "humble spirited Song-dynasty rookie tavern cook wearing neat linen tunic with $palette trim, cloth headscarf and cotton apron"
     } else {
-      'Song-dynasty Liangshan outlaw master chef wearing sturdy martial-arts tunic, leather belt, folded cloth apron and confident heroic expression'
+      "Song-dynasty outlaw master chef wearing sturdy martial tunic in $palette, leather belt, folded cloth apron and confident expression"
     }
   } else {
     if ($isSS) {
-      'prestigious noble Qing-dynasty Red Chamber mansion figure wearing exquisite gold-embroidered silk hanfu, jade hair ornaments and graceful luminous aura'
+      "prestigious noble Qing-dynasty mansion figure wearing exquisite silk hanfu in $palette, jade hair ornaments and graceful luminous aura"
     } elseif ($isStarter) {
-      'friendly humble Qing-dynasty teahouse attendant wearing clean modest pastel cloth robe and simple tidy hairdo'
+      "friendly humble Qing-dynasty teahouse attendant wearing clean modest cloth robe with $palette trim and tidy hairdo"
     } else {
-      'elegant Qing-dynasty classic mansion attendant wearing refined silk hanfu attire, subtle floral embroidery and warm welcoming smile'
+      "elegant Qing-dynasty classic mansion attendant wearing refined silk hanfu attire in $palette, subtle floral embroidery and welcoming smile"
     }
   }
   $seriesHint = if ($ch.role -eq 'chef') { 'inspired by classic Water Margin hero archetype' } else { 'inspired by classic Dream of the Red Chamber mansion archetype' }
-  return ("{0} {1}, {2}, character mood reflecting {3}, {4}" -f $genderWord, $roleAttire, $seriesHint, $ch.group, $stylePortrait)
+  return ("{0} {1}, {2}, {3}, {4}, {5}" -f $genderWord, $roleAttire, $look, $seriesHint, $moodDesc, $stylePortrait)
 }
 
 # Heavy Block 1 (22): 5 starters + 12 SS legends + 5 bosses
@@ -432,16 +485,68 @@ foreach ($ch in $remRC) {
     -Prompt (Build-CharPrompt $ch $false $false) -Seed $seedCounter
 }
 
-# Heavy Block 4 (52) & Block 5 (50): Remaining Water Margin Chef Avatars
+# Approved Block 11 (52) & Block 12 (50): Remaining Water Margin Chef Avatars
 $remWM = @($waterMargin | Where-Object { ($starterNames -notcontains $_.name) -and ($ssNames -notcontains $_.name) -and ($_.capAvg -lt 87.5) })
 for ($i = 0; $i -lt $remWM.Count; $i++) {
   $ch = $remWM[$i]
-  $blk = if ($i -lt 52) { 4 } else { 5 }
+  $wmCat = if ($i -lt 52) { 'avatar_water_margin_1' } else { 'avatar_water_margin_2' }
+  $blk = if ($i -lt 52) { 11 } else { 12 }
   $seedCounter += 13
-  Add-Task -Id ("avatar_{0}" -f $ch.code) -Server 'remote' -Block $blk -Category 'avatar_water_margin' -Title ("水滸廚師·{0}「{1}」" -f $ch.name, $ch.nickname) `
+  Add-Task -Id ("avatar_{0}" -f $ch.code) -Server 'remote' -Block $blk -Category $wmCat -Title ("水滸廚師·{0}「{1}」" -f $ch.name, $ch.nickname) `
     -OutputPath ("assets/avatars/water_margin/{0}.png" -f $ch.code) -Width 768 -Height 768 -Transparent $false `
     -Pipeline 'z_image_turbo' -RequiresGguf $false `
     -Prompt (Build-CharPrompt $ch $false $false) -Seed $seedCounter
+}
+
+# ── APPROVED BLOCKS 13..15: Movement Icons (Customer 8, Chef 6, Waiter 6) ──
+$customerMoves = @(
+  @{ id = 'cust_move_enter'; name = '進店行走'; desc = 'action pose icon of a cheerful ancient Chinese teahouse patron stepping briskly forward waving a hand, crisp dynamic motion lines' },
+  @{ id = 'cust_move_seat'; name = '入座招手點菜'; desc = 'action pose icon of a seated ancient Chinese diner raising one hand enthusiastically to order from a wooden table' },
+  @{ id = 'cust_move_wait'; name = '候菜張望'; desc = 'action pose icon of an expectant ancient Chinese patron leaning forward resting chin on hand looking sideways with tiny patience hourglass symbol' },
+  @{ id = 'cust_move_eat'; name = '品茶用餐'; desc = 'action pose icon of a delighted ancient Chinese diner holding chopsticks and a warm celadon teacup savoring steaming noodles' },
+  @{ id = 'cust_move_pay'; name = '付銀結帳'; desc = 'action pose icon of a smiling ancient Chinese customer handing over gleaming silver ingot coins with both hands' },
+  @{ id = 'cust_move_happy'; name = '滿意歡喜'; desc = 'action pose icon of a blissful ancient Chinese patron clasping hands happily surrounded by warm golden blossom sparkle marks' },
+  @{ id = 'cust_move_angry'; name = '催菜發怒'; desc = 'action pose icon of an impatient furious ancient Chinese diner pounding fist beside a steaming red anger vein mark' },
+  @{ id = 'cust_move_vip_enter'; name = '挑剔貴客駕臨'; desc = 'action pose icon of a wealthy aristocratic VIP patron in crimson-gold silk sweeping a gilded folding fan proudly with golden halo sparkles' }
+)
+foreach ($cm in $customerMoves) {
+  $seedCounter += 101
+  Add-Task -Id $cm.id -Server 'remote' -Block 13 -Category 'customer_movement' -Title ("茶客動作·{0}" -f $cm.name) `
+    -OutputPath ("assets/icons/movement/customer/{0}.png" -f $cm.id) -Width 512 -Height 512 -Transparent $true `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $cm.desc, $styleIcon) -Seed $seedCounter
+}
+
+$chefMoves = @(
+  @{ id = 'chef_move_idle'; name = '灶前待命'; desc = 'action pose icon of a confident Song-dynasty teahouse chef standing ready with folded arms holding a wooden ladle beside rising hearth steam' },
+  @{ id = 'chef_move_wok'; name = '猛火顛勺炒鍋'; desc = 'action pose icon of an energetic Song-dynasty chef tossing a heavy black-iron wok over leaping golden orange flames with dramatic motion arcs' },
+  @{ id = 'chef_move_prep'; name = '執碼快刀切配'; desc = 'action pose icon of a focused Song-dynasty chef swiftly chopping fresh scallions with a gleaming cleaver creating crisp speed streaks' },
+  @{ id = 'chef_move_sauce'; name = '打荷調味勾芡'; desc = 'action pose icon of a skilled Song-dynasty chef sprinkling aromatic spices and pouring savory glaze from a small ladle with swirling steam' },
+  @{ id = 'chef_move_pass'; name = '裝盤傳菜出鍋'; desc = 'action pose icon of a smiling Song-dynasty chef presenting a steaming porcelain dish held forward proudly on both hands' },
+  @{ id = 'chef_move_rest'; name = '歇息回體'; desc = 'action pose icon of a relaxed Song-dynasty chef sitting comfortably wiping forehead with a cloth beside a steaming cup of herbal tea' }
+)
+foreach ($cfm in $chefMoves) {
+  $seedCounter += 103
+  Add-Task -Id $cfm.id -Server 'remote' -Block 14 -Category 'chef_movement' -Title ("廚師動作·{0}" -f $cfm.name) `
+    -OutputPath ("assets/icons/movement/chef/{0}.png" -f $cfm.id) -Width 512 -Height 512 -Transparent $true `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $cfm.desc, $styleIcon) -Seed $seedCounter
+}
+
+$waiterMoves = @(
+  @{ id = 'waiter_move_walk'; name = '疾步穿梭走動'; desc = 'action pose icon of a nimble Qing-dynasty teahouse waiter dashing briskly forward with flowing shoulder towel and swift motion lines' },
+  @{ id = 'waiter_move_greet'; name = '迎賓知客行禮'; desc = 'action pose icon of a graceful Qing-dynasty teahouse attendant bowing warmly in welcoming gesture with gentle inviting smile' },
+  @{ id = 'waiter_move_order'; name = '提筆記單點菜'; desc = 'action pose icon of an attentive Qing-dynasty teahouse attendant holding a brush pen over a small open blank order slip notebook' },
+  @{ id = 'waiter_move_serve'; name = '高舉托盤上菜'; desc = 'action pose icon of an agile Qing-dynasty teahouse waiter balancing a steaming wooden tray of porcelain dishes high on one palm while striding' },
+  @{ id = 'waiter_move_tea'; name = '長嘴壺奉茶'; desc = 'action pose icon of an elegant Qing-dynasty tea attendant pouring glowing amber tea from a long-spouted brass teapot into a tiny cup' },
+  @{ id = 'waiter_move_bill'; name = '帳房收銀結算'; desc = 'action pose icon of a clever Qing-dynasty cashier attendant flicking beads on a carved wooden abacus beside silver ingots' }
+)
+foreach ($wm in $waiterMoves) {
+  $seedCounter += 107
+  Add-Task -Id $wm.id -Server 'remote' -Block 15 -Category 'waiter_movement' -Title ("跑堂動作·{0}" -f $wm.name) `
+    -OutputPath ("assets/icons/movement/waiter/{0}.png" -f $wm.id) -Width 512 -Height 512 -Transparent $true `
+    -Pipeline 'z_image_turbo' -RequiresGguf $false `
+    -Prompt ("{0}, {1}" -f $wm.desc, $styleIcon) -Seed $seedCounter
 }
 
 # ── NEW APPROVED BLOCKS 6..8: Furniture (10), Kitchen Areas (6), Interior Design (6) ──
@@ -527,10 +632,10 @@ $approvedTasks = @($tasks | Where-Object { $_.approved -eq $true })
 $heldTasks = @($tasks | Where-Object { $_.approved -ne $true })
 
 $payload = [ordered]@{
-  version = 3
+  version = 4
   style = '仙劍客棧風 (visual-only English prompt)'
   generatedAt = (Get-Date).ToString('o')
-  approvedCategories = @('dish', 'decoration', 'scene', 'texture', 'map_card', 'equipment', 'furniture', 'kitchen_area', 'interior_design')
+  approvedCategories = @('dish', 'decoration', 'scene', 'texture', 'map_card', 'equipment', 'furniture', 'kitchen_area', 'interior_design', 'avatar_pilot', 'avatar_red_chamber', 'avatar_water_margin_1', 'avatar_water_margin_2', 'customer_movement', 'chef_movement', 'waiter_movement')
   servers = [ordered]@{
     local = 'http://127.0.0.1:8188'
     remote = 'http://172.18.30.155:8188'
@@ -551,12 +656,19 @@ $json = $payload | ConvertTo-Json -Depth 6
 
 Write-Output ("Queue built: {0}" -f $queuePath)
 Write-Output ("Totals -> All: {0} | Approved: {1} | Held (unapproved): {2} | Characters: {3}" -f $tasks.Count, $approvedTasks.Count, $heldTasks.Count, $avatarTasks.Count)
-Write-Output ("  Approved Block 1 (dishes):          {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 1 }).Count))
-Write-Output ("  Approved Block 2 (decoration):      {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 2 }).Count))
-Write-Output ("  Approved Block 3 (scene):           {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 3 }).Count))
-Write-Output ("  Approved Block 4 (building):        {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 4 }).Count))
-Write-Output ("  Approved Block 5 (equipment):       {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 5 }).Count))
-Write-Output ("  Approved Block 6 (furniture):       {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 6 }).Count))
-Write-Output ("  Approved Block 7 (kitchen_area):    {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 7 }).Count))
-Write-Output ("  Approved Block 8 (interior_design): {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 8 }).Count))
-Write-Output ("  Held (unapproved) tasks:            {0}" -f $heldTasks.Count)
+Write-Output ("  Approved Block 1  (dishes):                {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 1 }).Count))
+Write-Output ("  Approved Block 2  (decoration):            {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 2 }).Count))
+Write-Output ("  Approved Block 3  (scene):                 {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 3 }).Count))
+Write-Output ("  Approved Block 4  (building):              {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 4 }).Count))
+Write-Output ("  Approved Block 5  (equipment):             {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 5 }).Count))
+Write-Output ("  Approved Block 6  (furniture):             {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 6 }).Count))
+Write-Output ("  Approved Block 7  (kitchen_area):          {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 7 }).Count))
+Write-Output ("  Approved Block 8  (interior_design):       {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 8 }).Count))
+Write-Output ("  Approved Block 9  (avatar_pilot):          {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 9 }).Count))
+Write-Output ("  Approved Block 10 (avatar_red_chamber):    {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 10 }).Count))
+Write-Output ("  Approved Block 11 (avatar_water_margin_1): {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 11 }).Count))
+Write-Output ("  Approved Block 12 (avatar_water_margin_2): {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 12 }).Count))
+Write-Output ("  Approved Block 13 (customer_movement):     {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 13 }).Count))
+Write-Output ("  Approved Block 14 (chef_movement):         {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 14 }).Count))
+Write-Output ("  Approved Block 15 (waiter_movement):       {0}" -f (@($approvedTasks | Where-Object { $_.block -eq 15 }).Count))
+Write-Output ("  Held (unapproved) tasks:                   {0}" -f $heldTasks.Count)
