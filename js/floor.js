@@ -2927,7 +2927,7 @@
     if (window.TeahouseFarm && ((typeof window.TeahouseFarm.isOpen === 'function' && window.TeahouseFarm.isOpen()) || (typeof window.TeahouseFarm.isSudokuActive === 'function' && window.TeahouseFarm.isSudokuActive()))) return true;
     if (window.TeahouseTetris && typeof window.TeahouseTetris.isActive === 'function' && window.TeahouseTetris.isActive()) return true;
     if (window.TeahouseMinesweeper && typeof window.TeahouseMinesweeper.isActive === 'function' && window.TeahouseMinesweeper.isActive()) return true;
-    if (window.TeahousePacman && typeof window.TeahousePacman.isActive === 'function' && window.TeahousePacman.isActive()) return true;
+    if (window.TeahousePinball && typeof window.TeahousePinball.isActive === 'function' && window.TeahousePinball.isActive()) return true;
     if (window.TeahouseCasino && typeof window.TeahouseCasino.isActive === 'function' && window.TeahouseCasino.isActive()) return true;
     if (window.TeahouseFishPool && ((typeof window.TeahouseFishPool.isOpen === 'function' && window.TeahouseFishPool.isOpen()) || (typeof window.TeahouseFishPool.isGameActive === 'function' && window.TeahouseFishPool.isGameActive()))) return true;
     if (window.TeahouseFestival && ((typeof window.TeahouseFestival.isOpen === 'function' && window.TeahouseFestival.isOpen()) || (typeof window.TeahouseFestival.isQuizActive === 'function' && window.TeahouseFestival.isQuizActive()))) return true;

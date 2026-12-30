@@ -116,6 +116,7 @@
     sudoku: './assets/icons/systems/sys_farm_sudoku_tile.png',
     guild: './assets/icons/systems/sys_guild_seal.png',
     pacman: './assets/icons/systems/sys_news_pacman_horn.png',
+    pinball: './assets/icons/systems/sys_news_pacman_horn.png',
     poetry: './assets/icons/systems/sys_poetry_scroll.png',
     restroom: './assets/icons/systems/sys_restroom_pillow.png',
     riddle: './assets/icons/systems/sys_riddle_lantern.png',

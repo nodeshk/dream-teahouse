@@ -63,7 +63,7 @@ A zero-dependency ancient Chinese isometric teahouse management game built with 
 | **農田（`js/farm.js`）** | `9×9` 數獨（數字 `1–9`） | `6×6` 共 36 格（每升 1 階開 6 格），**5 分鐘倒數**；通關後該格永久自動產出 `+1 瓜菜/小時`。 |
 | **魚塘（`js/fishpool.js`）** | 釣魚大師 Canvas | 每階提供 5 個釣點，含 5 種魚類（1–5 分）；**2 分鐘內達 20 分**永久增加 `+1 海鮮/小時`。 |
 | **香料供應商（`js/tetris.js`）** | `10×20` 俄羅斯方塊 | 落下速度 `0.2s`，每階限通關 **2 次**；撐過 **5 分鐘**獲即時香料與永久 `+1 香料/小時`。 |
-| **茶樓風雲報（`js/pacman.js`）** | `15×15` 吃豆人 | 每階限 **5 次**頭版廣告任務；清場可獲依等階縮放的銅錢與茶樓分數。 |
+| **茶樓風雲報（`js/pinball.js`）** | 古風彈珠台 | 每階限 **5 次**頭版招貼任務；3 顆玉珠內達 **2,500 分**（含茶·香·樓滿堂彩與四喜臨門連擊）可獲依等階縮放的銅錢與茶樓分數。 |
 | **城鎮區域探索（`js/battle.js`）** | FF10 風 CTB 戰鬥 | 解鎖五大食材供應商、提升員工屬性與最大體力、累積通緝懸賞進度。 |
 | **金玉賭坊（`js/casino.js`）** | 廿一點／麻將／德州撲克 | 三階賭注場次，贏取銅／銀／金。 |
 | **怡紅院（`js/festival.js`）** | 燈謎／對詩（`立秋` 限定） | 各 5 題選擇題，獲取 `絕代` 專屬聘書。 |
@@ -94,7 +94,7 @@ A zero-dependency ancient Chinese isometric teahouse management game built with 
 | [`js/farm.js`](./js/farm.js) | `window.TeahouseFarm` — `6×6` 農田系統與 `9×9` 數獨（`1–9` 數字，5 分鐘） |
 | [`js/tetris.js`](./js/tetris.js) | `window.TeahouseTetris` — `10×20` 香料增香俄羅斯方塊（`0.2s` 速度，5 分鐘，每階限 2 次） |
 | [`js/minesweeper.js`](./js/minesweeper.js) | `window.TeahouseMinesweeper` — `20×20` 菜譜解鎖踩地雷（10 分鐘倒數，支援插旗與連擊） |
-| [`js/pacman.js`](./js/pacman.js) | `window.TeahousePacman` — `15×15` 頭版廣告吃豆人（每階限 5 次） |
+| [`js/pinball.js`](./js/pinball.js) | `window.TeahousePinball` — 古風彈珠台頭版招貼（每階限 5 次，3 顆玉珠達 2,500 分） |
 | [`js/casino.js`](./js/casino.js) | `window.TeahouseCasino` — 金玉賭坊（廿一點、136 張麻將、德州撲克） |
 | [`js/bank.js`](./js/bank.js) | `window.TeahouseBank` — 京華錢莊（五行商號股市、存款複利、每階 2 次階梯貸款） |
 | [`js/fishpool.js`](./js/fishpool.js) | `window.TeahouseFishPool` — 茶樓魚塘（5 釣點、釣魚大師 Canvas 小遊戲） |

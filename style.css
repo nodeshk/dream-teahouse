@@ -3323,52 +3323,81 @@ canvas#gameCanvas.table-hover {
   color: #8a2119;
 }
 
-/* ── Pac-Man Newspaper Ad Minigame ── */
-.pacman-layout {
+/* ── Pinball Newspaper Ad Minigame ── */
+.pinball-layout {
   display: flex;
   justify-content: center;
   align-items: flex-start;
   gap: 18px;
   flex-wrap: wrap;
 }
-.pacman-canvas-wrap {
+.pinball-board-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(358px, 100%);
+}
+.pinball-canvas-wrap {
   background: var(--wood-dark);
   border: 3px solid var(--gold);
-  border-radius: 8px;
+  border-radius: 12px;
   padding: 6px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  width: 100%;
+  box-sizing: border-box;
 }
-#pacman-canvas {
+#pinball-canvas {
   display: block;
-  width: min(420px, 100%);
+  width: min(340px, 100%);
   height: auto;
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 340 / 520;
   max-width: 100%;
+  margin: 0 auto;
+  border-radius: 8px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.pacman-sidebar {
+.pinball-controls {
+  display: grid;
+  grid-template-columns: 1fr 0.85fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+.pinball-ctrl-btn {
+  padding: 10px 8px;
+  font-size: 13px;
+  font-weight: 900;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pinball-launch-btn.is-ready {
+  box-shadow: 0 0 0 2px #fff4b8, 0 0 12px rgba(240, 202, 114, 0.7);
+}
+.pinball-sidebar {
   display: flex;
   flex-direction: column;
   gap: 10px;
   min-width: 210px;
-  max-width: 250px;
+  max-width: 260px;
   flex: 1;
 }
-.pacman-dpad {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: center;
+.pinball-progress-track {
+  margin-top: 6px;
+  height: 10px;
+  background: rgba(59, 35, 24, 0.16);
+  border: 1px solid rgba(139, 90, 43, 0.45);
+  border-radius: 999px;
+  overflow: hidden;
 }
-.pacman-dpad-row {
-  display: flex;
-  gap: 6px;
+.pinball-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #b83227 0%, #d99728 55%, #f0ca72 100%);
+  transition: width 0.15s ease;
 }
-.pacman-dpad-row .btn {
-  min-width: 46px;
-  padding: 6px 10px;
-  font-size: 14px;
-}
-.pacman-result-box {
+.pinball-result-box {
   border-radius: 8px;
   padding: 10px 14px;
   font-size: 13px;
@@ -3377,13 +3406,14 @@ canvas#gameCanvas.table-hover {
   gap: 6px;
   align-items: center;
   text-align: center;
+  margin-bottom: 10px;
 }
-.pacman-result-box.win {
+.pinball-result-box.win {
   background: rgba(46, 111, 94, 0.16);
   border: 2px solid var(--jade);
   color: #164438;
 }
-.pacman-result-box.lose {
+.pinball-result-box.lose {
   background: rgba(184, 50, 39, 0.14);
   border: 2px solid var(--crimson);
   color: #8a2119;
@@ -4397,11 +4427,11 @@ canvas#gameCanvas.table-hover {
 
 @media (max-width: 960px) {
   .fest-options-grid { grid-template-columns: 1fr; }
-  #pacman-canvas {
-    width: min(320px, 100%);
+  #pinball-canvas {
+    width: min(300px, 100%);
     height: auto;
   }
-  .pacman-sidebar,
+  .pinball-sidebar,
   .tetris-sidebar {
     min-width: 0;
     max-width: 100%;

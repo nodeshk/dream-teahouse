@@ -278,8 +278,8 @@
     if (window.TeahouseMinesweeper && typeof window.TeahouseMinesweeper.cleanup === 'function') {
       window.TeahouseMinesweeper.cleanup();
     }
-    if (window.TeahousePacman && typeof window.TeahousePacman.cleanup === 'function') {
-      window.TeahousePacman.cleanup();
+    if (window.TeahousePinball && typeof window.TeahousePinball.cleanup === 'function') {
+      window.TeahousePinball.cleanup();
     }
     if (window.TeahouseCasino && typeof window.TeahouseCasino.cleanup === 'function') {
       window.TeahouseCasino.cleanup();
@@ -1629,7 +1629,7 @@
     battle: 1,
     minesweeper: 1,
     tetris: 1,
-    pacman: 1
+    pinball: 1
   };
   function setModalPauseSim(flag) {
     const el = document.getElementById('modal-backdrop');
@@ -2187,7 +2187,7 @@
             '<div class="ledger-row"><span>農田開墾進度</span><strong>' + (window.TeahouseFarm ? (window.TeahouseFarm.getStats().unlockedCount + ' / ' + window.TeahouseFarm.getStats().total + ' 格（每小時 +' + window.TeahouseFarm.getStats().unlockedCount + ' 瓜菜）') : '0 / 36 格') + '</strong></div>' +
             '<div class="ledger-row"><span>魚塘海鮮時產</span><strong>' + (window.TeahouseFishPool ? ('每小時 +' + window.TeahouseFishPool.getStats().hourlyRate + ' 份（本級 ' + window.TeahouseFishPool.getStats().clearedThisRank + '/5 處）') : '每小時 +0 份') + '</strong></div>' +
             '<div class="ledger-row"><span>香料工坊時產</span><strong>' + (window.TeahouseTetris ? ('每小時 +' + window.TeahouseTetris.getSpiceStats().level + ' 份（完成 ' + window.TeahouseTetris.getSpiceStats().level + ' 次俄羅斯方塊增香）') : '每小時 +0 份') + '</strong></div>' +
-            '<div class="ledger-row"><span>報紙頭版招貼</span><strong>' + (window.TeahousePacman ? ('本級 ' + window.TeahousePacman.getAdStats().usedThisRank + '/' + window.TeahousePacman.getAdStats().maxPerRank + ' 次 · 累計 ' + window.TeahousePacman.getAdStats().totalAds + ' 次') : '本級 0/5 次') + '</strong></div>' +
+            '<div class="ledger-row"><span>報紙頭版招貼</span><strong>' + (window.TeahousePinball ? ('本級 ' + window.TeahousePinball.getAdStats().usedThisRank + '/' + window.TeahousePinball.getAdStats().maxPerRank + ' 次 · 累計 ' + window.TeahousePinball.getAdStats().totalAds + ' 次') : '本級 0/5 次') + '</strong></div>' +
             '<div class="ledger-row"><span>菜譜解鎖進度</span><strong>' + state.menu.filter(function (d) { return d.unlocked; }).length + ' / ' + state.menu.length + ' 道</strong></div>' +
             '<div class="ledger-row"><span>供應商商路解鎖</span><strong>' + unlockedCount + ' / ' + suppliersList.length + ' 家</strong></div>' +
             '<div class="ledger-row"><span>裝潢添購</span><strong>' + boughtDecor + ' / ' + state.decorations.length + ' 件（已解鎖 ' + unlockedDecor + ' 家供應商）</strong></div>' +
@@ -2799,7 +2799,7 @@
               '<h4>突發事件、外送急單、茶樓風雲報與怡紅院節慶</h4>' +
               '<div style="font-size:12.5px;line-height:1.65;">' +
                 '• <strong>外送急單與好感度折扣：</strong>五大供應商與怡紅院會隨機派發 5–10 份外送急單；達成享 <b>+20% 額外營收</b>與好感度（最高 <b>50% 折扣</b>，適用補貨／歇息／絕代聘禮）；食材不足或婉拒<b>零懲罰</b>。<br/>' +
-                '• <strong>茶樓風雲報與月結：</strong>每 4 週結算營收／薪資／租金／利息，發布食材行情連動股市，並彙整「⚔ 江湖戰報與衙門捷報」。頭版招貼（<b>15×15 吃豆小精靈</b>）每品級限 5 次。<br/>' +
+                '• <strong>茶樓風雲報與月結：</strong>每 4 週結算營收／薪資／租金／利息，發布食材行情連動股市，並彙整「⚔ 江湖戰報與衙門捷報」。頭版招貼（<b>古風彈珠台</b>）每品級限 5 次。<br/>' +
                 '• <strong>怡紅院中秋雅集：</strong>全年開放「雅閣歇息」；僅於每年「<b>立秋</b>」開放燈謎／對詩（各 5 題），贏取全站限定 <b>12 位絕代人物</b>聘書。' +
               '</div>' +
             '</div>' +
@@ -2963,21 +2963,21 @@
           '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉</button>' +
         '</div>';
     } else if (type === 'newspaper') {
-      const adStats = window.TeahousePacman ? window.TeahousePacman.getAdStats() : null;
+      const adStats = window.TeahousePinball ? window.TeahousePinball.getAdStats() : null;
       titleEl.textContent = state.restaurantName + ' — 茶樓風雲報';
       body.innerHTML =
         renderNoticeMarkup() +
         renderNewspaperMarkup() +
         (adStats
           ? '<div class="panel-box">' +
-              '<h4>頭版招貼（吃豆小精靈 Pac-Man · 每級限登 ' + adStats.maxPerRank + ' 次）</h4>' +
+              '<h4>頭版招貼（古風彈珠台 Pinball · 每級限登 ' + adStats.maxPerRank + ' 次）</h4>' +
               '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;">' +
                 '<div>' +
                   '本級已登：<strong>' + adStats.usedThisRank + ' / ' + adStats.maxPerRank + ' 次</strong>（累計 ' + adStats.totalAds + ' 次）<br/>' +
                   '<span style="font-size:12px;color:var(--ink-muted);">通關獎勵：茶樓評分 <b>+' + adStats.scoreReward + '</b>、銅錢 <b>+' + formatNum(adStats.moneyReward) + ' 文</b>（失敗不扣次數）</span>' +
                 '</div>' +
                 (adStats.remainingThisRank > 0
-                  ? '<button type="button" class="btn btn-jade" data-action="newspaper-open-pacman">挑戰小精靈刊登招貼（剩 ' + adStats.remainingThisRank + '/' + adStats.maxPerRank + ' 次）</button>'
+                  ? '<button type="button" class="btn btn-jade" data-action="newspaper-open-pinball">挑戰彈珠台刊登招貼（剩 ' + adStats.remainingThisRank + '/' + adStats.maxPerRank + ' 次）</button>'
                   : '<button type="button" class="btn btn-wood" disabled>本級招貼已滿 (' + adStats.maxPerRank + '/' + adStats.maxPerRank + ')</button>') +
               '</div>' +
             '</div>'
@@ -4426,9 +4426,9 @@
         });
         renderHUD();
       }
-    } else if (action === 'newspaper-open-pacman') {
-      if (window.TeahousePacman) {
-        const adStats = window.TeahousePacman.getAdStats();
+    } else if (action === 'newspaper-open-pinball') {
+      if (window.TeahousePinball) {
+        const adStats = window.TeahousePinball.getAdStats();
         if (adStats.remainingThisRank <= 0) {
           modalNotice = {
             text: '「' + formatRestRankLabel(state.restClass) + '」的報紙頭版招貼已完成 ' + adStats.maxPerRank + '/' + adStats.maxPerRank + ' 次，請晉升茶樓等級以獲得新次數！',
@@ -4438,9 +4438,9 @@
           return;
         }
         cleanupMinigames();
-        activeModalType = 'pacman';
+        activeModalType = 'pinball';
         setModalPauseSim(true);
-        window.TeahousePacman.start({
+        window.TeahousePinball.start({
           onUpdate: function () {
             renderHUD();
             saveGame();
@@ -4451,8 +4451,8 @@
         });
         renderHUD();
       }
-    } else if (action === 'pacman-dir' || action === 'pacman-retry' || action === 'pacman-back') {
-      if (window.TeahousePacman) window.TeahousePacman.handleAction(action, btn);
+    } else if (action === 'pinball-retry' || action === 'pinball-back' || action === 'pinball-launch') {
+      if (window.TeahousePinball) window.TeahousePinball.handleAction(action, btn);
     } else if (action === 'spice-harvest') {
       const returnModal = btn.getAttribute('data-return') || 'suppliers';
       if (window.TeahouseTetris) {

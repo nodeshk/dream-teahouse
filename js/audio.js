@@ -323,7 +323,7 @@
     if (
       (window.TeahouseTetris && typeof window.TeahouseTetris.isActive === 'function' && window.TeahouseTetris.isActive()) ||
       (window.TeahouseMinesweeper && typeof window.TeahouseMinesweeper.isActive === 'function' && window.TeahouseMinesweeper.isActive()) ||
-      (window.TeahousePacman && typeof window.TeahousePacman.isActive === 'function' && window.TeahousePacman.isActive())
+      (window.TeahousePinball && typeof window.TeahousePinball.isActive === 'function' && window.TeahousePinball.isActive())
     ) {
       return 'minigame';
     }
