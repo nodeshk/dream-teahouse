@@ -90,6 +90,115 @@
     }
   };
 
+  const ROLES = {
+    wok: './assets/icons/roles/role_wok.png',
+    prep: './assets/icons/roles/role_prep.png',
+    sauce: './assets/icons/roles/role_sauce.png',
+    pass: './assets/icons/roles/role_pass.png',
+    greet: './assets/icons/roles/role_greet.png',
+    serve: './assets/icons/roles/role_serve.png',
+    tea: './assets/icons/roles/role_tea.png',
+    cashier: './assets/icons/roles/role_cashier.png'
+  };
+
+  const SKILLS = {
+    guard: './assets/icons/battle/skill_guard.png',
+    iron_wok: './assets/icons/battle/skill_iron_wok.png',
+    chef_strike: './assets/icons/battle/skill_chef_strike.png',
+    swift_attack: './assets/icons/battle/skill_swift_attack.png',
+    waiter_art: './assets/icons/battle/skill_waiter_art.png',
+    serve_heal: './assets/icons/battle/skill_serve_heal.png'
+  };
+
+  const SYSTEMS = {
+    minesweeper: './assets/icons/systems/sys_dish_minesweeper_cloche.png',
+    sudoku: './assets/icons/systems/sys_farm_sudoku_tile.png',
+    guild: './assets/icons/systems/sys_guild_seal.png',
+    pacman: './assets/icons/systems/sys_news_pacman_horn.png',
+    poetry: './assets/icons/systems/sys_poetry_scroll.png',
+    restroom: './assets/icons/systems/sys_restroom_pillow.png',
+    riddle: './assets/icons/systems/sys_riddle_lantern.png',
+    tetris: './assets/icons/systems/sys_spice_tetris_jar.png',
+    yamen: './assets/icons/systems/sys_yamen_wanted_scroll.png'
+  };
+
+  const RANKS = {
+    F: './assets/icons/ranks/rank_F.png',
+    E: './assets/icons/ranks/rank_E.png',
+    D: './assets/icons/ranks/rank_D.png',
+    C: './assets/icons/ranks/rank_C.png',
+    B: './assets/icons/ranks/rank_B.png',
+    A: './assets/icons/ranks/rank_A.png',
+    S: './assets/icons/ranks/rank_S.png',
+    SS: './assets/icons/ranks/rank_SS.png'
+  };
+
+  const SEASONS = {
+    spring: './assets/icons/seasons/season_spring.png',
+    summer: './assets/icons/seasons/season_summer.png',
+    autumn: './assets/icons/seasons/season_autumn.png',
+    winter: './assets/icons/seasons/season_winter.png',
+    midautumn: './assets/icons/seasons/festival_midautumn.png'
+  };
+
+  const CASINO = {
+    blackjack: './assets/icons/casino/casino_blackjack.png',
+    mahjong: './assets/icons/casino/casino_mahjong.png',
+    texas: './assets/icons/casino/casino_texas.png'
+  };
+
+  const CURRENCY = {
+    copper: './assets/icons/currency/copper.png',
+    silver: './assets/icons/currency/silver.png',
+    gold: './assets/icons/currency/gold.png'
+  };
+
+  const FURNITURE = {
+    round_table: './assets/icons/furniture/round_table.png',
+    square_table: './assets/icons/furniture/square_table.png',
+    wooden_stool: './assets/icons/furniture/wooden_stool.png',
+    armchair: './assets/icons/furniture/armchair.png',
+    cashier_desk: './assets/icons/furniture/cashier_desk.png',
+    serving_cart: './assets/icons/furniture/serving_cart.png',
+    staircase: './assets/icons/furniture/staircase.png',
+    tea_cabinet: './assets/icons/furniture/tea_cabinet.png',
+    wood_railing: './assets/icons/furniture/wood_railing.png',
+    rest_daybed: './assets/icons/furniture/rest_daybed.png'
+  };
+
+  const MOVEMENT = {
+    chef: {
+      idle: './assets/icons/movement/chef/chef_move_idle.png',
+      pass: './assets/icons/movement/chef/chef_move_pass.png',
+      prep: './assets/icons/movement/chef/chef_move_prep.png',
+      rest: './assets/icons/movement/chef/chef_move_rest.png',
+      sauce: './assets/icons/movement/chef/chef_move_sauce.png',
+      wok: './assets/icons/movement/chef/chef_move_wok.png'
+    },
+    waiter: {
+      bill: './assets/icons/movement/waiter/waiter_move_bill.png',
+      greet: './assets/icons/movement/waiter/waiter_move_greet.png',
+      order: './assets/icons/movement/waiter/waiter_move_order.png',
+      serve: './assets/icons/movement/waiter/waiter_move_serve.png',
+      tea: './assets/icons/movement/waiter/waiter_move_tea.png',
+      walk: './assets/icons/movement/waiter/waiter_move_walk.png'
+    },
+    customer: {
+      angry: './assets/icons/movement/customer/cust_move_angry.png',
+      eat: './assets/icons/movement/customer/cust_move_eat.png',
+      enter: './assets/icons/movement/customer/cust_move_enter.png',
+      happy: './assets/icons/movement/customer/cust_move_happy.png',
+      pay: './assets/icons/movement/customer/cust_move_pay.png',
+      seat: './assets/icons/movement/customer/cust_move_seat.png',
+      vip_enter: './assets/icons/movement/customer/cust_move_vip_enter.png',
+      wait: './assets/icons/movement/customer/cust_move_wait.png'
+    }
+  };
+
+  const UI = {
+    signboard_frame: './assets/ui/signboard_frame.png'
+  };
+
   const MAP_CARDS = {
     fish: './assets/map/south_pier.png',
     pig: './assets/map/stone_market.png',
@@ -282,12 +391,26 @@
     return (grp && grp[roleKey]) || null;
   }
 
+  function getRoleArt(roleKey) { return ROLES[roleKey] || null; }
+  function getSkillArt(skillKey) { return SKILLS[skillKey] || null; }
+  function getSystemArt(sysKey) { return SYSTEMS[sysKey] || null; }
+  function getRankArt(rankKey) { return RANKS[rankKey] || null; }
+  function getSeasonArt(seasonKey) { return SEASONS[seasonKey] || null; }
+  function getCasinoArt(gameKey) { return CASINO[gameKey] || null; }
+  function getCurrencyArt(curKey) { return CURRENCY[curKey] || null; }
+  function getFurnitureArt(key) { return FURNITURE[key] || null; }
+  function getMovementArt(who, key) {
+    const grp = MOVEMENT[who];
+    return (grp && grp[key]) || null;
+  }
+  function getUiArt(key) { return UI[key] || null; }
+
   function renderStationBannerHtml(scope, roleKey, alt) {
     const src = getStationArt(scope, roleKey);
     if (!src) return '';
     return (
       '<div class="station-art-banner">' +
-        '<img class="district-art-img" src="' + escapeHtml(src) + '" alt="' + escapeHtml(alt || roleKey) + '" decoding="async" loading="lazy" onerror="this.parentElement.style.display=\'none\'" />' +
+        '<img class="district-art-img" src="' + escapeHtml(src) + '" alt="' + escapeHtml(alt || roleKey) + '" decoding="async" onerror="this.parentElement.style.display=\'none\'" />' +
       '</div>'
     );
   }
@@ -334,7 +457,7 @@
     const cls = 'scene-banner' + (extraClass ? (' ' + escapeHtml(extraClass)) : '');
     return (
       '<div class="' + cls + '">' +
-        '<img class="scene-banner-img" src="' + escapeHtml(src) + '" alt="' + escapeHtml(title || sceneKey) + '" decoding="async" loading="lazy" onerror="this.parentElement.style.display=\'none\'" />' +
+        '<img class="scene-banner-img" src="' + escapeHtml(src) + '" alt="' + escapeHtml(title || sceneKey) + '" decoding="async" onerror="this.parentElement.style.display=\'none\'" />' +
         (hasCaption
           ? '<div class="scene-banner-scrim"></div>' +
             '<div class="scene-banner-caption">' +
@@ -351,7 +474,7 @@
     if (!src) return '';
     return (
       '<div class="district-art-banner">' +
-        '<img class="district-art-img" src="' + escapeHtml(src) + '" alt="' + escapeHtml(alt || mapKey) + '" decoding="async" loading="lazy" onerror="this.parentElement.style.display=\'none\'" />' +
+        '<img class="district-art-img" src="' + escapeHtml(src) + '" alt="' + escapeHtml(alt || mapKey) + '" decoding="async" onerror="this.parentElement.style.display=\'none\'" />' +
       '</div>'
     );
   }
@@ -369,6 +492,16 @@
     DECORATIONS: DECORATIONS,
     FISH: FISH,
     EVENTS: EVENTS,
+    ROLES: ROLES,
+    SKILLS: SKILLS,
+    SYSTEMS: SYSTEMS,
+    RANKS: RANKS,
+    SEASONS: SEASONS,
+    CASINO: CASINO,
+    CURRENCY: CURRENCY,
+    FURNITURE: FURNITURE,
+    MOVEMENT: MOVEMENT,
+    UI: UI,
     getLoadedImage: getLoadedImage,
     getStaffAvatar: getStaffAvatar,
     getPatronAvatar: getPatronAvatar,
@@ -382,6 +515,16 @@
     getFishArt: getFishArt,
     getEventArt: getEventArt,
     getStationArt: getStationArt,
+    getRoleArt: getRoleArt,
+    getSkillArt: getSkillArt,
+    getSystemArt: getSystemArt,
+    getRankArt: getRankArt,
+    getSeasonArt: getSeasonArt,
+    getCasinoArt: getCasinoArt,
+    getCurrencyArt: getCurrencyArt,
+    getFurnitureArt: getFurnitureArt,
+    getMovementArt: getMovementArt,
+    getUiArt: getUiArt,
     renderAvatarHtml: renderAvatarHtml,
     renderIconHtml: renderIconHtml,
     renderSceneBannerHtml: renderSceneBannerHtml,

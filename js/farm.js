@@ -506,10 +506,11 @@
     }
 
     body.innerHTML =
+      (window.TeahouseMainTabs && typeof window.TeahouseMainTabs.renderLogisticsTabs === 'function' ? window.TeahouseMainTabs.renderLogisticsTabs('farm') : '') +
       (window.TeahouseAssets ? window.TeahouseAssets.renderSceneBannerHtml('farmland', '茶樓農田', '6×6 瓜菜田圃 · 數獨開墾每小時自動豐收') : '') +
       renderNotice(farmNotice) +
       '<div class="farm-summary-bar">' +
-        '<div class="upgrade-stat"><span>已開墾農地</span><strong>' + stats.unlockedCount + ' / ' + FARM_TOTAL_PLOTS + ' 格（可點 ' + stats.clickable + ' 格）</strong></div>' +
+        '<div class="upgrade-stat"><span class="inline-art-row">' + (window.TeahouseAssets ? window.TeahouseAssets.renderIconHtml({ src: window.TeahouseAssets.getSystemArt('sudoku'), alt: '', fallbackText: '', className: 'inline-art-icon md', lazy: false }) : '') + '已開墾農地</span><strong>' + stats.unlockedCount + ' / ' + FARM_TOTAL_PLOTS + ' 格（可點 ' + stats.clickable + ' 格）</strong></div>' +
         '<div class="upgrade-stat"><span>瓜菜時產</span><strong style="color:var(--jade);">+' + stats.unlockedCount + ' 份 / 小時</strong></div>' +
         '<div class="upgrade-stat"><span>瓜菜庫存 / 庫容</span><strong>' + formatNum(plantQty) + ' / ' + formatNum(maxStock) + ' 份</strong></div>' +
       '</div>' +

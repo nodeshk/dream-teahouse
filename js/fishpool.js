@@ -688,6 +688,7 @@
     }).join('');
 
     body.innerHTML =
+      (window.TeahouseMainTabs && typeof window.TeahouseMainTabs.renderLogisticsTabs === 'function' ? window.TeahouseMainTabs.renderLogisticsTabs('fishpool') : '') +
       (window.TeahouseAssets ? window.TeahouseAssets.renderSceneBannerHtml('fishpool', '茶樓魚塘', '五方釣點 · 釣魚大師每小時自動產出海鮮') : '') +
       noticeHtml +
       '<div class="farm-summary-bar">' +

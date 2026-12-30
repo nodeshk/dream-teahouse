@@ -512,7 +512,7 @@
         '</div>' +
         '<div class="tetris-sidebar">' +
           '<div class="tetris-stat-card">' +
-            '<div class="tetris-stat-label">增產目標（香料）</div>' +
+            '<div class="tetris-stat-label inline-art-row">' + (window.TeahouseAssets ? window.TeahouseAssets.renderIconHtml({ src: window.TeahouseAssets.getSystemArt('tetris'), alt: '', fallbackText: '', className: 'inline-art-icon md', lazy: false }) : '') + '增產目標（香料）</div>' +
             '<div style="font-size:13px;font-weight:900;margin-top:3px;color:#c2410c;">🌶 堅守 5 分鐘：立即 +10 起（+消行加成）並永久 +1 份/小時</div>' +
             '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">目前時產：<strong>+' + sw.level + ' 份/小時</strong> ｜ 「' + escapeHtml(formatRestRankLabel(state.restClass)) + '」剩餘：<strong>' + spStats.remainingThisRank + '/' + spStats.maxPerRank + ' 次</strong></div>' +
           '</div>' +

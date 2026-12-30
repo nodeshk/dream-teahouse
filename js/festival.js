@@ -611,7 +611,7 @@
       '<div class="fest-cards-grid">' +
         '<div class="fest-activity-card' + (st.riddleTickets > 0 || st.availChefs <= 0 ? ' cleared' : '') + '">' +
           '<div class="fest-card-top">' +
-            '<strong style="font-size:16px;">🏮 猜燈謎（5 題 → +1 廚師聘書）</strong>' +
+            '<strong class="inline-art-row" style="font-size:16px;">' + (window.TeahouseAssets ? window.TeahouseAssets.renderIconHtml({ src: window.TeahouseAssets.getSystemArt('riddle'), alt: '', fallbackText: '🏮', className: 'sys-art-icon', lazy: false }) : '🏮') + '猜燈謎（5 題 → +1 廚師聘書）</strong>' +
             '<span class="rank-badge rank-SS">絕代廚師</span>' +
           '</div>' +
           '<div style="font-size:12px;color:var(--ink-muted);line-height:1.5;">' +
@@ -621,7 +621,7 @@
         '</div>' +
         '<div class="fest-activity-card' + (st.poetryTickets > 0 || st.availWaiters <= 0 ? ' cleared' : '') + '">' +
           '<div class="fest-card-top">' +
-            '<strong style="font-size:16px;">📜 對詩雅集（5 題 → +1 跑堂聘書）</strong>' +
+            '<strong class="inline-art-row" style="font-size:16px;">' + (window.TeahouseAssets ? window.TeahouseAssets.renderIconHtml({ src: window.TeahouseAssets.getSystemArt('poetry'), alt: '', fallbackText: '📜', className: 'sys-art-icon', lazy: false }) : '📜') + '對詩雅集（5 題 → +1 跑堂聘書）</strong>' +
             '<span class="rank-badge rank-SS">絕代跑堂</span>' +
           '</div>' +
           '<div style="font-size:12px;color:var(--ink-muted);line-height:1.5;">' +

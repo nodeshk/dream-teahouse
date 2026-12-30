@@ -758,7 +758,7 @@ canvas#gameCanvas.table-hover {
 /* ── Live Random Event Toast ── */
 #event-toast-layer {
   position: absolute;
-  top: 10px;
+  top: 62px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 13;
@@ -5272,5 +5272,620 @@ canvas#gameCanvas.table-hover {
   }
   .station-art-banner {
     height: 54px;
+  }
+  #event-toast-layer {
+    top: 52px;
+  }
+}
+
+/* ── Phase 5 Artwork Integration (Roles, Skills, Systems, Ranks, Seasons, Casino, Currency, Movement, UI) ── */
+.inline-art-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.inline-art-icon {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.inline-art-icon.md {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+}
+.role-art-icon {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.rank-art-icon {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.sys-art-icon {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.task-orb-art {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.start-signboard-art {
+  width: 120px;
+  height: 44px;
+  margin: 0 auto -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.start-signboard-art img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* ── 仙劍客棧 2 Alignment: Streamlined Single-Row Top Bar, Unified Tabs, Live Queue & Tall Portrait Dock ── */
+#top-bar {
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-height: 54px;
+  padding: 5px 10px;
+}
+.hud-left {
+  flex-wrap: nowrap;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.hud-right {
+  flex-wrap: nowrap;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.hud-right::-webkit-scrollbar { display: none; }
+
+.pill-ambience {
+  border-color: var(--gold);
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.1s ease, filter 0.1s ease;
+}
+.pill-ambience:hover { filter: brightness(1.06); }
+.pill-ambience .ambience-label {
+  font-size: 11px;
+  color: var(--jade);
+  font-weight: 800;
+}
+
+/* Unified Multi-Tab Strip inside 後勤 / 人事 Modals */
+.modal-group-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  margin-bottom: 10px;
+  background: linear-gradient(180deg, rgba(59, 35, 24, 0.10) 0%, rgba(92, 52, 34, 0.06) 100%);
+  border: 1.5px solid var(--parchment-border);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.modal-group-tab {
+  flex: 1 1 auto;
+  min-width: 92px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1.5px solid var(--parchment-border);
+  background: linear-gradient(180deg, #fffaf0 0%, #eedbb9 100%);
+  color: var(--wood-dark);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.modal-group-tab:hover {
+  border-color: var(--gold);
+  transform: translateY(-1px);
+}
+.modal-group-tab.active {
+  background: linear-gradient(180deg, var(--wood-mid) 0%, var(--wood-dark) 100%);
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+/* Redesigned Multi-Dish Parchment Order Slip (點單) */
+.order-slip-scroll {
+  width: min(232px, calc(100% - 20px));
+  border: 2px solid #8b5a2b;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5), inset 0 0 0 2px rgba(240, 202, 114, 0.55);
+}
+.slip-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.slip-dish-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0;
+  border-top: 1px dashed rgba(92, 52, 34, 0.25);
+  border-bottom: 1px dashed rgba(92, 52, 34, 0.25);
+}
+.slip-dish-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.slip-dish-mini {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.slip-dish-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 800;
+  color: var(--wood-dark);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.slip-dish-st {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(92, 52, 34, 0.1);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.slip-dish-st.is-ready {
+  background: rgba(46, 111, 94, 0.18);
+  color: var(--jade);
+}
+.slip-dish-st.is-served {
+  background: rgba(217, 167, 74, 0.24);
+  color: #7c4a03;
+}
+.slip-empty-note {
+  font-size: 11px;
+  color: var(--ink-muted);
+  text-align: center;
+  padding: 4px 0;
+}
+.slip-total-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 900;
+  color: #7c4a03;
+}
+
+/* Split Bottom Dock — Live Ready-Dish Queue + Tall Portrait Staff Cards */
+#bottom-dock {
+  height: 128px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+  align-items: flex-end;
+  padding: 6px 12px 8px;
+  overflow: visible;
+  transition: height 0.2s ease, padding 0.2s ease;
+}
+#bottom-dock.is-collapsed {
+  height: 38px;
+  padding: 4px 12px;
+  overflow: hidden;
+}
+#bottom-dock.is-collapsed .dock-section {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.dock-dishes-wrap {
+  height: 108px;
+  align-items: center;
+}
+.dock-staff-wrap {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+  height: 114px;
+}
+#dock-staff {
+  flex: 1 1 auto;
+  height: 114px;
+  align-items: flex-end;
+  padding-top: 14px;
+  overflow-y: visible;
+}
+.dock-controls-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+  padding-bottom: 6px;
+}
+.dock-ctrl-btn {
+  width: 44px;
+  min-height: 40px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: radial-gradient(circle at 35% 30%, #6b432b 0%, var(--wood-dark) 100%);
+  color: var(--gold-bright);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1.05;
+  padding: 2px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+.dock-ctrl-btn:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+.dock-ctrl-icon {
+  font-size: 13px;
+  font-weight: 900;
+}
+.dock-ctrl-label {
+  font-size: 9px;
+  font-weight: 800;
+}
+.dock-collapse-btn {
+  min-height: 30px;
+  width: 34px;
+  align-self: center;
+}
+
+/* Ready-Dish Queue Card (Bottom-Left) */
+.dock-label.ready-mode {
+  color: #ffe8a3;
+  border-right-color: #f59e0b;
+}
+.ready-dish-card {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-width: 96px;
+  height: 88px;
+  padding: 0;
+  border: 2px solid #b5843c;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fffaf0 0%, #ead5ad 100%);
+  cursor: pointer;
+  flex-shrink: 0;
+  font-family: inherit;
+  overflow: hidden;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.ready-dish-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--gold-bright);
+  box-shadow: 0 6px 14px rgba(240, 202, 114, 0.55);
+}
+.ready-dish-card.rush-glow {
+  border-color: #f59e0b;
+  animation: rushPulse 1.25s ease-in-out infinite;
+}
+.ready-dish-card.boosted {
+  border-color: #2e6f5e;
+  box-shadow: 0 0 10px rgba(46, 111, 94, 0.65);
+}
+@keyframes rushPulse {
+  0%, 100% { box-shadow: 0 0 6px rgba(245, 158, 11, 0.45); }
+  50% { box-shadow: 0 0 16px rgba(245, 158, 11, 0.95); }
+}
+.ready-dish-table {
+  width: 22px;
+  background: linear-gradient(180deg, #5c3422 0%, #3b2318 100%);
+  color: var(--gold-bright);
+  border-right: 1.5px solid var(--gold);
+  font-size: 10px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.15;
+  flex-shrink: 0;
+}
+.ready-dish-body {
+  flex: 1;
+  min-width: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 5px;
+  gap: 3px;
+}
+.ready-dish-art {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ready-dish-art img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+.ready-dish-emoji {
+  font-size: 28px;
+  line-height: 1;
+}
+.ready-dish-name {
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--wood-dark);
+  text-align: center;
+  max-width: 68px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ready-dish-rush-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  background: #b83227;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 999px;
+  border: 1px solid #fde68a;
+  line-height: 1.2;
+}
+.dish-card.ready-fallback {
+  min-width: 88px;
+  height: 82px;
+}
+
+/* Tall 仙劍客棧 2 Staff Portrait Card (Bottom-Right) */
+.staff-card.inn-card {
+  min-width: 78px;
+  width: 80px;
+  height: 98px;
+  padding: 0;
+  border: 2px solid #c99a4e;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fffaf0 0%, #e9d7b5 100%);
+  overflow: visible;
+  justify-content: flex-end;
+  gap: 0;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.36);
+}
+.staff-card.inn-card:hover,
+.staff-card.inn-card:focus-visible {
+  transform: translateY(-4px);
+  border-color: var(--gold-bright);
+  box-shadow: 0 6px 16px rgba(240, 202, 114, 0.55);
+}
+.staff-overhead-orb {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fffdf6 0%, #eed7aa 100%);
+  border: 2px solid #b88435;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  z-index: 4;
+}
+.staff-overhead-orb.is-dish {
+  border-color: #c2410c;
+  background: radial-gradient(circle at 35% 30%, #fffdf6 0%, #fde6c0 100%);
+}
+.staff-overhead-orb.is-rest {
+  border-color: #475569;
+  background: #e2e8f0;
+}
+.overhead-dish-art {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.overhead-dish-art img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+.inn-portrait-frame {
+  position: relative;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 62px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 6px 6px 0 0;
+  background: radial-gradient(circle at 50% 35%, #f5efe3 0%, #d8c8af 100%);
+}
+.inn-portrait-art {
+  width: 100%;
+  height: 100%;
+  min-width: 58px;
+  min-height: 62px;
+  border-radius: 0;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 22px;
+  font-weight: 900;
+  color: #fff;
+}
+.inn-portrait-art.chef { background: linear-gradient(135deg, var(--crimson), #7c1d15); }
+.inn-portrait-art.waiter { background: linear-gradient(135deg, var(--jade), #1d493d); }
+.inn-portrait-art img.avatar-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 15%;
+  display: block;
+}
+.inn-rank-corner {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  font-size: 8px;
+  padding: 0 3px;
+  line-height: 1.25;
+  z-index: 2;
+}
+.dock-stamina-bar.inn-stamina {
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  border-radius: 0;
+  border: none;
+}
+.inn-name-strip {
+  width: 100%;
+  background: linear-gradient(180deg, #4b2b1a 0%, #2a160d 100%);
+  color: #fef3d0;
+  padding: 2px 4px;
+  border-radius: 0 0 6px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.inn-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.inn-lv-text {
+  font-size: 9px;
+  color: var(--gold-bright);
+  flex-shrink: 0;
+}
+
+@media (max-width: 960px) {
+  #top-bar {
+    flex-wrap: wrap;
+    padding: 5px 8px;
+  }
+  .hud-left,
+  .hud-right {
+    flex-wrap: wrap;
+  }
+  #bottom-dock {
+    height: 118px;
+    grid-template-columns: 1fr 1.1fr;
+  }
+  .staff-card.inn-card {
+    min-width: 70px;
+    width: 72px;
+    height: 90px;
+  }
+  .inn-portrait-frame {
+    min-height: 54px;
+  }
+}
+
+@media (max-width: 640px) {
+  #bottom-dock {
+    height: 114px;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 4px 6px 6px;
+  }
+  .ready-dish-card {
+    min-width: 82px;
+    height: 78px;
+  }
+  .ready-dish-art,
+  .ready-dish-art img {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .staff-card.inn-card {
+    min-width: 64px;
+    width: 66px;
+    height: 84px;
+  }
+  .staff-overhead-orb {
+    width: 24px;
+    height: 24px;
+    top: -12px;
+  }
+  .dock-ctrl-btn {
+    width: 36px;
+    min-height: 34px;
+  }
+  .modal-group-tab {
+    min-width: 72px;
+    font-size: 12px;
+    padding: 5px 8px;
   }
 }

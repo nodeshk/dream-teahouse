@@ -21,9 +21,20 @@
   const applyAutoRestRoom = TS.applyAutoRestRoom;
   const getStaffStaminaFactor = TS.getStaffStaminaFactor;
 
-  const ENTRANCE = { x: 0.50, y: 0.96 };
-  const KITCHEN_PASS = { x: 0.21, y: 0.50 };
+  // Diamond courtyard corners (normalized 0..1) — 2:1 corner isometric inn
+  const ISO = {
+    apex: { x: 0.50, y: 0.14 },
+    left: { x: 0.03, y: 0.56 },
+    bottom: { x: 0.50, y: 0.97 },
+    right: { x: 0.97, y: 0.56 }
+  };
+
+  const ENTRANCE = { x: 0.84, y: 0.72 };
+  const KITCHEN_PASS = { x: 0.23, y: 0.48 };
   const MAX_BUBBLES = 16;
+  const AUTO_SERVE_DELAY = 2.0; // seconds before idle waiters auto-pick a ready dish (hybrid mode)
+  const MANUAL_SPEED_BONUS = 1.15;
+  const MANUAL_TIP_BONUS = 5;
 
   const PATRON_TYPES = [
     { title: '文人墨客', robe: '#3d5a80', trim: '#e0fbfc', hair: '#1e1b18' },
@@ -43,31 +54,34 @@
   ];
 
   const IDLE_WAYPOINTS = [
-    { x: 0.36, y: 0.52 },
-    { x: 0.54, y: 0.52 },
-    { x: 0.42, y: 0.74 },
-    { x: 0.60, y: 0.76 },
-    { x: 0.50, y: 0.86 },
-    { x: 0.25, y: 0.56 }
+    { x: 0.42, y: 0.48 },
+    { x: 0.57, y: 0.50 },
+    { x: 0.49, y: 0.65 },
+    { x: 0.66, y: 0.64 },
+    { x: 0.36, y: 0.64 },
+    { x: 0.27, y: 0.52 },
+    { x: 0.60, y: 0.77 }
   ];
 
   const SEAT_OFFSETS = [
-    { dx: -0.056, dy: 0.004 },
-    { dx: 0.056, dy: 0.004 },
-    { dx: 0.0, dy: -0.044 }
+    { dx: -0.050, dy: 0.008 },
+    { dx: 0.050, dy: 0.008 },
+    { dx: -0.026, dy: -0.036 },
+    { dx: 0.026, dy: -0.036 }
   ];
 
+  // Diagonal isometric table layout cleanly inside the diamond courtyard
   const TABLE_LAYOUT = [
-    { id: 1, x: 0.50, y: 0.42 },
-    { id: 2, x: 0.44, y: 0.61 },
-    { id: 3, x: 0.61, y: 0.61 },
-    { id: 4, x: 0.31, y: 0.43 },
-    { id: 5, x: 0.69, y: 0.43 },
-    { id: 6, x: 0.27, y: 0.62 },
-    { id: 7, x: 0.78, y: 0.63 },
-    { id: 8, x: 0.34, y: 0.81 },
-    { id: 9, x: 0.66, y: 0.81 },
-    { id: 10, x: 0.83, y: 0.81 }
+    { id: 1, x: 0.50, y: 0.35 },
+    { id: 2, x: 0.37, y: 0.44 },
+    { id: 3, x: 0.63, y: 0.44 },
+    { id: 4, x: 0.50, y: 0.53 },
+    { id: 5, x: 0.75, y: 0.54 },
+    { id: 6, x: 0.29, y: 0.59 },
+    { id: 7, x: 0.62, y: 0.62 },
+    { id: 8, x: 0.39, y: 0.69 },
+    { id: 9, x: 0.52, y: 0.79 },
+    { id: 10, x: 0.70, y: 0.72 }
   ];
 
   let canvas = null;
@@ -89,8 +103,10 @@
   let spawnTimer = 1.1;
   let slipRefreshTimer = 0;
   let staminaSyncTimer = 0;
+  let dockSyncTimer = 0;
   let autoRotateTimer = 0;
   let nextEntityId = 1;
+  let nextOrderUid = 1;
 
   let hoveredTableId = null;
   let selectedTableId = null;
@@ -103,8 +119,10 @@
       x: t.x,
       y: t.y,
       status: 'empty', // empty | walking_in | seated_waiting_order | no_stock | waiting_food | eating | paying
-      patron: null,
-      dish: null,
+      patrons: [],
+      patron: null, // lead patron alias for compatibility
+      orders: [], // [{ uid, tableId, dish, status, cookDuration, cookTimer, readyAge, manualBoost, waiterId }]
+      dish: null, // lead dish alias for compatibility
       stockConsumed: false,
       noStockTimer: 0,
       cookTimer: 0,
@@ -115,7 +133,8 @@
       praised: false,
       payWaitTimer: 0,
       assignedWaiterId: null,
-      takenByWaiterName: ''
+      takenByWaiterName: '',
+      manualBonusTotal: 0
     };
   });
 
@@ -126,10 +145,10 @@
 
   for (let i = 0; i < 14; i++) {
     steamPuffs.push({
-      xOffset: (i % 3) * 0.022 - 0.022,
+      xOffset: (i % 3) * 0.018 - 0.018,
       phase: Math.random(),
-      speed: 0.32 + Math.random() * 0.25,
-      size: 6 + Math.random() * 7
+      speed: 0.34 + Math.random() * 0.25,
+      size: 5 + Math.random() * 6
     });
   }
 
@@ -141,6 +160,10 @@
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
   }
 
   function hasDecor(id) {
@@ -174,8 +197,44 @@
     return null;
   }
 
+  function findOrderByUid(uid) {
+    for (let i = 0; i < tables.length; i++) {
+      const tbl = tables[i];
+      for (let j = 0; j < tbl.orders.length; j++) {
+        if (tbl.orders[j].uid === uid) return { table: tbl, order: tbl.orders[j] };
+      }
+    }
+    return null;
+  }
+
   function isCookingActive() {
-    return getActiveTables().some(function (t) { return t.status === 'waiting_food' && !t.foodReady; });
+    return getActiveTables().some(function (t) {
+      return t.orders.some(function (o) { return o.status === 'cooking'; });
+    });
+  }
+
+  function getDishArtImg(dish) {
+    if (!dish || !window.TeahouseAssets || typeof window.TeahouseAssets.getLoadedImage !== 'function') return null;
+    const src = window.TeahouseAssets.getDishArt(dish.id || dish);
+    return src ? window.TeahouseAssets.getLoadedImage(src) : null;
+  }
+
+  function syncTableSummary(tbl) {
+    tbl.patron = tbl.patrons.length ? tbl.patrons[0] : null;
+    tbl.dish = tbl.orders.length ? tbl.orders[0].dish : null;
+    tbl.foodReady = tbl.orders.some(function (o) { return o.status === 'ready'; });
+    const cookingOrders = tbl.orders.filter(function (o) { return o.status === 'cooking'; });
+    if (cookingOrders.length) {
+      let shortest = cookingOrders[0];
+      for (let i = 1; i < cookingOrders.length; i++) {
+        if (cookingOrders[i].cookTimer < shortest.cookTimer) shortest = cookingOrders[i];
+      }
+      tbl.cookTimer = shortest.cookTimer;
+      tbl.cookDuration = shortest.cookDuration;
+    } else {
+      tbl.cookTimer = 0;
+      tbl.cookDuration = 0;
+    }
   }
 
   // ── Staff Sync ──
@@ -186,10 +245,7 @@
     for (let i = waiters.length - 1; i >= 0; i--) {
       if (nextIds.indexOf(waiters[i].id) === -1) {
         const removed = waiters.splice(i, 1)[0];
-        if (removed.task && removed.task.tableId) {
-          const tbl = getTableById(removed.task.tableId);
-          if (tbl && tbl.assignedWaiterId === removed.id) tbl.assignedWaiterId = null;
-        }
+        clearWaiterTask(removed);
       }
     }
 
@@ -216,7 +272,7 @@
           bobPhase: Math.random() * Math.PI * 2,
           moving: false,
           idlePause: 0.4 + Math.random() * 1.4,
-          task: null, // { type: 'take_order'|'pickup_food'|'deliver_food'|'collect_bill', tableId }
+          task: null, // { type: 'take_order'|'pickup_food'|'deliver_food'|'collect_bill', tableId, orderUid, manualBoost }
           carryingDish: null
         });
       }
@@ -296,6 +352,13 @@
     return inStock[0];
   }
 
+  function getPartySizeForRank() {
+    const r = state.restClass;
+    if (r === 'F' || r === 'E') return Math.random() < 0.55 ? 1 : 2;
+    if (r === 'D' || r === 'C') return 1 + Math.floor(Math.random() * 3); // 1–3
+    return 1 + Math.floor(Math.random() * 4); // 1–4 for B..SS
+  }
+
   // ── Spawning & Settlement ──
   function spawnPatron(targetTable) {
     const active = getActiveTables();
@@ -308,114 +371,143 @@
     const pickyChance = Math.min(0.45, 0.22 + rankIdx * 0.025);
     const isPicky = Math.random() < pickyChance;
     const pool = isPicky ? PICKY_PATRON_TYPES : PATRON_TYPES;
-    const archetype = pool[Math.floor(Math.random() * pool.length)];
-    const basePatience = isPicky ? (11.5 + Math.random() * 2.0) : (19.0 + Math.random() * 3.5);
+    const partySize = isPicky ? Math.min(3, getPartySizeForRank()) : getPartySizeForRank();
+    const basePatience = isPicky ? (13.0 + Math.random() * 2.5) : (20.0 + Math.random() * 4.0);
     const svcMult = typeof getWaiterServiceStats === 'function' ? getWaiterServiceStats().patienceMult : 1;
     const maxPatience = basePatience * svcMult;
-    const seatIdx = Math.floor(Math.random() * 2); // left or right stool looks best for seated patrons
-    const seat = SEAT_OFFSETS[seatIdx];
-    const p = {
-      id: nextEntityId++,
-      title: archetype.title,
-      robe: archetype.robe,
-      trim: archetype.trim,
-      hair: archetype.hair,
-      isPicky: isPicky,
-      maxPatience: maxPatience,
-      patience: maxPatience,
-      payMult: isPicky ? 1.6 : 1.0,
-      scoreReward: isPicky ? 2 : 1,
-      angryPenalty: isPicky ? 6 : 3,
-      noStockPenalty: isPicky ? 4 : 2,
-      warnedImpatient: false,
-      warnedAngry: false,
-      calmUsed: false,
-      tableId: tbl.id,
-      seatIdx: seatIdx,
-      x: ENTRANCE.x + (Math.random() - 0.5) * 0.04,
-      y: ENTRANCE.y,
-      tx: tbl.x + seat.dx,
-      ty: tbl.y + seat.dy,
-      speed: isPicky ? (0.16 + Math.random() * 0.03) : (0.14 + Math.random() * 0.03),
-      state: 'walking_in', // walking_in | seated | leaving
-      facing: seatIdx === 0 ? 1 : -1,
-      bobPhase: Math.random() * Math.PI * 2
-    };
 
-    patrons.push(p);
+    tbl.patrons = [];
+    tbl.orders = [];
+    for (let i = 0; i < partySize; i++) {
+      const archetype = pool[Math.floor(Math.random() * pool.length)];
+      const seatIdx = i % SEAT_OFFSETS.length;
+      const seat = SEAT_OFFSETS[seatIdx];
+      const p = {
+        id: nextEntityId++,
+        title: archetype.title,
+        robe: archetype.robe,
+        trim: archetype.trim,
+        hair: archetype.hair,
+        isPicky: isPicky && i === 0,
+        maxPatience: maxPatience,
+        patience: maxPatience,
+        payMult: isPicky ? 1.6 : 1.0,
+        scoreReward: isPicky ? 2 : 1,
+        angryPenalty: isPicky ? 6 : 3,
+        noStockPenalty: isPicky ? 4 : 2,
+        warnedImpatient: false,
+        warnedAngry: false,
+        calmUsed: false,
+        tableId: tbl.id,
+        seatIdx: seatIdx,
+        x: ENTRANCE.x + (Math.random() - 0.5) * 0.03 + i * 0.012,
+        y: ENTRANCE.y + i * 0.014,
+        tx: tbl.x + seat.dx,
+        ty: tbl.y + seat.dy,
+        speed: isPicky ? (0.165 + Math.random() * 0.025) : (0.145 + Math.random() * 0.025),
+        state: 'walking_in',
+        facing: (seat.dx < 0) ? 1 : -1,
+        bobPhase: Math.random() * Math.PI * 2
+      };
+      patrons.push(p);
+      tbl.patrons.push(p);
+    }
+
     tbl.status = 'walking_in';
-    tbl.patron = p;
-    tbl.dish = null;
     tbl.stockConsumed = false;
     tbl.noStockTimer = 0;
-    tbl.cookTimer = 0;
-    tbl.cookDuration = 0;
-    tbl.foodReady = false;
     tbl.eatTimer = 0;
     tbl.eatDuration = 0;
     tbl.praised = false;
     tbl.payWaitTimer = 0;
     tbl.assignedWaiterId = null;
     tbl.takenByWaiterName = '';
+    tbl.manualBonusTotal = 0;
+    syncTableSummary(tbl);
 
     if (selectedTableId === tbl.id) renderOrderSlip();
     return true;
   }
 
   function startCookingForTable(tbl, waiterName) {
-    const dish = pickDishForPatron();
-    if (!dish) {
-      tbl.dish = null;
+    const desiredCount = Math.max(1, tbl.patrons.length || 1);
+    const created = [];
+    for (let i = 0; i < desiredCount; i++) {
+      const dish = pickDishForPatron();
+      if (!dish) break;
+      consumeDishStock(dish, 1);
+      const cookInfo = typeof getDishCookSpeedInfo === 'function' ? getDishCookSpeedInfo(dish) : null;
+      const durationMult = cookInfo ? cookInfo.durationMult : (typeof getKitchenCookSpeedMult === 'function' ? getKitchenCookSpeedMult() : 1);
+      const dur = Math.max(1.4, (3.8 + Math.random() * 2.0) * durationMult);
+      created.push({
+        uid: 'ord_' + (nextOrderUid++),
+        tableId: tbl.id,
+        dish: dish,
+        status: 'cooking', // cooking | ready | picking | delivering | served
+        cookDuration: dur,
+        cookTimer: dur,
+        readyAge: 0,
+        manualBoost: false,
+        waiterId: null
+      });
+    }
+
+    if (!created.length) {
+      tbl.orders = [];
       tbl.stockConsumed = false;
       tbl.status = 'no_stock';
-      tbl.noStockTimer = 3.6;
+      tbl.noStockTimer = 3.8;
       tbl.assignedWaiterId = null;
       tbl.takenByWaiterName = waiterName || '';
-      spawnBubble('後廚缺料，無法做菜！', tbl.x, tbl.y - 0.075, '');
+      syncTableSummary(tbl);
+      spawnBubble('後廚缺料，無法做菜！', tbl.x, tbl.y - 0.08, '');
       if (selectedTableId === tbl.id) renderOrderSlip();
       return false;
     }
 
-    consumeDishStock(dish, 1);
-    tbl.dish = dish;
+    tbl.orders = created;
     tbl.stockConsumed = true;
     tbl.noStockTimer = 0;
     tbl.status = 'waiting_food';
-    const cookInfo = typeof getDishCookSpeedInfo === 'function' ? getDishCookSpeedInfo(dish) : null;
-    const durationMult = cookInfo ? cookInfo.durationMult : (typeof getKitchenCookSpeedMult === 'function' ? getKitchenCookSpeedMult() : 1);
-    tbl.cookDuration = Math.max(1.4, (4.2 + Math.random() * 2.0) * durationMult);
-    tbl.cookTimer = tbl.cookDuration;
-    tbl.foodReady = false;
     tbl.assignedWaiterId = null;
     tbl.takenByWaiterName = waiterName || '';
-    spawnBubble('客官點了「' + dish.name + '」！', tbl.x, tbl.y - 0.075, 'order');
+    syncTableSummary(tbl);
+
+    const summary = created.length === 1
+      ? ('客官點了「' + created[0].dish.name + '」！')
+      : ('點了 ' + created.length + ' 道菜！');
+    spawnBubble(summary, tbl.x, tbl.y - 0.08, 'order');
     if (typeof onHudUpdateCb === 'function') onHudUpdateCb();
     if (selectedTableId === tbl.id) renderOrderSlip();
     return true;
   }
 
   function releaseTableEmpty(tbl, waiterName) {
-    const p = tbl.patron;
-    if (p) {
+    tbl.patrons.forEach(function (p, idx) {
       p.state = 'leaving';
-      p.tx = ENTRANCE.x + (Math.random() - 0.5) * 0.03;
-      p.ty = ENTRANCE.y + 0.04;
+      p.tx = ENTRANCE.x + (Math.random() - 0.5) * 0.03 + idx * 0.01;
+      p.ty = ENTRANCE.y + 0.06;
       p.tableId = null;
-    }
+    });
+    waiters.forEach(function (w) {
+      if (w.task && w.task.tableId === tbl.id) {
+        w.task = null;
+        w.carryingDish = null;
+      }
+    });
+    tbl.patrons = [];
+    tbl.orders = [];
     tbl.status = 'empty';
-    tbl.patron = null;
-    tbl.dish = null;
     tbl.stockConsumed = false;
     tbl.noStockTimer = 0;
-    tbl.cookTimer = 0;
-    tbl.cookDuration = 0;
-    tbl.foodReady = false;
     tbl.eatTimer = 0;
     tbl.eatDuration = 0;
     tbl.praised = false;
     tbl.payWaitTimer = 0;
     tbl.assignedWaiterId = null;
     tbl.takenByWaiterName = waiterName || '';
+    tbl.manualBonusTotal = 0;
+    syncTableSummary(tbl);
   }
 
   function disappointPatron(tbl, reason) {
@@ -429,8 +521,8 @@
 
     const bubbleText = reason === 'no_stock'
       ? (p.isPicky ? '沒菜還敢開張？評分 -' + penalty + '！' : '沒菜可點太掃興！評分 -' + penalty + '！')
-      : (p.isPicky ? '慢如蝸牛，再也不來！評分 -' + penalty + '！' : '太慢了！評分 -' + penalty + '！');
-    spawnBubble(bubbleText, tbl.x, tbl.y - 0.075, 'angry');
+      : (p.isPicky ? '算了我找別家去！評分 -' + penalty + '！' : '這店怎麼回事！評分 -' + penalty + '！');
+    spawnBubble(bubbleText, tbl.x, tbl.y - 0.08, 'angry');
 
     const logReason = reason === 'no_stock' ? '後廚缺料無法出菜' : '上菜過慢久候生怒';
     addLog('「' + p.title + '」因' + logReason + '拂袖離去，茶樓評分 -' + penalty + '。');
@@ -443,8 +535,8 @@
   function settleTable(tbl, waiterName) {
     if (!tbl || tbl.status !== 'paying') return;
 
-    const dish = tbl.dish;
-    if (!dish) {
+    const orders = tbl.orders || [];
+    if (!orders.length) {
       releaseTableEmpty(tbl, waiterName);
       if (selectedTableId === tbl.id) renderOrderSlip();
       return;
@@ -454,32 +546,165 @@
     const isPicky = Boolean(p && p.isPicky);
     const payMult = p ? (p.payMult || 1.0) : 1.0;
     const scoreReward = p ? (p.scoreReward || 1) : 1;
-
     const qualMult = typeof getKitchenQualityMult === 'function' ? getKitchenQualityMult() : 1;
-    let earned = Math.round(dish.price * payMult * qualMult);
+
+    let earned = 0;
+    orders.forEach(function (ord) {
+      earned += Math.round(ord.dish.price * payMult * qualMult);
+      const liveDish = state.menu.find(function (d) { return d.id === ord.dish.id; });
+      if (liveDish) liveDish.sold += 1;
+    });
+
     const avgWaiter = state.waiters.length
       ? state.waiters.reduce(function (a, w) { return a + avgStats(w.stats); }, 0) / state.waiters.length
       : 20;
-    const tip = Math.floor(4 + avgWaiter * 0.18 + Math.random() * 6) + (isPicky ? 15 : 0);
+    const tip = Math.floor(4 + avgWaiter * 0.18 + Math.random() * 6) + (isPicky ? 15 : 0) + (tbl.manualBonusTotal || 0);
     earned += tip;
-
-    if (!tbl.stockConsumed) {
-      consumeDishStock(dish, 1);
-    }
-    const liveDish = state.menu.find(function (d) { return d.id === dish.id; });
-    if (liveDish) liveDish.sold += 1;
 
     state.money += earned;
     state.monthlyRevenue = (Number(state.monthlyRevenue) || 0) + earned;
-    state.monthlyDishesSold = (Number(state.monthlyDishesSold) || 0) + 1;
+    state.monthlyDishesSold = (Number(state.monthlyDishesSold) || 0) + orders.length;
     const cap = CLASS_SCORE_CAP[state.restClass] || 100;
     if (state.score < cap) state.score = Math.min(cap, state.score + scoreReward);
 
-    spawnBubble((isPicky ? '貴客重賞 +' : '+') + earned + '文', tbl.x, tbl.y - 0.075, 'coin');
+    const msg = (isPicky ? '貴客重賞 +' : '感謝奉茶 ') + earned + ' 銅錢' + (tbl.manualBonusTotal ? '（急送+' + tbl.manualBonusTotal + '）' : '');
+    spawnBubble(msg, tbl.x, tbl.y - 0.08, 'coin');
 
     releaseTableEmpty(tbl, waiterName);
     if (selectedTableId === tbl.id) renderOrderSlip();
     if (typeof onSaleCb === 'function') onSaleCb();
+  }
+
+  // ── Hybrid Ready Queue & Manual Dispatch ──
+  function getReadyQueue() {
+    const list = [];
+    getActiveTables().forEach(function (tbl) {
+      if (tbl.status !== 'waiting_food') return;
+      const pRatio = tbl.patron && tbl.patron.maxPatience > 0 ? tbl.patron.patience / tbl.patron.maxPatience : 1;
+      tbl.orders.forEach(function (ord) {
+        if (ord.status === 'ready') {
+          list.push({
+            uid: ord.uid,
+            tableId: tbl.id,
+            dish: ord.dish,
+            readyAge: ord.readyAge || 0,
+            manualBoost: Boolean(ord.manualBoost),
+            waiterId: ord.waiterId,
+            status: ord.status,
+            urgency: pRatio
+          });
+        }
+      });
+    });
+    list.sort(function (a, b) {
+      if (a.manualBoost !== b.manualBoost) return a.manualBoost ? -1 : 1;
+      if (Math.abs(a.urgency - b.urgency) > 0.15) return a.urgency - b.urgency;
+      return b.readyAge - a.readyAge;
+    });
+    return list;
+  }
+
+  function dispatchReadyDish(uid) {
+    const found = findOrderByUid(uid);
+    if (!found) return { ok: false, reason: 'not_found' };
+    const tbl = found.table;
+    const ord = found.order;
+    if (tbl.status !== 'waiting_food' || ord.status !== 'ready') {
+      return { ok: false, reason: 'not_ready' };
+    }
+
+    // Prefer nearest idle waiter; otherwise nearest waiter not carrying food
+    let bestWaiter = null;
+    let bestScore = Infinity;
+    waiters.forEach(function (w) {
+      if (w.carryingDish) return;
+      const dPass = Math.hypot(w.x - KITCHEN_PASS.x, w.y - KITCHEN_PASS.y);
+      const isIdle = !w.task;
+      const score = isIdle ? dPass : (dPass + 0.65);
+      if (score < bestScore) {
+        bestScore = score;
+        bestWaiter = w;
+      }
+    });
+
+    if (!bestWaiter) {
+      // Mark for priority pickup as soon as a waiter frees up
+      ord.manualBoost = true;
+      spawnBubble('急送「' + ord.dish.name + '」！', KITCHEN_PASS.x, KITCHEN_PASS.y - 0.08, 'order');
+      if (typeof onHudUpdateCb === 'function') onHudUpdateCb();
+      return { ok: true, waiterName: '排隊急送', queued: true };
+    }
+
+    // Release any previous non-carrying task cleanly
+    if (bestWaiter.task) {
+      clearWaiterTask(bestWaiter);
+    }
+
+    ord.manualBoost = true;
+    ord.status = 'picking';
+    ord.waiterId = bestWaiter.id;
+    bestWaiter.task = {
+      type: 'pickup_food',
+      tableId: tbl.id,
+      orderUid: ord.uid,
+      manualBoost: true
+    };
+    bestWaiter.idlePause = 0;
+    syncTableSummary(tbl);
+    spawnBubble(bestWaiter.name + ' 急送「' + ord.dish.name + '」！', tbl.x, tbl.y - 0.08, 'order');
+    if (selectedTableId === tbl.id) renderOrderSlip();
+    if (typeof onHudUpdateCb === 'function') onHudUpdateCb();
+    return { ok: true, waiterName: bestWaiter.name };
+  }
+
+  function getStaffActivityMap() {
+    const map = {};
+    const cookingOrders = [];
+    getActiveTables().forEach(function (t) {
+      t.orders.forEach(function (o) {
+        if (o.status === 'cooking') cookingOrders.push(o);
+      });
+    });
+
+    const onDutyChefs = state.chefs.filter(function (c) { return c.onDuty !== false; });
+    onDutyChefs.forEach(function (c, idx) {
+      if (cookingOrders.length) {
+        const ord = cookingOrders[idx % cookingOrders.length];
+        map[c.id] = { kind: 'cooking', dish: ord.dish, tableId: ord.tableId, label: '烹煮 ' + ord.dish.name };
+      } else {
+        map[c.id] = { kind: 'idle', dish: null, tableId: null, label: '後廚候單' };
+      }
+    });
+    state.chefs.forEach(function (c) {
+      if (c.onDuty === false) map[c.id] = { kind: 'rest', dish: null, tableId: null, label: '歇房休息中' };
+    });
+
+    state.waiters.forEach(function (w) {
+      if (w.onDuty === false) {
+        map[w.id] = { kind: 'rest', dish: null, tableId: null, label: '歇房休息中' };
+        return;
+      }
+      const live = getWaiterById(w.id);
+      if (!live || !live.task) {
+        map[w.id] = { kind: 'idle', dish: null, tableId: null, label: '前廳巡視' };
+        return;
+      }
+      if (live.task.type === 'deliver_food' || live.carryingDish) {
+        const d = live.carryingDish || (findOrderByUid(live.task.orderUid) || {}).order && findOrderByUid(live.task.orderUid).order.dish;
+        map[w.id] = { kind: 'carrying', dish: d || null, tableId: live.task.tableId, label: d ? ('送往 ' + live.task.tableId + '桌 · ' + d.name) : ('送往 ' + live.task.tableId + '桌') };
+      } else if (live.task.type === 'pickup_food') {
+        const fo = findOrderByUid(live.task.orderUid);
+        const d = fo ? fo.order.dish : null;
+        map[w.id] = { kind: 'pickup', dish: d, tableId: live.task.tableId, label: '領取 ' + (d ? d.name : '佳餚') };
+      } else if (live.task.type === 'take_order') {
+        map[w.id] = { kind: 'order', dish: null, tableId: live.task.tableId, label: live.task.tableId + '桌 點菜' };
+      } else if (live.task.type === 'collect_bill') {
+        map[w.id] = { kind: 'bill', dish: null, tableId: live.task.tableId, label: live.task.tableId + '桌 結帳' };
+      } else {
+        map[w.id] = { kind: 'idle', dish: null, tableId: null, label: '前廳巡視' };
+      }
+    });
+    return map;
   }
 
   // ── Simulation Update ──
@@ -505,17 +730,19 @@
         p.bobPhase += simDt * 10;
         if (moveToward(p, p.tx, p.ty, p.speed, simDt)) {
           p.state = 'seated';
-          p.facing = p.seatIdx === 0 ? 1 : -1;
           const tbl = getTableById(p.tableId);
-          if (tbl && tbl.status === 'walking_in') {
-            tbl.status = 'seated_waiting_order';
-            spawnBubble(Math.random() < 0.5 ? '小二，點菜！' : '來壺好茶！', tbl.x, tbl.y - 0.075, '');
-            if (selectedTableId === tbl.id) renderOrderSlip();
+          if (tbl) {
+            p.facing = (p.x <= tbl.x) ? 1 : -1;
+            if (tbl.status === 'walking_in') {
+              tbl.status = 'seated_waiting_order';
+              spawnBubble(Math.random() < 0.5 ? '小二，點菜！' : '來壺好茶！', tbl.x, tbl.y - 0.08, '');
+              if (selectedTableId === tbl.id) renderOrderSlip();
+            }
           }
         }
       } else if (p.state === 'leaving') {
         p.bobPhase += simDt * 10;
-        if (moveToward(p, p.tx, p.ty, p.speed * 1.1, simDt)) {
+        if (moveToward(p, p.tx, p.ty, p.speed * 1.12, simDt)) {
           patrons.splice(i, 1);
         }
       }
@@ -540,16 +767,11 @@
 
         if (ratio <= 0.48 && !pt.warnedImpatient) {
           pt.warnedImpatient = true;
-          spawnBubble(
-            pt.isPicky ? '本座趕時間，快點上菜！' : '小二，我的菜好了沒？',
-            tbl.x,
-            tbl.y - 0.075,
-            ''
-          );
+          spawnBubble(pt.isPicky ? '本座趕時間，快點上菜！' : '小二，我的菜好了沒？', tbl.x, tbl.y - 0.08, '');
         }
         if (ratio <= 0.24 && !pt.warnedAngry) {
           pt.warnedAngry = true;
-          spawnBubble('再不上菜我可要走了！', tbl.x, tbl.y - 0.075, 'angry');
+          spawnBubble('這店怎麼回事！快點！', tbl.x, tbl.y - 0.08, 'angry');
         }
         if (pt.patience <= 0) {
           disappointPatron(tbl, tbl.status === 'no_stock' ? 'no_stock' : 'timeout');
@@ -568,25 +790,42 @@
             disappointPatron(tbl, 'no_stock');
           }
         }
-      } else if (tbl.status === 'waiting_food' && !tbl.foodReady) {
+      } else if (tbl.status === 'waiting_food') {
         const cookRate = 0.85 + avgChef * 0.014;
-        tbl.cookTimer = Math.max(0, tbl.cookTimer - simDt * cookRate);
-        if (tbl.cookTimer <= 0) {
-          tbl.foodReady = true;
+        let changed = false;
+        tbl.orders.forEach(function (ord) {
+          if (ord.status === 'cooking') {
+            ord.cookTimer = Math.max(0, ord.cookTimer - simDt * cookRate);
+            if (ord.cookTimer <= 0) {
+              ord.status = 'ready';
+              ord.readyAge = 0;
+              changed = true;
+            }
+          } else if (ord.status === 'ready') {
+            ord.readyAge = (ord.readyAge || 0) + simDt;
+          } else if ((ord.status === 'picking' || ord.status === 'delivering') && (!ord.waiterId || !getWaiterById(ord.waiterId))) {
+            ord.status = 'ready';
+            ord.waiterId = null;
+            changed = true;
+          }
+        });
+        syncTableSummary(tbl);
+        if (changed) {
           if (selectedTableId === tbl.id) renderOrderSlip();
+          if (typeof onHudUpdateCb === 'function') onHudUpdateCb();
         }
       } else if (tbl.status === 'eating') {
         tbl.eatTimer = Math.max(0, tbl.eatTimer - simDt);
         if (!tbl.praised && tbl.eatTimer <= tbl.eatDuration * 0.55) {
           tbl.praised = true;
           const praiseLines = ['真美味！', '手藝絕了！', '好茶好菜！'];
-          spawnBubble(praiseLines[Math.floor(Math.random() * praiseLines.length)], tbl.x, tbl.y - 0.075, '');
+          spawnBubble(praiseLines[Math.floor(Math.random() * praiseLines.length)], tbl.x, tbl.y - 0.08, '');
         }
         if (tbl.eatTimer <= 0) {
           tbl.status = 'paying';
           tbl.payWaitTimer = 0;
           tbl.assignedWaiterId = null;
-          spawnBubble('結帳！', tbl.x, tbl.y - 0.075, '');
+          spawnBubble('結帳！', tbl.x, tbl.y - 0.08, '');
           if (selectedTableId === tbl.id) renderOrderSlip();
         }
       } else if (tbl.status === 'paying') {
@@ -600,71 +839,95 @@
     });
   }
 
-  function sortByUrgency(list) {
-    return list.slice().sort(function (a, b) {
-      const pa = a.patron ? a.patron.patience : 999;
-      const pb = b.patron ? b.patron.patience : 999;
-      return pa - pb;
-    });
-  }
-
   function findNextTaskForWaiter(w) {
     const active = getActiveTables();
     const role = w.waiterRole || 'serve';
-    const readyFoods = sortByUrgency(active.filter(function (t) {
-      return t.status === 'waiting_food' && t.foodReady && !t.assignedWaiterId;
-    }));
-    const waitingOrders = sortByUrgency(active.filter(function (t) {
+
+    // Hybrid ready foods: manualBoost OR impatient (<45%) OR waited >= AUTO_SERVE_DELAY
+    const readyCandidates = [];
+    active.forEach(function (t) {
+      if (t.status !== 'waiting_food') return;
+      const pRatio = t.patron && t.patron.maxPatience > 0 ? t.patron.patience / t.patron.maxPatience : 1;
+      t.orders.forEach(function (ord) {
+        if (ord.status !== 'ready') return;
+        const eligible = ord.manualBoost || pRatio < 0.45 || (ord.readyAge || 0) >= AUTO_SERVE_DELAY;
+        if (eligible) {
+          readyCandidates.push({ table: t, order: ord, pRatio: pRatio });
+        }
+      });
+    });
+    readyCandidates.sort(function (a, b) {
+      if (a.order.manualBoost !== b.order.manualBoost) return a.order.manualBoost ? -1 : 1;
+      return a.pRatio - b.pRatio;
+    });
+
+    const waitingOrders = active.filter(function (t) {
       return t.status === 'seated_waiting_order' && !t.assignedWaiterId;
-    }));
+    }).sort(function (a, b) {
+      return (a.patron ? a.patron.patience : 999) - (b.patron ? b.patron.patience : 999);
+    });
+
     const payingTables = active.filter(function (t) {
       return t.status === 'paying' && !t.assignedWaiterId;
     });
 
-    function assign(tbl, type) {
+    function assignTable(tbl, type) {
       tbl.assignedWaiterId = w.id;
-      return { type: type, tableId: tbl.id };
+      return { type: type, tableId: tbl.id, orderUid: null, manualBoost: false };
+    }
+
+    function assignOrder(cand) {
+      cand.order.status = 'picking';
+      cand.order.waiterId = w.id;
+      return { type: 'pickup_food', tableId: cand.table.id, orderUid: cand.order.uid, manualBoost: Boolean(cand.order.manualBoost) };
     }
 
     if (role === 'cashier') {
-      if (payingTables.length) return assign(payingTables[0], 'collect_bill');
-      if (readyFoods.length) return assign(readyFoods[0], 'pickup_food');
-      if (waitingOrders.length) return assign(waitingOrders[0], 'take_order');
+      if (payingTables.length) return assignTable(payingTables[0], 'collect_bill');
+      if (readyCandidates.length) return assignOrder(readyCandidates[0]);
+      if (waitingOrders.length) return assignTable(waitingOrders[0], 'take_order');
       return null;
     }
 
     if (role === 'greet' || role === 'tea') {
-      const urgentFood = readyFoods.find(function (t) {
-        return t.patron && t.patron.maxPatience > 0 && (t.patron.patience / t.patron.maxPatience) < 0.45;
-      });
-      if (urgentFood) return assign(urgentFood, 'pickup_food');
-      if (waitingOrders.length) return assign(waitingOrders[0], 'take_order');
-      if (readyFoods.length) return assign(readyFoods[0], 'pickup_food');
-      if (payingTables.length) return assign(payingTables[0], 'collect_bill');
+      const urgent = readyCandidates.find(function (c) { return c.order.manualBoost || c.pRatio < 0.45; });
+      if (urgent) return assignOrder(urgent);
+      if (waitingOrders.length) return assignTable(waitingOrders[0], 'take_order');
+      if (readyCandidates.length) return assignOrder(readyCandidates[0]);
+      if (payingTables.length) return assignTable(payingTables[0], 'collect_bill');
       return null;
     }
 
-    // Default ('serve'): deliver ready food -> take order -> collect bill
-    if (readyFoods.length) return assign(readyFoods[0], 'pickup_food');
-    if (waitingOrders.length) return assign(waitingOrders[0], 'take_order');
-    if (payingTables.length) return assign(payingTables[0], 'collect_bill');
+    if (readyCandidates.length) return assignOrder(readyCandidates[0]);
+    if (waitingOrders.length) return assignTable(waitingOrders[0], 'take_order');
+    if (payingTables.length) return assignTable(payingTables[0], 'collect_bill');
     return null;
   }
 
   function clearWaiterTask(w) {
-    if (w.task && w.task.tableId) {
-      const tbl = getTableById(w.task.tableId);
-      if (tbl && tbl.assignedWaiterId === w.id) tbl.assignedWaiterId = null;
+    if (w.task) {
+      if (w.task.orderUid) {
+        const found = findOrderByUid(w.task.orderUid);
+        if (found && (found.order.status === 'picking' || found.order.status === 'delivering') && found.order.waiterId === w.id) {
+          found.order.status = 'ready';
+          found.order.waiterId = null;
+          syncTableSummary(found.table);
+        }
+      }
+      if (w.task.tableId) {
+        const tbl = getTableById(w.task.tableId);
+        if (tbl && tbl.assignedWaiterId === w.id) tbl.assignedWaiterId = null;
+      }
     }
     w.task = null;
     w.carryingDish = null;
   }
 
   function getTableServicePos(tbl) {
-    const side = (tbl.patron && tbl.patron.x > tbl.x) ? -0.046 : 0.046;
+    const side = (tbl.patron && tbl.patron.x > tbl.x) ? -0.048 : 0.048;
     return {
-      x: Math.max(0.22, Math.min(0.84, tbl.x + side)),
-      y: Math.min(0.88, tbl.y + 0.056)
+      x: clamp(tbl.x + side, 0.22, 0.84),
+      y: clamp(tbl.y + 0.048, 0.30, 0.89)
     };
   }
 
@@ -676,7 +939,7 @@
 
     waiters.forEach(function (w) {
       const fatigueMult = typeof getStaffStaminaFactor === 'function' ? getStaffStaminaFactor(w.ref) : 1;
-      const moveSpeed = (0.13 + (w.spd || 28) * 0.0022) * fatigueMult;
+      const moveSpeed = (0.14 + (w.spd || 28) * 0.0022) * fatigueMult;
 
       if (!w.task) {
         const nextTask = findNextTaskForWaiter(w);
@@ -694,44 +957,65 @@
         }
 
         if (w.task.type === 'pickup_food') {
-          if (tbl.status !== 'waiting_food' || !tbl.foodReady || !tbl.dish) {
+          const fo = w.task.orderUid ? findOrderByUid(w.task.orderUid) : null;
+          if (!fo || tbl.status !== 'waiting_food' || (fo.order.status !== 'picking' && fo.order.status !== 'ready')) {
             clearWaiterTask(w);
             return;
           }
+          const ord = fo.order;
           w.tx = KITCHEN_PASS.x;
           w.ty = KITCHEN_PASS.y;
           w.moving = true;
           w.bobPhase += simDt * 12;
-          const pickDelivMult = typeof getKitchenDeliverySpeedMult === 'function' ? getKitchenDeliverySpeedMult(tbl.dish) : 1;
-          if (moveToward(w, w.tx, w.ty, moveSpeed * pickDelivMult * serveMult, simDt)) {
-            w.carryingDish = tbl.dish;
+          const boost = (w.task.manualBoost || ord.manualBoost) ? MANUAL_SPEED_BONUS : 1;
+          const pickDelivMult = typeof getKitchenDeliverySpeedMult === 'function' ? getKitchenDeliverySpeedMult(ord.dish) : 1;
+          if (moveToward(w, w.tx, w.ty, moveSpeed * pickDelivMult * serveMult * boost, simDt)) {
+            w.carryingDish = ord.dish;
+            ord.status = 'delivering';
             w.task.type = 'deliver_food';
+            syncTableSummary(tbl);
             if (selectedTableId === tbl.id) renderOrderSlip();
+            if (typeof onHudUpdateCb === 'function') onHudUpdateCb();
           }
         } else if (w.task.type === 'deliver_food') {
-          if (tbl.status !== 'waiting_food') {
+          const fo = w.task.orderUid ? findOrderByUid(w.task.orderUid) : null;
+          if (!fo || tbl.status !== 'waiting_food') {
             clearWaiterTask(w);
             return;
           }
+          const ord = fo.order;
           const svcPos = getTableServicePos(tbl);
           w.tx = svcPos.x;
           w.ty = svcPos.y;
           w.moving = true;
           w.bobPhase += simDt * 12;
-          const dropDelivMult = typeof getKitchenDeliverySpeedMult === 'function' ? getKitchenDeliverySpeedMult(tbl.dish) : 1;
-          if (moveToward(w, w.tx, w.ty, moveSpeed * dropDelivMult * serveMult, simDt)) {
-            const dishName = (w.carryingDish && w.carryingDish.name) || (tbl.dish && tbl.dish.name) || '招牌菜';
-            tbl.status = 'eating';
-            tbl.eatDuration = 6.5 + Math.random() * 2.5;
-            tbl.eatTimer = tbl.eatDuration;
-            tbl.praised = false;
-            tbl.foodReady = false;
-            tbl.assignedWaiterId = null;
-            tbl.takenByWaiterName = w.name;
-            spawnBubble(Math.random() < 0.5 ? dishName + ' 來囉！' : '上菜真快！', tbl.x, tbl.y - 0.075, 'order');
+          const boost = (w.task.manualBoost || ord.manualBoost) ? MANUAL_SPEED_BONUS : 1;
+          const dropDelivMult = typeof getKitchenDeliverySpeedMult === 'function' ? getKitchenDeliverySpeedMult(ord.dish) : 1;
+          if (moveToward(w, w.tx, w.ty, moveSpeed * dropDelivMult * serveMult * boost, simDt)) {
+            const dishName = ord.dish.name || '招牌菜';
+            ord.status = 'served';
+            ord.waiterId = null;
+            if (ord.manualBoost) {
+              tbl.manualBonusTotal = (tbl.manualBonusTotal || 0) + MANUAL_TIP_BONUS;
+            }
             w.task = null;
             w.carryingDish = null;
+            tbl.takenByWaiterName = w.name;
+
+            const allServed = tbl.orders.every(function (o) { return o.status === 'served'; });
+            if (allServed) {
+              tbl.status = 'eating';
+              tbl.eatDuration = 6.2 + Math.random() * 2.5;
+              tbl.eatTimer = tbl.eatDuration;
+              tbl.praised = false;
+              tbl.assignedWaiterId = null;
+              spawnBubble(ord.manualBoost ? ('急送「' + dishName + '」上齊囉！') : (dishName + ' 來囉！'), tbl.x, tbl.y - 0.08, 'order');
+            } else {
+              spawnBubble(dishName + ' 先行奉上！', tbl.x, tbl.y - 0.08, 'order');
+            }
+            syncTableSummary(tbl);
             if (selectedTableId === tbl.id) renderOrderSlip();
+            if (typeof onHudUpdateCb === 'function') onHudUpdateCb();
           }
         } else if (w.task.type === 'take_order') {
           if (tbl.status !== 'seated_waiting_order') {
@@ -763,7 +1047,6 @@
           }
         }
       } else {
-        // Idle patrol
         if (w.idlePause > 0) {
           w.idlePause -= simDt;
           w.moving = false;
@@ -782,7 +1065,7 @@
       }
     });
 
-    // Gentle pairwise separation so waiters do not stack directly on top of each other
+    // Pairwise separation
     const minDx = 0.036;
     const minDy = 0.042;
     const push = simDt * 0.14;
@@ -795,10 +1078,10 @@
         if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
           const sx = dx === 0 ? (i % 2 === 0 ? -1 : 1) : Math.sign(dx);
           const sy = dy === 0 ? 1 : Math.sign(dy);
-          a.x = Math.max(0.22, Math.min(0.84, a.x - sx * push));
-          b.x = Math.max(0.22, Math.min(0.84, b.x + sx * push));
-          a.y = Math.max(0.34, Math.min(0.89, a.y - sy * push * 0.6));
-          b.y = Math.max(0.34, Math.min(0.89, b.y + sy * push * 0.6));
+          a.x = clamp(a.x - sx * push, 0.22, 0.84);
+          b.x = clamp(b.x + sx * push, 0.22, 0.84);
+          a.y = clamp(a.y - sy * push * 0.6, 0.30, 0.89);
+          b.y = clamp(b.y + sy * push * 0.6, 0.30, 0.89);
         }
       }
     }
@@ -824,7 +1107,9 @@
     updateBubbles(simDt);
 
     if (typeof tickStaffStamina === 'function') {
-      const cookingCount = getActiveTables().filter(function (t) { return t.status === 'waiting_food' && !t.foodReady; }).length;
+      const cookingCount = getActiveTables().reduce(function (sum, t) {
+        return sum + t.orders.filter(function (o) { return o.status === 'cooking'; }).length;
+      }, 0);
       const busyIds = waiters.filter(function (w) { return Boolean(w.task); }).map(function (w) { return w.id; });
       tickStaffStamina(simDt, cookingCount, busyIds);
     }
@@ -851,6 +1136,12 @@
       if (typeof onHudUpdateCb === 'function') onHudUpdateCb();
     }
 
+    dockSyncTimer += simDt;
+    if (dockSyncTimer >= 0.45 && typeof onHudUpdateCb === 'function') {
+      dockSyncTimer = 0;
+      if (getReadyQueue().length > 0) onHudUpdateCb();
+    }
+
     if (selectedTableId !== null) {
       slipRefreshTimer += simDt;
       if (slipRefreshTimer >= 0.25) {
@@ -860,129 +1151,198 @@
     }
   }
 
-  // ── Canvas Rendering ──
-  function drawArchitecture() {
-    const wallBottom = ch * 0.30;
+  // ── Isometric Architecture Rendering ──
+  function drawCornerWallPanel(x1, y1, x2, y2, wallH, isLeft) {
+    // Wall face polygon going upward from floor edge
+    const g = ctx.createLinearGradient(x1, y1 - wallH, x2, y2);
+    if (isLeft) {
+      g.addColorStop(0, '#3a1d11');
+      g.addColorStop(0.55, '#5b2e1b');
+      g.addColorStop(1, '#3d1f12');
+    } else {
+      g.addColorStop(0, '#4f2716');
+      g.addColorStop(0.55, '#3b1c10');
+      g.addColorStop(1, '#2a130b');
+    }
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.lineTo(x2, y2 - wallH);
+    ctx.lineTo(x1, y1 - wallH);
+    ctx.closePath();
+    ctx.fill();
 
-    // Upper lacquer wall
-    const wallGrad = ctx.createLinearGradient(0, 0, 0, wallBottom);
-    wallGrad.addColorStop(0, '#2a160d');
-    wallGrad.addColorStop(0.55, '#4c2b1b');
-    wallGrad.addColorStop(1, '#3B2318');
-    ctx.fillStyle = wallGrad;
-    ctx.fillRect(0, 0, cw, wallBottom);
+    // Baseboard trim
+    ctx.strokeStyle = '#d9a74a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
 
-    // Carved warm lattice windows (窗花)
-    const winPositions = [0.16, 0.34, 0.66, 0.84];
-    const winW = Math.min(82, cw * 0.085);
-    const winH = wallBottom * 0.44;
-    const winY = wallBottom * 0.16;
-    winPositions.forEach(function (rx) {
-      const wx = rx * cw - winW / 2;
-      const glow = ctx.createRadialGradient(
-        rx * cw, winY + winH / 2, 4,
-        rx * cw, winY + winH / 2, winW * 0.9
-      );
-      glow.addColorStop(0, '#fde6a6');
-      glow.addColorStop(1, '#b87634');
-      ctx.fillStyle = glow;
-      ctx.fillRect(wx, winY, winW, winH);
+    // 2nd floor mezzanine beam
+    const railOff = wallH * 0.48;
+    ctx.strokeStyle = '#25120a';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1 - railOff);
+    ctx.lineTo(x2, y2 - railOff);
+    ctx.stroke();
 
-      ctx.strokeStyle = '#3B2318';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(wx, winY, winW, winH);
-      ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#c8923a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1 - railOff - 10);
+    ctx.lineTo(x2, y2 - railOff - 10);
+    ctx.moveTo(x1, y1 - railOff + 3);
+    ctx.lineTo(x2, y2 - railOff + 3);
+    ctx.stroke();
+
+    // Balusters along mezzanine railing
+    ctx.strokeStyle = '#6f3b21';
+    ctx.lineWidth = 2;
+    const balCount = 16;
+    for (let i = 1; i < balCount; i++) {
+      const t = i / balCount;
+      const bx = lerp(x1, x2, t);
+      const by = lerp(y1, y2, t);
       ctx.beginPath();
-      ctx.moveTo(wx + winW / 2, winY);
-      ctx.lineTo(wx + winW / 2, winY + winH);
-      ctx.moveTo(wx, winY + winH / 2);
-      ctx.lineTo(wx + winW, winY + winH / 2);
+      ctx.moveTo(bx, by - railOff + 2);
+      ctx.lineTo(bx, by - railOff - 10);
+      ctx.stroke();
+    }
+
+    // Diagonal lattice windows (upper + lower stories)
+    [0.24, 0.50, 0.76].forEach(function (t, idx) {
+      const wx = lerp(x1, x2, t);
+      const wy = lerp(y1, y2, t);
+      const wSpan = 0.068;
+      const xa = lerp(x1, x2, t - wSpan);
+      const ya = lerp(y1, y2, t - wSpan);
+      const xb = lerp(x1, x2, t + wSpan);
+      const yb = lerp(y1, y2, t + wSpan);
+      const wh = wallH * 0.28;
+      const botOff = wallH * 0.62;
+      ctx.fillStyle = idx === 1 ? '#ffe49e' : '#efc070';
+      ctx.beginPath();
+      ctx.moveTo(xa, ya - botOff);
+      ctx.lineTo(xb, yb - botOff);
+      ctx.lineTo(xb, yb - botOff - wh);
+      ctx.lineTo(xa, ya - botOff - wh);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#3b1e12';
+      ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Inner diamond lattice
+      // Cross lattice bars
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(wx + winW / 2, winY + 4);
-      ctx.lineTo(wx + winW - 4, winY + winH / 2);
-      ctx.lineTo(wx + winW / 2, winY + winH - 4);
-      ctx.lineTo(wx + 4, winY + winH / 2);
+      ctx.moveTo(wx, wy - botOff);
+      ctx.lineTo(wx, wy - botOff - wh);
+      ctx.moveTo(xa, ya - botOff - wh * 0.5);
+      ctx.lineTo(xb, yb - botOff - wh * 0.5);
+      ctx.stroke();
+
+      // Festive indigo-crimson bunting drape beneath mezzanine
+      const drapeCol = idx % 2 === 0 ? '#273a6b' : '#8d2228';
+      ctx.fillStyle = drapeCol;
+      ctx.beginPath();
+      ctx.moveTo(xa, ya - railOff + 4);
+      ctx.lineTo(xb, yb - railOff + 4);
+      ctx.lineTo(xb, yb - railOff + 22);
+      ctx.lineTo(wx, wy - railOff + 14);
+      ctx.lineTo(xa, ya - railOff + 22);
       ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(240, 202, 114, 0.75)';
+      ctx.lineWidth = 1;
       ctx.stroke();
     });
 
-    // Centered antique-gold signboard (gilded Imperial Dragon Plaque when Yamen cow bounty claimed)
-    const hasImperialPlaque = Boolean(state.wantedBoard && state.wantedBoard.imperialPlaque);
-    const signW = Math.min(200, cw * 0.24);
-    const signH = Math.min(44, wallBottom * 0.30);
-    const signX = cw * 0.5 - signW / 2;
-    const signY = wallBottom * 0.14;
-    if (hasImperialPlaque) {
-      const plaqueGlow = ctx.createRadialGradient(cw * 0.5, signY + signH / 2, 10, cw * 0.5, signY + signH / 2, signW * 0.72);
-      plaqueGlow.addColorStop(0, 'rgba(255, 232, 140, 0.42)');
-      plaqueGlow.addColorStop(1, 'rgba(217, 167, 74, 0)');
-      ctx.fillStyle = plaqueGlow;
-      ctx.fillRect(signX - 36, signY - 18, signW + 72, signH + 36);
-    }
-    ctx.fillStyle = hasImperialPlaque ? '#3d1510' : '#2a160d';
-    ctx.strokeStyle = hasImperialPlaque ? '#fff4b8' : '#D9A74A';
-    ctx.lineWidth = hasImperialPlaque ? 3.5 : 3;
-    ctx.fillRect(signX, signY, signW, signH);
-    ctx.strokeRect(signX, signY, signW, signH);
-    ctx.strokeStyle = hasImperialPlaque ? '#f4c85b' : 'rgba(240, 202, 114, 0.45)';
-    ctx.lineWidth = hasImperialPlaque ? 1.5 : 1;
-    ctx.strokeRect(signX + 4, signY + 4, signW - 8, signH - 8);
-    ctx.fillStyle = hasImperialPlaque ? '#fff8d6' : '#F0CA72';
-    ctx.font = '900 ' + Math.max(14, Math.floor(signH * 0.52)) + 'px "Noto Serif TC", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(hasImperialPlaque ? '★ ' + state.restaurantName + ' ★' : state.restaurantName, cw * 0.5, signY + signH / 2 + 1);
-    ctx.textBaseline = 'alphabetic';
+    // Timber pillars
+    [0.0, 0.35, 0.68, 1.0].forEach(function (t) {
+      const px = lerp(x1, x2, t);
+      const py = lerp(y1, y2, t);
+      ctx.fillStyle = '#472113';
+      ctx.fillRect(px - 5, py - wallH, 10, wallH + 2);
+      ctx.fillStyle = '#d9a74a';
+      ctx.fillRect(px - 6, py - 4, 12, 4);
+    });
+  }
 
-    // Courtyard isometric stone floor
-    const floorGrad = ctx.createLinearGradient(0, wallBottom, 0, ch);
-    floorGrad.addColorStop(0, '#cfc2ad');
-    floorGrad.addColorStop(0.55, '#C8BBA6');
-    floorGrad.addColorStop(1, '#ae9c80');
+  function drawArchitecture() {
+    const ax = ISO.apex.x * cw;
+    const ay = ISO.apex.y * ch;
+    const lx = ISO.left.x * cw;
+    const ly = ISO.left.y * ch;
+    const bx = ISO.bottom.x * cw;
+    const by = ISO.bottom.y * ch;
+    const rx = ISO.right.x * cw;
+    const ry = ISO.right.y * ch;
+    const wallH = Math.max(82, ch * 0.25);
+
+    // Rich dark lacquer exterior surround
+    const bgGrad = ctx.createRadialGradient(cw * 0.5, ch * 0.5, cw * 0.15, cw * 0.5, ch * 0.5, cw * 0.72);
+    bgGrad.addColorStop(0, '#361d12');
+    bgGrad.addColorStop(1, '#1a0c07');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, cw, ch);
+
+    // Upper V-shaped 2-story timber balcony walls
+    drawCornerWallPanel(lx, ly, ax, ay, wallH, true);
+    drawCornerWallPanel(ax, ay, rx, ry, wallH, false);
+
+    // Beveled diamond courtyard stone slab
+    ctx.save();
+    ctx.fillStyle = '#5c3c28';
+    ctx.beginPath();
+    ctx.moveTo(lx, ly);
+    ctx.lineTo(bx, by + 10);
+    ctx.lineTo(rx, ry);
+    ctx.lineTo(bx, by);
+    ctx.closePath();
+    ctx.fill();
+
+    // Main stone floor polygon
+    const floorGrad = ctx.createLinearGradient(0, ay, 0, by);
+    floorGrad.addColorStop(0, '#dfd4c2');
+    floorGrad.addColorStop(0.5, '#cfc3ae');
+    floorGrad.addColorStop(1, '#b8a890');
     ctx.fillStyle = floorGrad;
-    ctx.fillRect(0, wallBottom, cw, ch - wallBottom);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(rx, ry);
+    ctx.lineTo(bx, by);
+    ctx.lineTo(lx, ly);
+    ctx.closePath();
+    ctx.fill();
 
-    // Alternating isometric diamond flagstones
-    const tileW = 76;
-    const tileH = 38;
-    const rows = Math.ceil((ch - wallBottom) / (tileH / 2)) + 2;
-    const cols = Math.ceil(cw / tileW) + 2;
-
+    // Clip to diamond for clean alternating isometric flagstones
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, wallBottom, cw, ch - wallBottom);
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(rx, ry);
+    ctx.lineTo(bx, by);
+    ctx.lineTo(lx, ly);
+    ctx.closePath();
     ctx.clip();
 
-    const tileImg = (window.TeahouseAssets && typeof window.TeahouseAssets.getLoadedImage === 'function')
-      ? window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getSceneArt('courtyard_tile'))
-      : null;
-    if (tileImg) {
-      if (!drawArchitecture._floorPat || drawArchitecture._floorPatCtx !== ctx) {
-        drawArchitecture._floorPat = ctx.createPattern(tileImg, 'repeat');
-        drawArchitecture._floorPatCtx = ctx;
-      }
-      if (drawArchitecture._floorPat) {
-        ctx.save();
-        ctx.globalAlpha = 0.28;
-        ctx.fillStyle = drawArchitecture._floorPat;
-        ctx.fillRect(0, wallBottom, cw, ch - wallBottom);
-        ctx.restore();
-      }
-    }
-
+    const tileW = 64;
+    const tileH = 32;
+    const rows = Math.ceil((by - ay) / (tileH / 2)) + 2;
+    const cols = Math.ceil(cw / tileW) + 2;
     for (let r = 0; r < rows; r++) {
-      const cy = wallBottom + r * (tileH / 2);
+      const cy = ay + r * (tileH / 2);
       const offsetX = (r % 2 === 0) ? 0 : tileW / 2;
       for (let c = -1; c < cols; c++) {
         const cx = c * tileW + offsetX;
         const shade = (r + c) % 3 === 0
-          ? 'rgba(255, 248, 232, 0.16)'
+          ? 'rgba(255, 250, 238, 0.24)'
           : (r + c) % 2 === 0
-            ? 'rgba(92, 52, 34, 0.055)'
-            : 'rgba(139, 114, 88, 0.08)';
+            ? 'rgba(92, 60, 38, 0.055)'
+            : 'rgba(139, 114, 88, 0.09)';
         ctx.fillStyle = shade;
         ctx.beginPath();
         ctx.moveTo(cx, cy - tileH / 2);
@@ -991,393 +1351,437 @@
         ctx.lineTo(cx - tileW / 2, cy);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = 'rgba(59, 35, 24, 0.11)';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(59, 35, 24, 0.10)';
+        ctx.lineWidth = 0.85;
         ctx.stroke();
       }
     }
 
-    // Wall cast shadow onto courtyard floor
-    const wallShadow = ctx.createLinearGradient(0, wallBottom, 0, wallBottom + 24);
-    wallShadow.addColorStop(0, 'rgba(30, 15, 8, 0.34)');
-    wallShadow.addColorStop(1, 'rgba(30, 15, 8, 0)');
-    ctx.fillStyle = wallShadow;
-    ctx.fillRect(0, wallBottom, cw, 24);
-    ctx.restore();
-
-    // Owned decoration: ink-wash folding screen (gold-rimmed when permanently upgraded via Yamen bounty)
-    if (hasDecor('screen')) {
-      const screenUp = isDecorUpgraded('screen');
-      const sx = cw * 0.23;
-      const sy = wallBottom + 2;
-      const pw = 22;
-      const ph = 38;
-      for (let i = 0; i < 3; i++) {
-        const px = sx + i * (pw + 1);
-        ctx.fillStyle = screenUp ? '#fff8e1' : '#F6EBD4';
-        ctx.fillRect(px, sy - ph + 16, pw, ph);
-        ctx.strokeStyle = screenUp ? '#F0CA72' : '#5C3422';
-        ctx.lineWidth = screenUp ? 2.5 : 2;
-        ctx.strokeRect(px, sy - ph + 16, pw, ph);
-        ctx.fillStyle = screenUp ? 'rgba(217, 167, 74, 0.58)' : 'rgba(46, 111, 94, 0.45)';
-        ctx.beginPath();
-        ctx.arc(px + pw / 2, sy - 6 + (i % 2) * 4, 6, Math.PI, 0);
-        ctx.fill();
-      }
-    }
-
-    // Owned decoration: guzheng alcove stand (rosewood & gold when upgraded via Yamen bounty)
-    if (hasDecor('guzheng')) {
-      const gzUp = isDecorUpgraded('guzheng');
-      const gx = cw * 0.72;
-      const gy = wallBottom + 18;
-      ctx.fillStyle = gzUp ? '#4a1525' : '#5C3422';
-      ctx.strokeStyle = gzUp ? '#fff4b8' : '#D9A74A';
-      ctx.lineWidth = gzUp ? 2.2 : 1.5;
-      ctx.beginPath();
-      ctx.roundRect(gx - 28, gy - 8, 56, 14, 4);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = gzUp ? '#fff4b8' : 'rgba(240, 202, 114, 0.8)';
-      ctx.lineWidth = 1;
-      for (let i = 0; i < 4; i++) {
-        ctx.beginPath();
-        ctx.moveTo(gx - 22, gy - 4 + i * 2.5);
-        ctx.lineTo(gx + 22, gy - 4 + i * 2.5);
-        ctx.stroke();
-      }
-    }
-
-    // Wooden mezzanine balcony & railing
-    const railTop = wallBottom - 26;
-    const railBottom = wallBottom;
-    ctx.fillStyle = '#3B2318';
-    ctx.fillRect(0, railBottom - 8, cw, 10);
-
-    // Balusters
-    ctx.fillStyle = '#5C3422';
-    for (let x = 14; x < cw; x += 26) {
-      ctx.fillRect(x, railTop + 4, 5, railBottom - railTop - 10);
-    }
-
-    // Gold-rimmed mezzanine handrail
-    ctx.fillStyle = '#6e3d26';
-    ctx.fillRect(0, railTop, cw, 6);
-    ctx.strokeStyle = '#D9A74A';
-    ctx.lineWidth = 1.5;
+    // Soft cast shadows from upper V-walls onto stone floor
+    ctx.strokeStyle = 'rgba(30, 14, 7, 0.26)';
+    ctx.lineWidth = 18;
     ctx.beginPath();
-    ctx.moveTo(0, railTop);
-    ctx.lineTo(cw, railTop);
-    ctx.moveTo(0, railBottom + 2);
-    ctx.lineTo(cw, railBottom + 2);
+    ctx.moveTo(lx, ly);
+    ctx.lineTo(ax, ay);
+    ctx.lineTo(rx, ry);
     ctx.stroke();
 
-    // Vertical structural pillars
-    [0.03, 0.25, 0.75, 0.97].forEach(function (rx) {
-      const px = rx * cw;
-      ctx.fillStyle = '#4f281a';
-      ctx.fillRect(px - 7, 0, 14, wallBottom + 6);
-      ctx.fillStyle = '#D9A74A';
-      ctx.fillRect(px - 8, wallBottom - 2, 16, 6);
-    });
-
-    // Entrance threshold mat (bottom center)
-    const matX = ENTRANCE.x * cw;
-    const matY = ch - 12;
-    ctx.fillStyle = '#5C3422';
-    ctx.strokeStyle = '#D9A74A';
+    // Bottom-left indigo ornate carpet for Cashier Counter (帳房)
+    ctx.fillStyle = '#253564';
+    ctx.strokeStyle = '#d9a74a';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(matX - 58, matY - 14, 116, 22, 4);
+    ctx.moveTo(cw * 0.13, ch * 0.62);
+    ctx.lineTo(cw * 0.28, ch * 0.50);
+    ctx.lineTo(cw * 0.36, ch * 0.58);
+    ctx.lineTo(cw * 0.21, ch * 0.70);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#F6EBD4';
-    ctx.font = 'bold 11px "Noto Serif TC", sans-serif';
+    ctx.strokeStyle = 'rgba(240, 202, 114, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cw * 0.20, ch * 0.59, 1, 1);
+
+    // Bottom-right crimson-jade welcome carpet at Entrance (迎賓正門)
+    const ex = ENTRANCE.x * cw;
+    const ey = ENTRANCE.y * ch;
+    ctx.fillStyle = '#7c2020';
+    ctx.strokeStyle = '#e5be68';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ex - 42, ey - 8);
+    ctx.lineTo(ex + 6, ey - 42);
+    ctx.lineTo(ex + 42, ey - 10);
+    ctx.lineTo(ex - 6, ey + 24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Outer courtyard bevel outline
+    ctx.strokeStyle = '#8b5e34';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(rx, ry);
+    ctx.lineTo(bx, by);
+    ctx.lineTo(lx, ly);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+
+    // Centered antique-gold signboard mounted over the apex corner
+    const hasImperialPlaque = Boolean(state.wantedBoard && state.wantedBoard.imperialPlaque);
+    const signW = Math.min(188, cw * 0.22);
+    const signH = 38;
+    const signX = ax - signW / 2;
+    const signY = Math.max(8, ay - wallH * 0.62);
+    if (hasImperialPlaque) {
+      const plaqueGlow = ctx.createRadialGradient(ax, signY + signH / 2, 10, ax, signY + signH / 2, signW * 0.72);
+      plaqueGlow.addColorStop(0, 'rgba(255, 232, 140, 0.48)');
+      plaqueGlow.addColorStop(1, 'rgba(217, 167, 74, 0)');
+      ctx.fillStyle = plaqueGlow;
+      ctx.fillRect(signX - 30, signY - 16, signW + 60, signH + 32);
+    }
+    ctx.fillStyle = hasImperialPlaque ? '#3d1510' : '#26120a';
+    ctx.strokeStyle = hasImperialPlaque ? '#fff4b8' : '#d9a74a';
+    ctx.lineWidth = hasImperialPlaque ? 3 : 2.5;
+    ctx.beginPath();
+    ctx.roundRect(signX, signY, signW, signH, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = hasImperialPlaque ? '#fff8d6' : '#f0ca72';
+    ctx.font = '900 17px "Noto Serif TC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('迎賓正門', matX, matY + 1);
+    ctx.textBaseline = 'middle';
+    ctx.fillText(hasImperialPlaque ? '★ ' + state.restaurantName + ' ★' : state.restaurantName, ax, signY + signH / 2 + 1);
+    ctx.textBaseline = 'alphabetic';
+
+    // Cashier Desk sprite & label (bottom-left perimeter)
+    const deskX = cw * 0.19;
+    const deskY = ch * 0.56;
+    const deskImg = (window.TeahouseAssets && typeof window.TeahouseAssets.getLoadedImage === 'function')
+      ? window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getFurnitureArt('cashier_desk'))
+      : null;
+    if (deskImg) {
+      ctx.drawImage(deskImg, deskX - 28, deskY - 26, 62, 52);
+    } else {
+      ctx.fillStyle = '#5c3422';
+      ctx.strokeStyle = '#d9a74a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(deskX - 24, deskY - 10, 48, 22, 4);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#26120a';
+    ctx.strokeStyle = '#d9a74a';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(deskX - 28, deskY + 20, 56, 16, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f0ca72';
+    ctx.font = 'bold 10px "Noto Serif TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('帳房櫃檯', deskX, deskY + 32);
+
+    // Entrance threshold sign (bottom-right)
+    ctx.fillStyle = '#26120a';
+    ctx.strokeStyle = '#e5be68';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(ex - 34, ey + 18, 68, 18, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f6ebd4';
+    ctx.font = 'bold 10px "Noto Serif TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('迎賓正門', ex, ey + 31);
+
+    // Subtle perimeter furniture sprites (non-overlapping)
+    if (window.TeahouseAssets && typeof window.TeahouseAssets.getLoadedImage === 'function') {
+      const getF = function (k) { return window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getFurnitureArt(k)); };
+      const cabImg = getF('tea_cabinet');
+      if (cabImg) ctx.drawImage(cabImg, cw * 0.40, ch * 0.16, 44, 44);
+      const cartImg = getF('serving_cart');
+      if (cartImg) ctx.drawImage(cartImg, cw * 0.25, ch * 0.42, 34, 34);
+      const chairImg = getF('armchair');
+      if (chairImg) ctx.drawImage(chairImg, cw * 0.80, ch * 0.44, 36, 36);
+      const bedImg = getF('rest_daybed');
+      if (bedImg) ctx.drawImage(bedImg, cw * 0.14, ch * 0.68, 52, 36);
+    }
+
+    // Owned decoration: ink-wash folding screen
+    if (hasDecor('screen')) {
+      const screenUp = isDecorUpgraded('screen');
+      const sx = cw * 0.34;
+      const sy = ch * 0.27;
+      for (let i = 0; i < 3; i++) {
+        const px = sx + i * 16;
+        const py = sy - i * 6;
+        ctx.fillStyle = screenUp ? '#fff8e1' : '#f6ebd4';
+        ctx.fillRect(px, py - 24, 15, 28);
+        ctx.strokeStyle = screenUp ? '#f0ca72' : '#5c3422';
+        ctx.lineWidth = screenUp ? 2 : 1.5;
+        ctx.strokeRect(px, py - 24, 15, 28);
+      }
+    }
+
+    // Owned decoration: guzheng alcove stand
+    if (hasDecor('guzheng')) {
+      const gzUp = isDecorUpgraded('guzheng');
+      const gx = cw * 0.67;
+      const gy = ch * 0.29;
+      ctx.fillStyle = gzUp ? '#4a1525' : '#5c3422';
+      ctx.strokeStyle = gzUp ? '#fff4b8' : '#d9a74a';
+      ctx.lineWidth = gzUp ? 2 : 1.5;
+      ctx.beginPath();
+      ctx.roundRect(gx - 24, gy - 7, 48, 12, 4);
+      ctx.fill();
+      ctx.stroke();
+    }
   }
 
   function drawStaircase() {
-    const xStart = cw * 0.82;
-    const xEnd = cw * 0.96;
-    const yTop = ch * 0.28;
-    const yBot = ch * 0.56;
-    const steps = 8;
+    const xStart = cw * 0.56;
+    const yTop = ch * 0.16;
+    const xEnd = cw * 0.69;
+    const yBot = ch * 0.29;
+    const steps = 7;
 
     ctx.save();
-    // Side shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
-    ctx.beginPath();
-    ctx.moveTo(xStart - 10, yBot + 6);
-    ctx.lineTo(xEnd + 6, yBot + 6);
-    ctx.lineTo(xEnd + 6, yTop + 16);
-    ctx.lineTo(xStart - 10, yTop + 16);
-    ctx.closePath();
-    ctx.fill();
-
     for (let i = 0; i < steps; i++) {
       const t = i / steps;
-      const sx = xStart + (xEnd - xStart) * t * 0.12;
-      const w = (xEnd - xStart) - t * 8;
-      const y = yTop + (yBot - yTop) * t;
-      const treadH = (yBot - yTop) / steps;
-
-      // Riser
-      ctx.fillStyle = '#3B2318';
-      ctx.fillRect(sx, y + treadH * 0.45, w, treadH * 0.58);
-      // Tread
-      ctx.fillStyle = i % 2 === 0 ? '#7A472E' : '#6b3d27';
-      ctx.fillRect(sx, y, w, treadH * 0.5);
-      ctx.strokeStyle = 'rgba(217, 167, 74, 0.35)';
+      const sx = lerp(xStart, xEnd, t);
+      const sy = lerp(yTop, yBot, t);
+      ctx.fillStyle = i % 2 === 0 ? '#7a472e' : '#653823';
+      ctx.strokeStyle = 'rgba(217, 167, 74, 0.42)';
       ctx.lineWidth = 1;
-      ctx.strokeRect(sx, y, w, treadH * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + 46, sy - 16);
+      ctx.lineTo(sx + 56, sy - 8);
+      ctx.lineTo(sx + 10, sy + 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#d9a74a';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(xStart, yTop - 10);
+    ctx.lineTo(xEnd + 10, yBot - 2);
+    ctx.stroke();
+
+    const stairImg = (window.TeahouseAssets && typeof window.TeahouseAssets.getLoadedImage === 'function')
+      ? window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getFurnitureArt('staircase'))
+      : null;
+    if (stairImg) {
+      ctx.drawImage(stairImg, xStart - 2, yTop - 18, 92, 68);
     }
 
-    // Sloped wooden handrails
-    ctx.strokeStyle = '#D9A74A';
-    ctx.lineWidth = 3;
+    ctx.fillStyle = '#26120a';
+    ctx.strokeStyle = '#d9a74a';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(xStart - 2, yTop - 16);
-    ctx.lineTo(xStart + 8, yBot - 16);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#4a2617';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(xStart - 2, yTop - 16);
-    ctx.lineTo(xStart - 2, yTop + 8);
-    ctx.moveTo(xStart + 8, yBot - 16);
-    ctx.lineTo(xStart + 8, yBot + 6);
-    ctx.stroke();
-
-    const labelCx = (xStart + xEnd) / 2;
-    ctx.fillStyle = '#2a160d';
-    ctx.strokeStyle = '#D9A74A';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(labelCx - 34, yBot + 6, 68, 18, 4);
+    ctx.roundRect(xEnd + 2, yBot + 6, 58, 16, 4);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#F0CA72';
-    ctx.font = 'bold 11px "Noto Serif TC", sans-serif';
+    ctx.fillStyle = '#f0ca72';
+    ctx.font = 'bold 10px "Noto Serif TC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('雅座樓梯', labelCx, yBot + 19);
+    ctx.fillText('雅座樓梯', xEnd + 31, yBot + 18);
     ctx.restore();
   }
 
   function drawLanterns() {
     const extraLantern = hasDecor('lantern');
     const lanternUp = isDecorUpgraded('lantern');
-    const railY = ch * 0.30;
-    const count = extraLantern ? 8 : 6;
-    for (let i = 1; i <= count; i++) {
-      const lx = (cw / (count + 1)) * i;
-      const sway = Math.sin(animTime * 1.9 + i * 1.1) * 3;
-      const ly = railY - 12;
+    const perSide = extraLantern ? 4 : 3;
+    const ax = ISO.apex.x * cw;
+    const ay = ISO.apex.y * ch;
+    const lx = ISO.left.x * cw;
+    const ly = ISO.left.y * ch;
+    const rx = ISO.right.x * cw;
+    const ry = ISO.right.y * ch;
+    const wallH = Math.max(82, ch * 0.25);
 
-      // Cord
-      ctx.strokeStyle = '#2a160d';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(lx, railY - 28);
-      ctx.lineTo(lx + sway * 0.4, ly - 12);
-      ctx.stroke();
-
-      // Warm radial glow
-      const glowRadius = lanternUp ? 58 : (extraLantern ? 50 : 38);
-      const glow = ctx.createRadialGradient(lx + sway, ly + 4, 2, lx + sway, ly + 4, glowRadius);
-      glow.addColorStop(0, lanternUp ? 'rgba(255, 232, 140, 0.72)' : 'rgba(255, 196, 92, 0.58)');
-      glow.addColorStop(0.5, lanternUp ? 'rgba(240, 180, 62, 0.28)' : 'rgba(220, 82, 42, 0.18)');
+    const drawOne = function (px, py, seed) {
+      const sway = Math.sin(animTime * 1.9 + seed) * 2.5;
+      const glowR = lanternUp ? 48 : (extraLantern ? 40 : 32);
+      const glow = ctx.createRadialGradient(px + sway, py + 4, 2, px + sway, py + 4, glowR);
+      glow.addColorStop(0, lanternUp ? 'rgba(255, 232, 140, 0.7)' : 'rgba(255, 196, 92, 0.56)');
       glow.addColorStop(1, 'rgba(220, 82, 42, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(lx + sway, ly + 4, glowRadius, 0, Math.PI * 2);
+      ctx.arc(px + sway, py + 4, glowR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Lantern body
-      ctx.fillStyle = lanternUp ? '#d03a2a' : '#B83227';
+      ctx.strokeStyle = '#24110a';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.ellipse(lx + sway, ly + 4, 12, 14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = lanternUp ? '#fff4b8' : 'rgba(240, 202, 114, 0.55)';
-      ctx.lineWidth = lanternUp ? 1.6 : 1;
-      ctx.beginPath();
-      ctx.ellipse(lx + sway, ly + 4, 6, 13.5, 0, 0, Math.PI * 2);
+      ctx.moveTo(px, py - 14);
+      ctx.lineTo(px + sway * 0.4, py - 6);
       ctx.stroke();
 
-      // Gold caps & swaying tassel
-      ctx.fillStyle = lanternUp ? '#fff0a6' : '#D9A74A';
-      ctx.fillRect(lx + sway - 5, ly - 11, 10, 4);
-      ctx.fillRect(lx + sway - 5, ly + 16, 10, 4);
-      ctx.strokeStyle = '#D9A74A';
-      ctx.lineWidth = 1.5;
+      ctx.fillStyle = lanternUp ? '#d03a2a' : '#b83227';
       ctx.beginPath();
-      ctx.moveTo(lx + sway, ly + 20);
-      ctx.lineTo(lx + sway * 1.4, ly + 31);
-      ctx.stroke();
+      ctx.ellipse(px + sway, py + 2, 9, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = lanternUp ? '#fff0a6' : '#d9a74a';
+      ctx.fillRect(px + sway - 4, py - 9, 8, 3);
+      ctx.fillRect(px + sway - 4, py + 12, 8, 3);
+    };
+
+    for (let i = 1; i <= perSide; i++) {
+      const t = i / (perSide + 1);
+      drawOne(lerp(lx, ax, t), lerp(ly, ay, t) - wallH * 0.46 + 12, i * 1.1);
+      drawOne(lerp(ax, rx, t), lerp(ay, ry, t) - wallH * 0.46 + 12, (i + perSide) * 1.1);
     }
   }
 
   function drawKitchen() {
-    const kx = cw * 0.03;
-    const ky = ch * 0.36;
-    const kw = cw * 0.165;
-    const kh = ch * 0.28;
+    const kx = cw * 0.13;
+    const ky = ch * 0.30;
+    const kw = cw * 0.145;
+    const kh = ch * 0.21;
     const cooking = isCookingActive();
     const outOfStock = !hasAnyCookableDish() && !cooking;
 
-    // Base shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
-    ctx.fillRect(kx + 4, ky + kh - 6, kw + 8, 12);
-
-    // Brick hearth stove body
-    ctx.fillStyle = '#6f5140';
-    ctx.fillRect(kx, ky + 12, kw * 0.72, kh - 12);
-    ctx.strokeStyle = '#3B2318';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(kx, ky + 12, kw * 0.72, kh - 12);
-
-    // Stove fire arch
-    const fireX = kx + kw * 0.36;
-    const fireY = ky + kh - 18;
-    ctx.fillStyle = '#24130b';
     ctx.beginPath();
-    ctx.arc(fireX, fireY, 13, Math.PI, 0);
-    ctx.lineTo(fireX + 13, fireY + 14);
-    ctx.lineTo(fireX - 13, fireY + 14);
-    ctx.closePath();
+    ctx.roundRect(kx + 4, ky + kh - 6, kw + 6, 10, 4);
     ctx.fill();
 
-    // Flickering ember glow (dimmed out when out of stock)
+    // Hearth stove body
+    ctx.fillStyle = '#6f5140';
+    ctx.strokeStyle = '#3b2318';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(kx, ky + 10, kw * 0.72, kh - 10, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pass counter
+    const cx = kx + kw * 0.72;
+    ctx.fillStyle = '#5c3422';
+    ctx.strokeStyle = '#d9a74a';
+    ctx.lineWidth = 1.8;
+    ctx.fillRect(cx, ky + 4, kw * 0.28, kh - 4);
+    ctx.strokeRect(cx, ky + 4, kw * 0.28, kh - 4);
+
+    // Fire arch glow
+    const fireX = kx + kw * 0.36;
+    const fireY = ky + kh - 14;
+    ctx.fillStyle = '#24130b';
+    ctx.beginPath();
+    ctx.arc(fireX, fireY, 10, Math.PI, 0);
+    ctx.lineTo(fireX + 10, fireY + 10);
+    ctx.lineTo(fireX - 10, fireY + 10);
+    ctx.closePath();
+    ctx.fill();
     if (!outOfStock) {
       const flicker = 0.75 + Math.sin(animTime * 9) * 0.2;
-      ctx.fillStyle = cooking
-        ? 'rgba(255, 130, 40, ' + flicker + ')'
-        : 'rgba(200, 75, 25, 0.65)';
+      ctx.fillStyle = cooking ? 'rgba(255, 130, 40, ' + flicker + ')' : 'rgba(200, 75, 25, 0.65)';
       ctx.beginPath();
-      ctx.ellipse(fireX, fireY + 6, 9, cooking ? 10 : 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(fireX, fireY + 4, 7, cooking ? 8 : 5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Wooden pass counter on right edge of kitchen
-    const cx = kx + kw * 0.72;
-    ctx.fillStyle = '#5C3422';
-    ctx.fillRect(cx, ky, kw * 0.28, kh);
-    ctx.strokeStyle = '#D9A74A';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(cx, ky, kw * 0.28, kh);
-
-    // Active on-duty kitchen chefs behind stove (up to 6 across 2 rows; idle when out of stock)
+    // On-duty chefs behind stove
     const visibleChefs = state.chefs.filter(function (c) { return c.onDuty !== false; }).slice(0, 6);
     const stoveW = kw * 0.72;
     visibleChefs.forEach(function (chef, idx) {
       const row = Math.floor(idx / 3);
       const col = idx % 3;
       const colsInRow = Math.min(3, visibleChefs.length - row * 3);
-      const spacing = colsInRow > 1 ? Math.max(36, Math.min(48, (stoveW - 26) / (colsInRow - 1))) : 0;
+      const spacing = colsInRow > 1 ? Math.max(30, Math.min(40, (stoveW - 18) / (colsInRow - 1))) : 0;
       const chefX = kx + stoveW * 0.5 + (col - (colsInRow - 1) / 2) * spacing;
-      const chefY = ky + 22 + row * 34;
-      const bob = outOfStock ? 0 : (cooking ? Math.sin(animTime * 11 + idx) * 2.5 : Math.sin(animTime * 2.2 + idx) * 1);
-      drawChibiSprite(chefX, chefY + bob, '#B83227', '#F6EBD4', '#2a1d17', chef.name, true, 1);
+      const chefY = ky + 14 + row * 28;
+      const bob = outOfStock ? 0 : (cooking ? Math.sin(animTime * 11 + idx) * 2.2 : Math.sin(animTime * 2.2 + idx) * 0.9);
+      drawChibiSprite(chefX, chefY + bob, '#b83227', '#f6ebd4', '#2a1d17', chef.name, true, 1);
     });
 
-    // Iron wok & bamboo steamers on stove top
+    // Wok + steamers
     const wokX = kx + kw * 0.36;
-    const wokY = ky + 40;
+    const wokY = ky + 42;
     ctx.fillStyle = '#27272a';
     ctx.beginPath();
-    ctx.ellipse(wokX, wokY, 17, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(wokX, wokY, 14, 8, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#52525b';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // Stacked bamboo steamers
     const stX = kx + kw * 0.36;
-    const stY = ky + kh * 0.56;
+    const stY = ky + kh * 0.58;
     for (let i = 0; i < 2; i++) {
       ctx.fillStyle = '#d4a359';
       ctx.strokeStyle = '#7c4d1f';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.ellipse(stX, stY - i * 8, 13, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(stX, stY - i * 7, 11, 5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
 
-    // Rising steam puffs (suppressed when out of stock)
     if (!outOfStock) {
       steamPuffs.forEach(function (puff, idx) {
-        const baseY = idx % 2 === 0 ? wokY - 4 : stY - 12;
-        const py = baseY - puff.phase * 46;
-        const px = wokX + puff.xOffset * cw + Math.sin(animTime * 2.5 + idx) * 6;
-        const alpha = (1 - puff.phase) * (cooking ? 0.45 : 0.28);
+        const baseY = idx % 2 === 0 ? wokY - 4 : stY - 10;
+        const py = baseY - puff.phase * 38;
+        const px = wokX + puff.xOffset * cw + Math.sin(animTime * 2.5 + idx) * 5;
+        const alpha = (1 - puff.phase) * (cooking ? 0.45 : 0.25);
         ctx.fillStyle = 'rgba(255, 250, 240, ' + alpha.toFixed(3) + ')';
         ctx.beginPath();
-        ctx.arc(px, py, puff.size * (0.6 + puff.phase * 0.8), 0, Math.PI * 2);
+        ctx.arc(px, py, puff.size * (0.6 + puff.phase * 0.7), 0, Math.PI * 2);
         ctx.fill();
       });
     }
 
-    // Out-of-stock warning pill
     if (outOfStock) {
-      ctx.fillStyle = '#B83227';
-      ctx.strokeStyle = '#F6EBD4';
-      ctx.lineWidth = 1.5;
+      ctx.fillStyle = '#b83227';
+      ctx.strokeStyle = '#f6ebd4';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.roundRect(kx + kw * 0.08, ky + kh + 6, kw * 0.84, 22, 6);
+      ctx.roundRect(kx + kw * 0.06, ky + kh + 4, kw * 0.88, 20, 5);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#fff';
-      ctx.font = '900 11px "Noto Serif TC", sans-serif';
+      ctx.font = '900 10px "Noto Serif TC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('缺料停炊', kx + kw * 0.5, ky + kh + 21);
+      ctx.fillText('缺料停炊', kx + kw * 0.5, ky + kh + 18);
     }
 
-    // Ready dishes waiting on pass shelf
-    const readyCount = tables.filter(function (t) { return t.status === 'waiting_food' && t.foodReady; }).length;
-    for (let i = 0; i < Math.min(readyCount, 4); i++) {
+    // Ready dish icons stacked on pass counter
+    const readyList = getReadyQueue();
+    for (let i = 0; i < Math.min(readyList.length, 4); i++) {
       const px = cx + kw * 0.14;
-      const py = ky + 28 + i * 24;
-      ctx.fillStyle = '#F6EBD4';
-      ctx.strokeStyle = '#2E6F5E';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(px, py, 9, 5.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#c2410c';
-      ctx.beginPath();
-      ctx.ellipse(px, py - 1, 5, 3, 0, 0, Math.PI * 2);
-      ctx.fill();
+      const py = ky + 24 + i * 20;
+      const dImg = getDishArtImg(readyList[i].dish);
+      if (dImg) {
+        ctx.drawImage(dImg, px - 10, py - 10, 20, 20);
+      } else {
+        ctx.fillStyle = '#f6ebd4';
+        ctx.strokeStyle = '#2e6f5e';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(px, py, 8, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
     }
 
-    // Kitchen sign label
-    ctx.fillStyle = '#2a160d';
-    ctx.strokeStyle = '#D9A74A';
-    ctx.lineWidth = 1.5;
+    // Kitchen plaque
+    ctx.fillStyle = '#26120a';
+    ctx.strokeStyle = '#d9a74a';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.roundRect(kx + kw * 0.15, ky - 14, kw * 0.70, 20, 4);
+    ctx.roundRect(kx + kw * 0.14, ky - 18, kw * 0.72, 18, 4);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#F0CA72';
-    ctx.font = 'bold 12px "Noto Serif TC", sans-serif';
+    ctx.fillStyle = '#f0ca72';
+    ctx.font = 'bold 11px "Noto Serif TC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('後廚灶台', kx + kw * 0.5, ky);
+    ctx.fillText('後廚灶台', kx + kw * 0.5, ky - 5);
   }
 
   function drawStool(x, y) {
-    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
     ctx.beginPath();
-    ctx.ellipse(x, y + 6, 12, 5.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 5, 10, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
+    const stoolImg = (window.TeahouseAssets && typeof window.TeahouseAssets.getLoadedImage === 'function')
+      ? window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getFurnitureArt('wooden_stool'))
+      : null;
+    if (stoolImg) {
+      ctx.drawImage(stoolImg, x - 12, y - 10, 24, 24);
+      return;
+    }
     ctx.fillStyle = '#4a2617';
-    ctx.fillRect(x - 6, y, 12, 6);
-    ctx.fillStyle = '#7A472E';
-    ctx.strokeStyle = '#C9A462';
-    ctx.lineWidth = 1.2;
+    ctx.fillRect(x - 5, y, 10, 5);
+    ctx.fillStyle = '#7a472e';
+    ctx.strokeStyle = '#c9a462';
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.ellipse(x, y, 11, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y, 9.5, 5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }
@@ -1388,173 +1792,175 @@
     const isHovered = tbl.id === hoveredTableId;
     const isSelected = tbl.id === selectedTableId;
 
-    // Draw 3 round wooden stools around table
-    drawStool(x - cw * 0.056, y + 6);
-    drawStool(x + cw * 0.056, y + 6);
-    drawStool(x, y - 24);
+    // 4 stools around isometric table
+    SEAT_OFFSETS.forEach(function (off) {
+      drawStool(x + off.dx * cw, y + off.dy * ch + 4);
+    });
 
-    // Selection/Hover highlight ring
     if (isHovered || isSelected) {
       ctx.save();
-      ctx.strokeStyle = isSelected ? '#F0CA72' : 'rgba(240, 202, 114, 0.75)';
+      ctx.strokeStyle = isSelected ? '#f0ca72' : 'rgba(240, 202, 114, 0.78)';
       ctx.lineWidth = isSelected ? 3.5 : 2.5;
       ctx.beginPath();
-      ctx.ellipse(x, y + 8, 49, 27, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 6, 46, 25, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // Ground shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    // Shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
     ctx.beginPath();
-    ctx.ellipse(x, y + 18, 42, 18, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 15, 39, 16, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Pedestal
-    ctx.fillStyle = '#3B2318';
-    ctx.fillRect(x - 10, y + 2, 20, 16);
-
-    // Lacquered tabletop rim
-    ctx.fillStyle = '#4a2617';
+    // Vertical wooden table standee beside table (仙劍客棧 2 style)
+    const sx = x - 44;
+    const sy = y + 6;
+    ctx.fillStyle = '#efe2c6';
+    ctx.strokeStyle = '#5c3422';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.ellipse(x, y + 4, 40, 22, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Tabletop surface
-    const topGrad = ctx.createRadialGradient(x - 10, y - 6, 4, x, y, 42);
-    topGrad.addColorStop(0, '#854e33');
-    topGrad.addColorStop(1, '#5C3422');
-    ctx.fillStyle = topGrad;
-    ctx.strokeStyle = '#D9A74A';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(x, y, 40, 22, 0, 0, Math.PI * 2);
+    ctx.roundRect(sx - 9, sy - 18, 18, 34, 3);
     ctx.fill();
     ctx.stroke();
-
-    // Plated dish while eating or paying
-    if (tbl.status === 'eating' || tbl.status === 'paying') {
-      ctx.fillStyle = '#F6EBD4';
-      ctx.strokeStyle = '#2E6F5E';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.ellipse(x, y - 2, 12, 7, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      const dishColor = tbl.dish && tbl.dish.cat === 'plant'
-        ? '#2E6F5E'
-        : tbl.dish && tbl.dish.cat === 'spice'
-          ? '#ea580c'
-          : '#B83227';
-      ctx.fillStyle = dishColor;
-      ctx.beginPath();
-      ctx.ellipse(x, y - 3, 7, 4, 0, 0, Math.PI * 2);
-      ctx.fill();
-      if (tbl.status === 'eating') {
-        const sOff = Math.sin(animTime * 4 + tbl.id) * 2;
-        ctx.strokeStyle = 'rgba(255, 250, 240, 0.7)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(x - 2, y - 9);
-        ctx.quadraticCurveTo(x + sOff, y - 15, x - 1, y - 20);
-        ctx.stroke();
-      }
-    }
-
-    // Crisp table number tag (1桌–8桌)
-    ctx.fillStyle = '#F6EBD4';
-    ctx.strokeStyle = '#5C3422';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.roundRect(x - 16, y + 7, 32, 15, 3);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#2A1D17';
+    ctx.fillStyle = '#2a1d17';
     ctx.font = 'bold 10px "Noto Serif TC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(tbl.id + '桌', x, y + 18);
+    ctx.fillText(String(tbl.id), sx, sy - 4);
+    ctx.fillText('桌', sx, sy + 9);
 
-    // Subtle status badge on active tables
+    const tblArtKey = tbl.id >= 7 ? 'square_table' : 'round_table';
+    const tblImg = (window.TeahouseAssets && typeof window.TeahouseAssets.getLoadedImage === 'function')
+      ? window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getFurnitureArt(tblArtKey))
+      : null;
+    if (tblImg) {
+      ctx.drawImage(tblImg, x - 44, y - 30, 88, 66);
+    } else {
+      ctx.fillStyle = '#3b2318';
+      ctx.fillRect(x - 9, y + 2, 18, 14);
+      ctx.fillStyle = '#4a2617';
+      ctx.beginPath();
+      ctx.ellipse(x, y + 4, 36, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const topGrad = ctx.createRadialGradient(x - 8, y - 6, 4, x, y, 38);
+      topGrad.addColorStop(0, '#854e33');
+      topGrad.addColorStop(1, '#3b1f14');
+      ctx.fillStyle = topGrad;
+      ctx.strokeStyle = '#d9a74a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 36, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Plated dishes shown on tabletop while served / eating / paying
+    const servedOrders = tbl.orders.filter(function (o) {
+      return o.status === 'served' || tbl.status === 'eating' || tbl.status === 'paying';
+    });
+    servedOrders.slice(0, 4).forEach(function (ord, idx) {
+      const ox = x + (servedOrders.length === 1 ? 0 : (idx % 2 === 0 ? -11 : 11));
+      const oy = y + (servedOrders.length <= 2 ? -2 : (idx < 2 ? -6 : 4));
+      const dImg = getDishArtImg(ord.dish);
+      if (dImg) {
+        ctx.drawImage(dImg, ox - 11, oy - 11, 22, 22);
+      } else {
+        ctx.fillStyle = '#f6ebd4';
+        ctx.strokeStyle = '#2e6f5e';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(ox, oy, 9, 5.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    });
+
+    // Patience bar while waiting
     const pt = tbl.patron;
     const isWaiting = Boolean(pt && (tbl.status === 'seated_waiting_order' || tbl.status === 'waiting_food' || tbl.status === 'no_stock'));
-    const pRatio = isWaiting && pt.maxPatience > 0 ? Math.max(0, Math.min(1, pt.patience / pt.maxPatience)) : 1;
+    const pRatio = isWaiting && pt.maxPatience > 0 ? clamp(pt.patience / pt.maxPatience, 0, 1) : 1;
 
-    // Compact patience bar under table tag while waiting to be served
     if (isWaiting) {
       const barW = 36;
       const barH = 4;
       const bx = x - barW / 2;
-      const by = y + 24;
-      ctx.fillStyle = 'rgba(30, 15, 8, 0.7)';
+      const by = y + 20;
+      ctx.fillStyle = 'rgba(26, 12, 6, 0.72)';
       ctx.fillRect(bx, by, barW, barH);
       ctx.fillStyle = pRatio > 0.5 ? '#22c55e' : pRatio > 0.24 ? '#f59e0b' : '#ef4444';
       ctx.fillRect(bx, by, Math.round(barW * pRatio), barH);
     }
 
-    // Gold VIP badge for picky customers
+    // Gold VIP crest
     if (pt && pt.isPicky && tbl.status !== 'empty') {
-      const vx = x + 28;
+      const vx = x + 26;
       const vy = y - 16;
-      ctx.fillStyle = '#D9A74A';
-      ctx.strokeStyle = '#3B2318';
+      ctx.fillStyle = '#d9a74a';
+      ctx.strokeStyle = '#3b2318';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.arc(vx, vy, 8.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#2A1D17';
+      ctx.fillStyle = '#2a1d17';
       ctx.font = '900 9px "Noto Serif TC", sans-serif';
       ctx.fillText('貴', vx, vy + 3);
     }
 
-    let badgeText = '';
+    // Circular emotion / status badge above table (仙劍客棧 2 style)
+    let badgeEmoji = '';
     let badgeBg = '';
     if (isWaiting && pRatio <= 0.24) {
-      badgeText = '怒';
-      badgeBg = '#991b1b';
-    } else if (tbl.status === 'seated_waiting_order') {
-      badgeText = '點';
-      badgeBg = '#D9A74A';
-    } else if (tbl.status === 'no_stock') {
-      badgeText = '缺';
-      badgeBg = '#B83227';
-    } else if (tbl.status === 'waiting_food' && tbl.foodReady) {
-      badgeText = '菜';
-      badgeBg = '#2E6F5E';
+      badgeEmoji = '😠';
+      badgeBg = '#fee2e2';
+    } else if (tbl.status === 'eating') {
+      badgeEmoji = '😊';
+      badgeBg = '#fef3c7';
     } else if (tbl.status === 'paying') {
-      badgeText = '銀';
-      badgeBg = '#B83227';
+      badgeEmoji = '💰';
+      badgeBg = '#fde68a';
+    } else if (tbl.status === 'seated_waiting_order') {
+      badgeEmoji = '📜';
+      badgeBg = '#fef9c3';
+    } else if (tbl.status === 'no_stock') {
+      badgeEmoji = '缺';
+      badgeBg = '#b83227';
+    } else if (tbl.status === 'waiting_food' && tbl.foodReady) {
+      badgeEmoji = '菜';
+      badgeBg = '#2e6f5e';
     }
-    if (badgeText) {
-      const by = y - 26 + Math.sin(animTime * (badgeText === '怒' ? 10 : 4) + tbl.id) * 2;
+
+    if (badgeEmoji) {
+      const by = y - 34 + Math.sin(animTime * (badgeEmoji === '😠' ? 10 : 3.6) + tbl.id) * 2.2;
       ctx.fillStyle = badgeBg;
-      ctx.strokeStyle = '#F6EBD4';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#3b2318';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(x, by, 10, 0, Math.PI * 2);
+      ctx.arc(x, by, 11, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#fff';
-      ctx.font = '900 10px "Noto Serif TC", sans-serif';
-      ctx.fillText(badgeText, x, by + 3.5);
+      ctx.fillStyle = (badgeEmoji === '缺' || badgeEmoji === '菜') ? '#fff' : '#2a1d17';
+      ctx.font = (badgeEmoji === '缺' || badgeEmoji === '菜') ? '900 10px "Noto Serif TC", sans-serif' : '12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(badgeEmoji, x, by + 4);
     }
   }
 
+  // Cute Q-version chibi sprite (2-head-tall, glossy eyes, rosy cheeks)
   function drawChibiSprite(x, y, robeColor, trimColor, hairColor, label, isChefHat, facing) {
-    // Ground shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
     ctx.beginPath();
     ctx.ellipse(x, y + 4, 11, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Robe torso
+    // Compact rounded body
     ctx.fillStyle = robeColor;
-    ctx.strokeStyle = '#2A1D17';
+    ctx.strokeStyle = '#2a1d17';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(x - 11, y + 3);
-    ctx.quadraticCurveTo(x - 10, y - 14, x, y - 15);
-    ctx.quadraticCurveTo(x + 10, y - 14, x + 11, y + 3);
+    ctx.moveTo(x - 10, y + 3);
+    ctx.quadraticCurveTo(x - 9.5, y - 12, x, y - 13);
+    ctx.quadraticCurveTo(x + 9.5, y - 12, x + 10, y + 3);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -1563,59 +1969,75 @@
     ctx.strokeStyle = trimColor;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(x - 4, y - 12);
+    ctx.moveTo(x - 4, y - 11);
     ctx.lineTo(x + 1 * facing, y - 5);
-    ctx.lineTo(x + 4, y - 12);
+    ctx.lineTo(x + 4, y - 11);
     ctx.stroke();
 
-    // Head
-    ctx.fillStyle = '#fae0b8';
-    ctx.strokeStyle = '#5c3e2a';
-    ctx.lineWidth = 1.1;
+    // Big cute Q-version head (r = 11.5)
+    ctx.fillStyle = '#ffe5c4';
+    ctx.strokeStyle = '#4a2f1d';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(x, y - 22, 9.5, 0, Math.PI * 2);
+    ctx.arc(x, y - 22, 11.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Hair / Hat
+    // Hair / bangs
     ctx.fillStyle = hairColor;
     ctx.beginPath();
-    ctx.arc(x, y - 24, 9.2, Math.PI, 0);
+    ctx.arc(x, y - 25, 11.2, Math.PI, 0);
+    ctx.quadraticCurveTo(x + 8, y - 22, x + 5, y - 24);
+    ctx.quadraticCurveTo(x, y - 21, x - 5, y - 24);
+    ctx.quadraticCurveTo(x - 8, y - 22, x - 11.2, y - 25);
+    ctx.closePath();
     ctx.fill();
+
     if (isChefHat) {
-      ctx.fillStyle = '#F6EBD4';
-      ctx.strokeStyle = '#C9A462';
+      ctx.fillStyle = '#f6ebd4';
+      ctx.strokeStyle = '#c9a462';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(x - 8, y - 34, 16, 8, 3);
+      ctx.roundRect(x - 9, y - 37, 18, 9, 4);
       ctx.fill();
       ctx.stroke();
     } else {
       ctx.fillStyle = hairColor;
       ctx.beginPath();
-      ctx.arc(x, y - 32, 3.8, 0, Math.PI * 2);
+      ctx.arc(x, y - 34, 4.2, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Eyes
-    ctx.fillStyle = '#2A1D17';
+    // Rosy cheeks
     const ex = facing * 1.4;
+    ctx.fillStyle = 'rgba(244, 114, 114, 0.42)';
     ctx.beginPath();
-    ctx.arc(x - 3 + ex, y - 21, 1.2, 0, Math.PI * 2);
-    ctx.arc(x + 3 + ex, y - 21, 1.2, 0, Math.PI * 2);
+    ctx.ellipse(x - 6 + ex, y - 18.5, 2.3, 1.3, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 6 + ex, y - 18.5, 2.3, 1.3, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Name tag
+    // Glossy anime chibi eyes
+    ctx.fillStyle = '#231510';
+    ctx.beginPath();
+    ctx.ellipse(x - 4 + ex, y - 21, 1.9, 2.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 4 + ex, y - 21, 1.9, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x - 4.5 + ex, y - 21.8, 0.75, 0, Math.PI * 2);
+    ctx.arc(x + 3.5 + ex, y - 21.8, 0.75, 0, Math.PI * 2);
+    ctx.fill();
+
     if (label) {
-      ctx.font = 'bold 10px "Noto Serif TC", sans-serif';
-      const tw = ctx.measureText(label).width + 8;
-      ctx.fillStyle = 'rgba(246, 235, 212, 0.88)';
+      ctx.font = 'bold 9.5px "Noto Serif TC", sans-serif';
+      const tw = ctx.measureText(label).width + 7;
+      ctx.fillStyle = 'rgba(246, 235, 212, 0.90)';
       ctx.beginPath();
-      ctx.roundRect(x - tw / 2, y + 6, tw, 13, 3);
+      ctx.roundRect(x - tw / 2, y + 6, tw, 12.5, 3);
       ctx.fill();
-      ctx.fillStyle = '#2A1D17';
+      ctx.fillStyle = '#2a1d17';
       ctx.textAlign = 'center';
-      ctx.fillText(label, x, y + 16);
+      ctx.fillText(label, x, y + 15.5);
     }
   }
 
@@ -1624,36 +2046,33 @@
     const bob = w.moving ? Math.abs(Math.sin(w.bobPhase)) * 3.5 : Math.sin(w.bobPhase) * 0.8;
     const y = w.y * ch - bob;
 
-    drawChibiSprite(x, y, '#2E6F5E', '#D9A74A', '#231815', w.name, false, w.facing);
+    drawChibiSprite(x, y, '#2e6f5e', '#d9a74a', '#231815', w.name, false, w.facing);
 
-    // Carried serving tray with dish
+    // Carried serving tray with actual dish PNG sprite
     if (w.carryingDish) {
-      const tx = x + w.facing * 13;
-      const ty = y - 10;
-      ctx.fillStyle = '#5C3422';
-      ctx.strokeStyle = '#D9A74A';
+      const tx = x + w.facing * 14;
+      const ty = y - 12;
+      ctx.fillStyle = '#5c3422';
+      ctx.strokeStyle = '#d9a74a';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.ellipse(tx, ty, 11, 4.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(tx, ty, 12, 5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#F6EBD4';
-      ctx.beginPath();
-      ctx.ellipse(tx, ty - 2, 7.5, 3.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#c2410c';
-      ctx.beginPath();
-      ctx.arc(tx, ty - 4, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Tiny steam curl
-      ctx.strokeStyle = 'rgba(255, 250, 240, 0.78)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(tx, ty - 8);
-      ctx.quadraticCurveTo(tx + 3, ty - 12, tx - 1, ty - 16);
-      ctx.stroke();
+      const dImg = getDishArtImg(w.carryingDish);
+      if (dImg) {
+        ctx.drawImage(dImg, tx - 11, ty - 19, 22, 22);
+      } else {
+        ctx.fillStyle = '#f6ebd4';
+        ctx.beginPath();
+        ctx.ellipse(tx, ty - 2, 7.5, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#c2410c';
+        ctx.beginPath();
+        ctx.arc(tx, ty - 4, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -1662,17 +2081,16 @@
     const bob = p.state === 'seated' ? 0 : Math.abs(Math.sin(p.bobPhase)) * 3;
     const y = p.y * ch - bob;
     drawChibiSprite(x, y, p.robe, p.trim, p.hair, '', false, p.facing);
-    // Gleaming gold ornament on Picky VIP patrons
     if (p.isPicky) {
-      ctx.fillStyle = '#F0CA72';
-      ctx.strokeStyle = '#3B2318';
+      ctx.fillStyle = '#f0ca72';
+      ctx.strokeStyle = '#3b2318';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(x - 5, y - 34);
-      ctx.lineTo(x - 3, y - 40);
-      ctx.lineTo(x, y - 36);
-      ctx.lineTo(x + 3, y - 40);
-      ctx.lineTo(x + 5, y - 34);
+      ctx.moveTo(x - 5, y - 35);
+      ctx.lineTo(x - 3, y - 41);
+      ctx.lineTo(x, y - 37);
+      ctx.lineTo(x + 3, y - 41);
+      ctx.lineTo(x + 5, y - 35);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -1688,7 +2106,6 @@
     drawLanterns();
     drawKitchen();
 
-    // Y-sorted render pass for active tables, patrons, and waiters
     const renderList = [];
     getActiveTables().forEach(function (t) {
       renderList.push({ y: t.y, kind: 'table', item: t });
@@ -1708,7 +2125,7 @@
     });
   }
 
-  // ── Hit-Testing & Floating Parchment Order Slip ──
+  // ── Hit-Testing & Redesigned Floating Parchment Order Slip (點單) ──
   function hitTestTable(px, py) {
     const active = getActiveTables();
     for (let i = active.length - 1; i >= 0; i--) {
@@ -1716,7 +2133,7 @@
       const tx = t.x * cw;
       const ty = t.y * ch;
       const dx = (px - tx) / 48;
-      const dy = (py - ty) / 30;
+      const dy = (py - ty) / 32;
       if (dx * dx + dy * dy <= 1) return t;
     }
     return null;
@@ -1724,11 +2141,11 @@
 
   function positionOrderSlip(tbl) {
     if (!slipEl || !tbl) return;
-    const slipW = Math.min(slipEl.offsetWidth || 236, Math.max(160, cw - 20));
-    const slipH = slipEl.offsetHeight || 175;
-    const gap = cw < 520 ? 16 : 52;
+    const slipW = Math.min(slipEl.offsetWidth || 228, Math.max(168, cw - 20));
+    const slipH = slipEl.offsetHeight || 200;
+    const gap = cw < 520 ? 14 : 48;
     let left = tbl.x * cw + gap;
-    if (left + slipW > cw - 12) left = tbl.x * cw - slipW - gap;
+    if (left + slipW > cw - 10) left = tbl.x * cw - slipW - gap;
     left = clamp(left, 10, Math.max(10, cw - slipW - 10));
     const top = clamp(tbl.y * ch - slipH * 0.5, 10, Math.max(10, ch - slipH - 10));
     slipEl.style.left = left + 'px';
@@ -1751,17 +2168,22 @@
 
     if (!slipEl) {
       slipEl = document.createElement('div');
-      slipEl.className = 'order-slip';
+      slipEl.className = 'order-slip order-slip-scroll';
       slipLayer.appendChild(slipEl);
     }
 
+    const isPicky = Boolean(tbl.patron && tbl.patron.isPicky);
+    const payMult = isPicky ? 1.6 : 1;
+    const totalBill = tbl.orders.reduce(function (sum, ord) {
+      return sum + Math.round(ord.dish.price * payMult);
+    }, 0) + (tbl.manualBonusTotal || 0);
+
     let statusLabel = '空桌候客';
     let statusClass = 'status-empty';
-    let progressHtml = '';
     let actionHtml = '<button type="button" class="btn btn-jade btn-sm" data-action="invite-guest">招呼入座</button>';
 
     if (tbl.status === 'walking_in') {
-      statusLabel = '入座中';
+      statusLabel = '入座中 (' + tbl.patrons.length + '人)';
       statusClass = 'status-waiting_order';
       actionHtml = '';
     } else if (tbl.status === 'no_stock') {
@@ -1769,106 +2191,70 @@
       statusClass = 'status-no_stock';
       actionHtml = '<button type="button" class="btn btn-sm" data-action="open-suppliers">前往採購食材</button>';
     } else if (tbl.status === 'seated_waiting_order') {
-      statusLabel = '候客點菜';
+      statusLabel = '候客點菜 (' + tbl.patrons.length + '人)';
       statusClass = 'status-waiting_order';
-      actionHtml = '<button type="button" class="btn btn-sm" data-action="nudge-order">催促點菜</button>';
+      actionHtml = '<button type="button" class="btn btn-sm" data-action="nudge-order">立即點單</button>';
     } else if (tbl.status === 'waiting_food') {
-      if (tbl.foodReady) {
-        statusLabel = '出菜待送';
-        statusClass = 'status-ready';
-        progressHtml = '<div class="slip-progress"><div class="slip-progress-fill" style="width:100%"></div></div>';
-      } else {
-        const pct = tbl.cookDuration > 0 ? Math.min(100, ((tbl.cookDuration - tbl.cookTimer) / tbl.cookDuration) * 100) : 0;
-        statusLabel = '後廚烹調中';
-        statusClass = 'status-cooking';
-        progressHtml = '<div class="slip-progress"><div class="slip-progress-fill cooking" style="width:' + pct.toFixed(0) + '%"></div></div>';
-      }
-      actionHtml = '<button type="button" class="btn btn-sm" data-action="nudge-order">催促上菜</button>';
+      const readyOrd = tbl.orders.find(function (o) { return o.status === 'ready'; });
+      statusLabel = readyOrd ? '有菜待送' : '後廚烹調中';
+      statusClass = readyOrd ? 'status-ready' : 'status-cooking';
+      actionHtml = readyOrd
+        ? '<button type="button" class="btn btn-jade btn-sm" data-action="rush-dish" data-uid="' + escapeHtml(readyOrd.uid) + '">急送上菜</button>'
+        : '<button type="button" class="btn btn-sm" data-action="nudge-order">催促後廚</button>';
     } else if (tbl.status === 'eating') {
-      const pct = tbl.eatDuration > 0 ? Math.min(100, ((tbl.eatDuration - tbl.eatTimer) / tbl.eatDuration) * 100) : 0;
       statusLabel = '享用佳餚';
       statusClass = 'status-eating';
-      progressHtml = '<div class="slip-progress"><div class="slip-progress-fill" style="width:' + pct.toFixed(0) + '%"></div></div>';
       actionHtml = '';
     } else if (tbl.status === 'paying') {
       statusLabel = '等候結帳';
       statusClass = 'status-paying';
-      progressHtml = '<div class="slip-progress"><div class="slip-progress-fill paying" style="width:100%"></div></div>';
       actionHtml = '<button type="button" class="btn btn-jade btn-sm" data-action="collect-bill">立即結帳</button>';
     }
 
-    const assignedWaiter = tbl.assignedWaiterId ? getWaiterById(tbl.assignedWaiterId) : null;
-    const waiterText = assignedWaiter
-      ? assignedWaiter.name
-      : (tbl.takenByWaiterName || '待派跑堂');
-
-    const dishText = tbl.dish
-      ? tbl.dish.name + (tbl.dish.cat ? '（' + ING_LABELS[tbl.dish.cat] + '）' : '')
-      : '尚未點菜';
-    const isPicky = Boolean(tbl.patron && tbl.patron.isPicky);
-    const estPrice = tbl.dish ? Math.round(tbl.dish.price * (isPicky ? 1.6 : 1)) : 0;
-    const priceText = tbl.dish ? (estPrice + ' 文' + (isPicky ? ' (×1.6)' : '')) : '—';
+    const itemsHtml = tbl.orders.length
+      ? tbl.orders.map(function (ord) {
+          const stTxt = ord.status === 'cooking'
+            ? ('烹調 ' + Math.ceil(ord.cookTimer) + 's')
+            : ord.status === 'ready'
+              ? '待送'
+              : ord.status === 'picking' || ord.status === 'delivering'
+                ? '端送中'
+                : '已上';
+          const stCls = ord.status === 'ready' ? 'is-ready' : ord.status === 'served' ? 'is-served' : '';
+          const dSrc = (window.TeahouseAssets && typeof window.TeahouseAssets.getDishArt === 'function')
+            ? window.TeahouseAssets.getDishArt(ord.dish.id)
+            : null;
+          return (
+            '<div class="slip-dish-row">' +
+              (dSrc ? '<img class="slip-dish-mini" src="' + escapeHtml(dSrc) + '" alt="" decoding="async" onerror="this.style.display=\'none\'" />' : '') +
+              '<span class="slip-dish-name">' + escapeHtml(ord.dish.name) + '</span>' +
+              '<span class="slip-dish-st ' + stCls + '">' + stTxt + '</span>' +
+            '</div>'
+          );
+        }).join('')
+      : '<div class="slip-empty-note">' + (tbl.patron ? '尚未點單…' : '空席候客中') + '</div>';
 
     let patienceHtml = '';
     if (tbl.patron && (tbl.status === 'seated_waiting_order' || tbl.status === 'waiting_food' || tbl.status === 'no_stock')) {
-      const pPct = tbl.patron.maxPatience > 0 ? Math.max(0, Math.min(100, (tbl.patron.patience / tbl.patron.maxPatience) * 100)) : 0;
+      const pPct = tbl.patron.maxPatience > 0 ? clamp((tbl.patron.patience / tbl.patron.maxPatience) * 100, 0, 100) : 0;
       const pCls = pPct > 50 ? '' : pPct > 24 ? 'patience-mid' : 'patience-low';
-      patienceHtml =
-        '<div class="order-slip-row"><span>耐心</span><strong>' + Math.round(pPct) + '%（' + tbl.patron.patience.toFixed(0) + 's）</strong></div>' +
-        '<div class="slip-progress"><div class="slip-progress-fill ' + pCls + '" style="width:' + pPct.toFixed(0) + '%"></div></div>';
+      patienceHtml = '<div class="slip-progress"><div class="slip-progress-fill ' + pCls + '" style="width:' + pPct.toFixed(0) + '%"></div></div>';
     }
-
-    let kitchenRoleHtml = '';
-    if (tbl.dish && typeof getDishCookSpeedInfo === 'function') {
-      const ci = getDishCookSpeedInfo(tbl.dish);
-      const dm = typeof getKitchenDeliverySpeedMult === 'function' ? Math.round(getKitchenDeliverySpeedMult(tbl.dish) * 100) : 100;
-      const sm = typeof getWaiterServiceStats === 'function' ? getWaiterServiceStats().servePct : 100;
-      const roleLabels = ci.requiredRoles.map(function (rk) {
-        const meta = KITCHEN_ROLES[rk] || { icon: '👨‍🍳', name: rk };
-        const miss = ci.missingRoles.indexOf(rk) !== -1;
-        return '<span class="dish-role-tag' + (miss ? ' missing' : '') + '">' + escapeHtml(meta.icon + meta.name) + (miss ? '(缺)' : '') + '</span>';
-      }).join(' ');
-      kitchenRoleHtml =
-        '<div class="order-slip-row"><span>職司</span><strong style="display:flex;flex-wrap:wrap;gap:2px;justify-content:flex-end;">' + roleLabels + '</strong></div>' +
-        '<div class="order-slip-row"><span>效率</span><strong>烹調 ' + ci.speedPct + '% · 傳菜 ' + dm + '% · 服務 ' + sm + '%</strong></div>';
-    }
-
-    const patronArtSrc = (tbl.patron && window.TeahouseAssets && typeof window.TeahouseAssets.getPatronAvatar === 'function')
-      ? window.TeahouseAssets.getPatronAvatar(tbl.patron)
-      : null;
-    const patronArtHtml = patronArtSrc
-      ? '<span class="order-slip-patron-art"><img class="avatar-art-img" src="' + escapeHtml(patronArtSrc) + '" alt="' + escapeHtml(tbl.patron.title) + '" decoding="async" onerror="this.parentElement.style.display=\'none\'" /></span>'
-      : '';
-
-    const dishArtSrc = (tbl.dish && window.TeahouseAssets && typeof window.TeahouseAssets.getDishArt === 'function')
-      ? window.TeahouseAssets.getDishArt(tbl.dish)
-      : null;
-    const dishArtHtml = dishArtSrc
-      ? '<span class="slip-dish-art"><img class="icon-art-img" src="' + escapeHtml(dishArtSrc) + '" alt="' + escapeHtml(tbl.dish.name) + '" decoding="async" onerror="this.parentElement.style.display=\'none\'" /></span>'
-      : '';
 
     slipEl.innerHTML =
       '<div class="order-slip-head">' +
-        '<div class="order-slip-title">第 ' + tbl.id + ' 桌 · 點菜單</div>' +
-        '<button type="button" class="order-slip-close" data-action="close-slip" aria-label="關閉點菜單">✕</button>' +
+        '<div class="order-slip-title">' + tbl.id + '桌 · 點單</div>' +
+        '<button type="button" class="order-slip-close" data-action="close-slip" aria-label="關閉點單">✕</button>' +
       '</div>' +
       '<div class="order-slip-body">' +
-        '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+        '<div class="slip-status-row">' +
           '<span class="order-slip-status ' + statusClass + '">' + statusLabel + '</span>' +
-          (isPicky ? '<span class="slip-vip-badge">挑剔貴客 · 賞銀×1.6</span>' : '') +
+          (isPicky ? '<span class="slip-vip-badge">貴客×1.6</span>' : '') +
         '</div>' +
-        '<div class="order-slip-patron-row">' +
-          patronArtHtml +
-          '<div class="order-slip-row" style="flex:1;"><span>賓客</span><strong>' + escapeHtml(tbl.patron ? tbl.patron.title : '空席') + '</strong></div>' +
-        '</div>' +
-        '<div class="order-slip-row"><span>餐點</span><strong style="display:inline-flex;align-items:center;gap:4px;">' + dishArtHtml + escapeHtml(dishText) + '</strong></div>' +
-        '<div class="order-slip-row"><span>價銀</span><strong>' + escapeHtml(priceText) + '</strong></div>' +
-        '<div class="order-slip-row"><span>跑堂</span><strong>' + escapeHtml(waiterText) + '</strong></div>' +
-        kitchenRoleHtml +
-        progressHtml +
+        '<div class="slip-dish-list">' + itemsHtml + '</div>' +
         patienceHtml +
+        '<div class="slip-total-row"><span>合計</span><strong>🪙 ' + totalBill + ' 文</strong></div>' +
         (actionHtml ? '<div class="order-slip-actions">' + actionHtml + '</div>' : '') +
-        '<div class="order-slip-seal">茶</div>' +
       '</div>';
 
     positionOrderSlip(tbl);
@@ -1884,11 +2270,16 @@
       closeOrderSlip();
       return;
     }
+    if (action === 'rush-dish') {
+      const uid = btn.getAttribute('data-uid');
+      if (uid) dispatchReadyDish(uid);
+      return;
+    }
     if (!tbl) return;
 
     if (action === 'invite-guest' && tbl.status === 'empty') {
       if (spawnPatron(tbl)) {
-        spawnBubble('客官裡面請！', tbl.x, tbl.y - 0.075, 'order');
+        spawnBubble('客官裡面請！', tbl.x, tbl.y - 0.08, 'order');
         renderOrderSlip();
       }
     } else if (action === 'open-suppliers') {
@@ -1897,18 +2288,25 @@
       if (tbl.status === 'seated_waiting_order') {
         startCookingForTable(tbl, '掌櫃');
       } else if (tbl.status === 'waiting_food') {
-        if (!tbl.foodReady) {
-          tbl.cookTimer = Math.max(0, tbl.cookTimer - 2.0);
-          if (tbl.cookTimer <= 0) tbl.foodReady = true;
-        }
+        tbl.orders.forEach(function (ord) {
+          if (ord.status === 'cooking') {
+            ord.cookTimer = Math.max(0, ord.cookTimer - 2.0);
+            if (ord.cookTimer <= 0) {
+              ord.status = 'ready';
+              ord.readyAge = 0;
+            }
+          }
+        });
+        syncTableSummary(tbl);
         if (tbl.patron && !tbl.patron.calmUsed) {
           tbl.patron.calmUsed = true;
           tbl.patron.patience = Math.min(tbl.patron.maxPatience, tbl.patron.patience + 2.5);
           tbl.patron.warnedAngry = false;
         }
-        spawnBubble('客官稍候，馬上就來！', tbl.x, tbl.y - 0.075, 'order');
+        spawnBubble('客官稍候，馬上就來！', tbl.x, tbl.y - 0.08, 'order');
       }
       renderOrderSlip();
+      if (typeof onHudUpdateCb === 'function') onHudUpdateCb();
     } else if (action === 'collect-bill' && tbl.status === 'paying') {
       settleTable(tbl, '掌櫃');
     }
@@ -2015,7 +2413,6 @@
     });
     if (slipLayer) slipLayer.addEventListener('click', handleSlipAction);
 
-    // Seed initial patrons onto tables always active at F class
     const active = getActiveTables();
     if (active[0]) spawnPatron(active[0]);
     if (active[1]) spawnPatron(active[1]);
@@ -2052,7 +2449,9 @@
     waiters.length = 0;
     tables.forEach(function (t) {
       t.status = 'empty';
+      t.patrons = [];
       t.patron = null;
+      t.orders = [];
       t.dish = null;
       t.stockConsumed = false;
       t.noStockTimer = 0;
@@ -2065,6 +2464,7 @@
       t.payWaitTimer = 0;
       t.assignedWaiterId = null;
       t.takenByWaiterName = '';
+      t.manualBonusTotal = 0;
     });
     syncStaff();
     spawnTimer = 1.1;
@@ -2082,6 +2482,9 @@
     closeOrderSlip: closeOrderSlip,
     onClassPromoted: onClassPromoted,
     resetFloor: resetFloor,
-    isPaused: isFloorPaused
+    isPaused: isFloorPaused,
+    getReadyQueue: getReadyQueue,
+    dispatchReadyDish: dispatchReadyDish,
+    getStaffActivityMap: getStaffActivityMap
   };
 })();

@@ -655,9 +655,15 @@
 
   function renderWealthBar() {
     const s = splitCurrency(state.money);
+    const A = window.TeahouseAssets;
+    const cIcon = function (k) {
+      return (A && typeof A.renderIconHtml === 'function')
+        ? A.renderIconHtml({ src: A.getCurrencyArt(k), alt: k, fallbackText: '', className: 'inline-art-icon', lazy: false })
+        : '';
+    };
     return (
       '<div class="casino-wealth-bar">' +
-        '<span>持有財富：<strong>' + (s.sign < 0 ? '-' : '') + s.gold.toLocaleString('zh-Hant') + ' 金 ' + s.silver + ' 銀 ' + s.copper + ' 銅</strong></span>' +
+        '<span class="inline-art-row">持有財富：<strong>' + (s.sign < 0 ? '-' : '') + cIcon('gold') + s.gold.toLocaleString('zh-Hant') + ' 金 ' + cIcon('silver') + s.silver + ' 銀 ' + cIcon('copper') + s.copper + ' 銅</strong></span>' +
         '<span class="casino-rate-note">匯率：1,000 銅 = 1 銀 ｜ 1,000 銀 = 1 金</span>' +
       '</div>'
     );
@@ -855,11 +861,17 @@
     if (!titleEl || !body) return;
 
     titleEl.textContent = '金玉賭坊 — 九龍城賭場';
+    const A = window.TeahouseAssets;
+    const gIcon = function (k) {
+      return (A && typeof A.renderIconHtml === 'function')
+        ? A.renderIconHtml({ src: A.getCasinoArt(k), alt: k, fallbackText: '', className: 'inline-art-icon', lazy: false })
+        : '';
+    };
     const tabsHtml =
       '<div class="casino-tabs">' +
-        '<button type="button" class="btn btn-sm ' + (activeTab === 'blackjack' ? 'btn-jade' : 'btn-wood') + '" data-action="casino-tab" data-tab="blackjack">🃏 廿一點 (&lt;50銅)</button>' +
-        '<button type="button" class="btn btn-sm ' + (activeTab === 'mahjong' ? 'btn-jade' : 'btn-wood') + '" data-action="casino-tab" data-tab="mahjong">🀄 麻將 (&lt;50銀)</button>' +
-        '<button type="button" class="btn btn-sm ' + (activeTab === 'texas' ? 'btn-jade' : 'btn-wood') + '" data-action="casino-tab" data-tab="texas">♠ 德州撲克 (&gt;50金)</button>' +
+        '<button type="button" class="btn btn-sm ' + (activeTab === 'blackjack' ? 'btn-jade' : 'btn-wood') + '" data-action="casino-tab" data-tab="blackjack"><span class="inline-art-row">' + (gIcon('blackjack') || '🃏 ') + '廿一點 (&lt;50銅)</span></button>' +
+        '<button type="button" class="btn btn-sm ' + (activeTab === 'mahjong' ? 'btn-jade' : 'btn-wood') + '" data-action="casino-tab" data-tab="mahjong"><span class="inline-art-row">' + (gIcon('mahjong') || '🀄 ') + '麻將 (&lt;50銀)</span></button>' +
+        '<button type="button" class="btn btn-sm ' + (activeTab === 'texas' ? 'btn-jade' : 'btn-wood') + '" data-action="casino-tab" data-tab="texas"><span class="inline-art-row">' + (gIcon('texas') || '♠ ') + '德州撲克 (&gt;50金)</span></button>' +
       '</div>';
 
     const noticeHtml = notice

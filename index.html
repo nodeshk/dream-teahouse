@@ -4,37 +4,28 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>有間茶樓 — 夢幻茶樓模擬經營</title>
-  <link rel="stylesheet" href="./style.css" />
-  <script src="./js/roster.js" defer></script>
-  <script src="./js/assets.js" defer></script>
-  <script src="./js/state.js" defer></script>
-  <script src="./js/floor.js" defer></script>
-  <script src="./js/battle.js" defer></script>
-  <script src="./js/farm.js" defer></script>
-  <script src="./js/tetris.js" defer></script>
-  <script src="./js/minesweeper.js" defer></script>
-  <script src="./js/pacman.js" defer></script>
-  <script src="./js/casino.js" defer></script>
-  <script src="./js/bank.js" defer></script>
-  <script src="./js/fishpool.js" defer></script>
-  <script src="./js/festival.js" defer></script>
-  <script src="./js/transition.js" defer></script>
-  <script src="./js/main.js" defer></script>
+  <link rel="stylesheet" href="./style.css?v=20261230d" />
+  <script src="./js/roster.js?v=20261230d" defer></script>
+  <script src="./js/assets.js?v=20261230d" defer></script>
+  <script src="./js/state.js?v=20261230d" defer></script>
+  <script src="./js/floor.js?v=20261230d" defer></script>
+  <script src="./js/battle.js?v=20261230d" defer></script>
+  <script src="./js/farm.js?v=20261230d" defer></script>
+  <script src="./js/tetris.js?v=20261230d" defer></script>
+  <script src="./js/minesweeper.js?v=20261230d" defer></script>
+  <script src="./js/pacman.js?v=20261230d" defer></script>
+  <script src="./js/casino.js?v=20261230d" defer></script>
+  <script src="./js/bank.js?v=20261230d" defer></script>
+  <script src="./js/fishpool.js?v=20261230d" defer></script>
+  <script src="./js/festival.js?v=20261230d" defer></script>
+  <script src="./js/transition.js?v=20261230d" defer></script>
+  <script src="./js/main.js?v=20261230d" defer></script>
 </head>
 <body>
   <div id="app">
-    <!-- Top Lacquer HUD Bar -->
+    <!-- Top Lacquer HUD Bar (Single-Row Streamlined Inn Style) -->
     <header id="top-bar">
-      <div class="hud-group">
-        <button type="button" class="pill pill-name" id="rename-rest-btn" title="點擊查看茶樓總覽與更改招牌名稱">
-          <span id="rest-name-display">有間茶樓</span>
-          <span class="edit-hint">✎</span>
-        </button>
-        <button type="button" class="pill pill-class" id="class-pill" title="查看茶樓等級與晉升條件">
-          <span>等級</span>
-          <span class="rank-badge rank-F" id="rest-rank-badge">茶攤</span>
-          <span id="rest-score-text">20/100</span>
-        </button>
+      <div class="hud-group hud-left">
         <button type="button" class="pill date-pill" id="date-pill" data-modal="calendar" title="點擊查看年度節氣年曆與九龍城節慶活動">
           <div class="date-pill-top">
             <span id="date-text">立春 第一週</span>
@@ -47,52 +38,43 @@
         <button type="button" class="pill pill-money" id="money-pill" data-modal="bank" title="點擊開啟京華錢莊：資產明細、五行股市與借貸">
           <span class="money-label">財富</span>
           <span id="money-text">3銀 500銅</span>
-          <span class="edit-hint">錢莊</span>
+        </button>
+        <button type="button" class="pill pill-ambience" id="ambience-pill" data-modal="suppliers" title="茶樓環境值：影響賓客賞心程度（前往裝潢供應商提升）">
+          <span class="ambience-label">環境</span>
+          <span id="ambience-text">10</span>
+        </button>
+        <button type="button" class="pill pill-class" id="class-pill" title="查看茶樓等級與晉升條件">
+          <span class="rank-badge rank-F" id="rest-rank-badge">茶攤</span>
+          <span id="rest-score-text">20/100</span>
         </button>
       </div>
 
-      <nav class="hud-group" aria-label="主要功能">
-        <button type="button" class="btn-hud-icon" data-modal="suppliers">
-          <span class="hud-icon-circle" aria-hidden="true">商</span>
-          <span class="hud-icon-label">供應商</span>
-        </button>
-        <button type="button" class="btn-hud-icon" data-modal="inventory" title="查看五大核心食材庫存與快速補貨">
-          <span class="hud-icon-circle" aria-hidden="true">庫</span>
-          <span class="hud-icon-label">庫存</span>
-        </button>
-        <button type="button" class="btn-hud-icon jade" data-modal="farm" title="茶樓農田：挑戰數獨開墾農地，每小時自動種植瓜菜">
-          <span class="hud-icon-circle" aria-hidden="true">田</span>
-          <span class="hud-icon-label">農田</span>
-        </button>
-        <button type="button" class="btn-hud-icon jade" data-modal="fishpool" title="茶樓魚塘：挑戰釣魚大師，達標每小時自動產出海鮮">
-          <span class="hud-icon-circle" aria-hidden="true">漁</span>
-          <span class="hud-icon-label">魚塘</span>
+      <nav class="hud-group hud-right" aria-label="主要功能">
+        <button type="button" class="btn-hud-icon" id="rename-rest-btn" title="茶樓總覽與更改招牌名稱">
+          <span class="hud-icon-circle" aria-hidden="true">樓</span>
+          <span class="hud-icon-label" id="rest-name-display">有間茶樓</span>
         </button>
         <button type="button" class="btn-hud-icon" data-modal="menu" title="經典中華菜譜：解鎖、升級與調整供應">
           <span class="hud-icon-circle" aria-hidden="true">譜</span>
           <span class="hud-icon-label">菜譜</span>
         </button>
-        <button type="button" class="btn-hud-icon" data-modal="kitchen" title="廚房管理：廚師夥伴與後廚灶具狀況">
-          <span class="hud-icon-circle" aria-hidden="true">廚</span>
-          <span class="hud-icon-label">廚房</span>
+        <button type="button" class="btn-hud-icon jade" id="logistics-hud-btn" data-modal="suppliers" title="後勤管理：供應商／庫存／農田／魚塘">
+          <span class="hud-icon-circle" aria-hidden="true">勤</span>
+          <span class="hud-icon-label">後勤</span>
         </button>
-        <button type="button" class="btn-hud-icon" data-modal="waiters" title="外堂管理：跑堂夥伴與裝潢狀況">
-          <span class="hud-icon-circle" aria-hidden="true">堂</span>
-          <span class="hud-icon-label">外堂</span>
-        </button>
-        <button type="button" class="btn-hud-icon" id="restroom-hud-btn" data-modal="restroom" title="伙計歇房：手動安排當值或開啟自動輪值，恢復伙計體力">
-          <span class="hud-icon-circle" aria-hidden="true">歇</span>
-          <span class="hud-icon-label">歇房</span>
+        <button type="button" class="btn-hud-icon" id="personnel-hud-btn" data-modal="kitchen" title="人事管理：廚房／外堂／歇房">
+          <span class="hud-icon-circle" aria-hidden="true">人</span>
+          <span class="hud-icon-label">人事</span>
         </button>
         <button type="button" class="btn-hud-icon crimson has-alert" id="event-hud-btn" hidden title="處理進行中的突發事件">
           <span class="hud-icon-circle" aria-hidden="true">事</span>
-          <span class="hud-icon-label">突發事件</span>
+          <span class="hud-icon-label">事件</span>
         </button>
-        <button type="button" class="btn-hud-icon" data-modal="newspaper">
+        <button type="button" class="btn-hud-icon" data-modal="newspaper" title="茶樓風雲報">
           <span class="hud-icon-circle" aria-hidden="true">報</span>
           <span class="hud-icon-label">報紙</span>
         </button>
-        <button type="button" class="btn-hud-icon jade" id="map-toggle-btn">
+        <button type="button" class="btn-hud-icon jade" id="map-toggle-btn" title="開啟九龍城地圖">
           <span class="hud-icon-circle" aria-hidden="true">圖</span>
           <span class="hud-icon-label">九龍城</span>
         </button>
@@ -151,13 +133,24 @@
       </section>
     </main>
 
-    <!-- Split Bottom Dock -->
+    <!-- Split Bottom Dock (仙劍客棧 2 Style: Ready-Dish Queue + Tall Staff Cards) -->
     <footer id="bottom-dock">
-      <div class="dock-section" id="dock-dishes">
-        <div class="dock-label">招牌菜譜</div>
+      <div class="dock-section dock-dishes-wrap" id="dock-dishes">
+        <div class="dock-label">出菜佇列</div>
       </div>
-      <div class="dock-section" id="dock-staff">
-        <div class="dock-label">值班伙計</div>
+      <div class="dock-staff-wrap" id="dock-staff-wrap">
+        <div class="dock-section" id="dock-staff">
+          <div class="dock-label">當值伙計</div>
+        </div>
+        <div class="dock-controls-col">
+          <button type="button" class="dock-ctrl-btn" id="dock-role-toggle" title="切換顯示跑堂或廚師">
+            <span class="dock-ctrl-icon">⇄</span>
+            <span class="dock-ctrl-label" id="dock-role-label">跑堂</span>
+          </button>
+          <button type="button" class="dock-ctrl-btn dock-collapse-btn" id="dock-collapse-btn" title="收合／展開底欄">
+            <span class="dock-ctrl-icon" id="dock-collapse-icon">⌄</span>
+          </button>
+        </div>
       </div>
     </footer>
   </div>
@@ -176,6 +169,9 @@
   <!-- Starting Page Overlay -->
   <section id="start-screen" class="active" aria-label="遊戲首頁">
     <div class="start-card">
+      <div class="start-signboard-art" aria-hidden="true">
+        <img src="./assets/ui/signboard_frame.png" alt="" decoding="async" onerror="this.parentElement.style.display='none'" />
+      </div>
       <div class="start-crest" aria-hidden="true">茶</div>
       <h1 class="start-title">有間茶樓</h1>
       <p class="start-subtitle">夢幻茶樓模擬經營 · 掌勺奉茶 · 仗劍開商路</p>

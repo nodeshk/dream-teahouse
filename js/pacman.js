@@ -633,7 +633,7 @@
         '</div>' +
         '<div class="pacman-sidebar">' +
           '<div class="tetris-stat-card">' +
-            '<div class="tetris-stat-label">頭版招貼目標</div>' +
+            '<div class="tetris-stat-label inline-art-row">' + (window.TeahouseAssets ? window.TeahouseAssets.renderIconHtml({ src: window.TeahouseAssets.getSystemArt('pacman'), alt: '', fallbackText: '', className: 'inline-art-icon md', lazy: false }) : '') + '頭版招貼目標</div>' +
             '<div style="font-size:12px;font-weight:800;margin-top:3px;">吃光所有茶豆即可刊登！成功：評分 <b>+' + adStats.scoreReward + '</b>、銅錢 <b>+' + formatNum(adStats.moneyReward) + '</b></div>' +
             '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">「' + escapeHtml(formatRestRankLabel(state.restClass)) + '」剩餘：<strong>' + adStats.remainingThisRank + ' / ' + adStats.maxPerRank + ' 次</strong></div>' +
           '</div>' +

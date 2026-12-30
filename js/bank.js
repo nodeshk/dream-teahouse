@@ -356,11 +356,17 @@
     const ls = getLoanStats();
     const netWorth = state.money + ds.balance + portVal - ls.totalDebt;
 
+    const A = window.TeahouseAssets;
+    const cIcon = function (k) {
+      return (A && typeof A.renderIconHtml === 'function')
+        ? A.renderIconHtml({ src: A.getCurrencyArt(k), alt: k, fallbackText: '', className: 'inline-art-icon', lazy: false })
+        : '';
+    };
     return (
       '<div class="bank-summary-grid">' +
         '<div class="upgrade-stat">' +
           '<span>持有現金（1金=1,000銀=1,000,000銅）</span>' +
-          '<strong>' + (s.sign < 0 ? '-' : '') + s.gold.toLocaleString('zh-Hant') + '金 ' + s.silver + '銀 ' + s.copper + '銅</strong>' +
+          '<strong class="inline-art-row">' + (s.sign < 0 ? '-' : '') + cIcon('gold') + s.gold.toLocaleString('zh-Hant') + '金 ' + cIcon('silver') + s.silver + '銀 ' + cIcon('copper') + s.copper + '銅</strong>' +
         '</div>' +
         '<div class="upgrade-stat">' +
           '<span>錢莊存款 / 預估月息（' + depRatePct + '%）</span>' +

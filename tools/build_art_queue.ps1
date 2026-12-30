@@ -82,7 +82,7 @@ $starterNames = @('白勝', '王定六', '傻大姐', '墜兒', '焦大')
 $ssNames = @('盧俊義', '關勝', '公孫勝', '燕青', '賈元春', '平兒', '薛寶釵', '北靜王', '賈母', '王熙鳳', '探春', '鴛鴦')
 
 $styleIcon = 'classic Chinese inn RPG game icon, warm hand-painted Song-Ming dynasty illustration style, crisp dark brown ink lineart, rich gouache and watercolor shading, antique gold and lacquer accents, centered single subject on clean solid neutral parchment background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark, no frame, blank wooden surfaces where present'
-$stylePortrait = 'classic Chinese inn RPG character bust portrait, warm hand-painted Song-Ming dynasty illustration style, expressive face, crisp ink lineart, soft watercolor gouache shading, soft warm studio rim lighting, crimson jade antique gold clothing accents, solo single character only, completely empty plain solid warm parchment cream studio background for clean cutout, head and shoulders centered, strictly no lanterns, no lamps, no furniture, no tables, no teapots, no windows, no lattice, no other people, no background objects, no props, no text, no calligraphy, no Chinese characters, no logo, no watermark, no signature'
+$stylePortrait = 'adorable cute 2-head-tall Q-version chibi anime RPG character bust portrait, big expressive sparkling glossy eyes, soft rosy cheeks, cute small nose and mouth, delicate hand-painted dark brown ink linework and soft cel-shaded watercolor gouache coloring, charming Song-Ming dynasty historical clothing, solo single chibi character head and shoulders centered, painted directly against a plain solid flat muted sage-umber studio wall background (#5d625a), natural seamless edge where dark hair and clothes meet the flat dark studio wall directly, warm soft portrait lighting'
 $styleBoss = 'classic Chinese inn RPG enemy boss full upper-body portrait, warm hand-painted Song-Ming dynasty illustration style, dramatic crisp ink lineart, rich gouache shading, imposing martial aura, centered on clean solid dark neutral background for clean cutout, strictly no text, no calligraphy, no Chinese characters, no logo, no watermark'
 $styleScene = 'classic Chinese inn RPG wide environmental illustration, warm hand-painted Song-Ming dynasty aesthetic, rich ink linework and lush gouache coloring, glowing red lanterns, warm timber eaves, cinematic depth, blank wooden signboards without writing, strictly no text, no calligraphy, no Chinese characters, no UI, no logo, no watermark'
 
@@ -357,7 +357,7 @@ function Build-CharPrompt($ch, [bool]$isSS, [bool]$isStarter) {
     'burnished bronze ochre and chestnut brown sash',
     'emerald forest green and pale gold piping'
   )
-  $chefLooks = @(
+  $maleChefLooks = @(
     'neat tied-back topknot with cloth headband, resolute brow',
     'braided side-lock with wooden hair pin, warm hearty grin',
     'folded linen chef wrap cap, calm focused gaze',
@@ -365,21 +365,38 @@ function Build-CharPrompt($ch, [bool]$isSS, [bool]$isStarter) {
     'tidy bearded jawline and scholar-hero hair bun, steady expression',
     'youthful clean-shaven face with ribboned ponytail, eager smile'
   )
-  $waiterLooks = @(
+  $femaleChefLooks = @(
+    'spirited high ponytail with red cloth ribbon, confident smile',
+    'neat braided hair buns with jade hair pin, lively bright eyes',
+    'folded linen chef wrap cap with soft side bangs, warm cheerful grin',
+    'sleek martial topknot with silk scarf tie, playful determined gaze',
+    'twin braided locks tucked behind ears, bright energetic expression',
+    'tied-back hair with floral cloth headband, friendly eager smile'
+  )
+  $maleWaiterLooks = @(
+    'tidy scholar cap with silk cord and polite welcoming smile',
+    'neat topknot with simple jade headband, cheerful bright eyes',
+    'clean-shaven youthful face with dark cloth headscarf, gentle smile',
+    'refined short hair bun with plain wooden pin, calm friendly bearing',
+    'tidy braided tail with subtle silver cord, warm attentive grin',
+    'elderly-styled neat cap and dignified brows, honest loyal expression'
+  )
+  $femaleWaiterLooks = @(
     'graceful coiled bun with delicate jade hairpin, serene smile',
     'soft side-swept hair with pearl comb ornament, bright attentive eyes',
     'classic refined silk hair ribbon and gentle dimpled expression',
     'elegant low chignon with tiny gold plum blossom pin, poised bearing',
-    'tidy scholar cap with silk cord and polite welcoming smile',
+    'sweet soft bangs with flowing silk ribbon, polite welcoming smile',
     'neat youthful twin-loop coiffure with coral bead pin, lively charm'
   )
   $pIdx = ([int]$ch.index) % $palettes.Count
   $palette = $palettes[$pIdx]
-  $look = if ($ch.role -eq 'chef') {
-    $chefLooks[([int]$ch.index) % $chefLooks.Count]
+  $lookPool = if ($ch.role -eq 'chef') {
+    if ($ch.gender -eq 'F') { $femaleChefLooks } else { $maleChefLooks }
   } else {
-    $waiterLooks[([int]$ch.index) % $waiterLooks.Count]
+    if ($ch.gender -eq 'F') { $femaleWaiterLooks } else { $maleWaiterLooks }
   }
+  $look = $lookPool[([int]$ch.index) % $lookPool.Count]
   $moodDesc = if ($ch.group -like '天*星') {
     'charismatic senior martial commander presence'
   } elseif ($ch.group -like '地*星') {

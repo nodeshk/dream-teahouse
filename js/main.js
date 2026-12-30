@@ -123,6 +123,44 @@
   let upgradePromptShownForClass = null;
   let mapNotice = null;
   let confirmingRestart = false;
+  let dockStaffRole = 'waiter'; // 'waiter' | 'chef'
+  let dockCollapsed = false;
+
+  function renderLogisticsTabs(active) {
+    const items = [
+      { key: 'suppliers', label: '商 · 供應商' },
+      { key: 'inventory', label: '庫 · 庫存' },
+      { key: 'farm', label: '田 · 農田' },
+      { key: 'fishpool', label: '漁 · 魚塘' }
+    ];
+    return (
+      '<div class="modal-group-tabs" role="tablist" aria-label="後勤管理">' +
+        items.map(function (it) {
+          return '<button type="button" class="modal-group-tab' + (active === it.key ? ' active' : '') + '" data-action="switch-modal" data-modal-target="' + it.key + '">' + it.label + '</button>';
+        }).join('') +
+      '</div>'
+    );
+  }
+
+  function renderPersonnelTabs(active) {
+    const items = [
+      { key: 'kitchen', label: '廚 · 廚房' },
+      { key: 'waiters', label: '堂 · 外堂' },
+      { key: 'restroom', label: '歇 · 歇房' }
+    ];
+    return (
+      '<div class="modal-group-tabs" role="tablist" aria-label="人事管理">' +
+        items.map(function (it) {
+          return '<button type="button" class="modal-group-tab' + (active === it.key ? ' active' : '') + '" data-action="switch-modal" data-modal-target="' + it.key + '">' + it.label + '</button>';
+        }).join('') +
+      '</div>'
+    );
+  }
+
+  window.TeahouseMainTabs = {
+    renderLogisticsTabs: renderLogisticsTabs,
+    renderPersonnelTabs: renderPersonnelTabs
+  };
 
   function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, function (ch) {
@@ -291,27 +329,42 @@
       }
     }
 
+    const ambEl = document.getElementById('ambience-text');
+    if (ambEl) ambEl.textContent = String(state.ambience || 0);
+
     const hasEmptyStock = ING_KEYS.some(function (k) { return (state.stock[k] || 0) <= 0; });
+    const farmReady = Boolean(window.TeahouseFarm && window.TeahouseFarm.getStats().pendingReady > 0);
+    const fishReady = Boolean(window.TeahouseFishPool && window.TeahouseFishPool.getStats().pendingReady > 0);
     const invBtn = document.querySelector('[data-modal="inventory"]');
     if (invBtn) invBtn.classList.toggle('has-alert', hasEmptyStock);
-
     const farmBtn = document.querySelector('[data-modal="farm"]');
-    if (farmBtn && window.TeahouseFarm) {
-      farmBtn.classList.toggle('has-alert', window.TeahouseFarm.getStats().pendingReady > 0);
-    }
-
+    if (farmBtn) farmBtn.classList.toggle('has-alert', farmReady);
     const fishBtn = document.querySelector('[data-modal="fishpool"]');
-    if (fishBtn && window.TeahouseFishPool) {
-      fishBtn.classList.toggle('has-alert', window.TeahouseFishPool.getStats().pendingReady > 0);
+    if (fishBtn) fishBtn.classList.toggle('has-alert', fishReady);
+    const logisticsBtn = document.getElementById('logistics-hud-btn');
+    if (logisticsBtn) {
+      logisticsBtn.classList.toggle('has-alert', hasEmptyStock || farmReady || fishReady);
+      logisticsBtn.title = hasEmptyStock
+        ? '⚠ 有食材缺料！點擊進入後勤管理（供應商／庫存／農田／魚塘）'
+        : (farmReady || fishReady)
+          ? '農田／魚塘有待收成食材！點擊進入後勤管理'
+          : '後勤管理：供應商／庫存／農田／魚塘';
     }
 
     const restBtn = document.getElementById('restroom-hud-btn');
-    if (restBtn && typeof getRestRoomStats === 'function') {
-      const rr = getRestRoomStats();
-      restBtn.classList.toggle('has-alert', rr.lowStaminaOnDuty > 0);
-      restBtn.title = rr.lowStaminaOnDuty > 0
-        ? '⚠ 有 ' + rr.lowStaminaOnDuty + ' 位當值伙計體力偏低！點擊進入伙計歇房輪值'
-        : '伙計歇房：值班 ' + (rr.onDutyChefs + rr.onDutyWaiters) + ' 人 · 休息 ' + (rr.restingChefs + rr.restingWaiters) + ' 人' + (rr.autoRotate ? '（自動輪值中）' : '');
+    const rrStats = typeof getRestRoomStats === 'function' ? getRestRoomStats() : null;
+    if (restBtn && rrStats) {
+      restBtn.classList.toggle('has-alert', rrStats.lowStaminaOnDuty > 0);
+      restBtn.title = rrStats.lowStaminaOnDuty > 0
+        ? '⚠ 有 ' + rrStats.lowStaminaOnDuty + ' 位當值伙計體力偏低！點擊進入伙計歇房輪值'
+        : '伙計歇房：值班 ' + (rrStats.onDutyChefs + rrStats.onDutyWaiters) + ' 人 · 休息 ' + (rrStats.restingChefs + rrStats.restingWaiters) + ' 人' + (rrStats.autoRotate ? '（自動輪值中）' : '');
+    }
+    const personnelBtn = document.getElementById('personnel-hud-btn');
+    if (personnelBtn && rrStats) {
+      personnelBtn.classList.toggle('has-alert', rrStats.lowStaminaOnDuty > 0);
+      personnelBtn.title = rrStats.lowStaminaOnDuty > 0
+        ? '⚠ 有 ' + rrStats.lowStaminaOnDuty + ' 位當值伙計體力偏低！點擊進入人事管理'
+        : '人事管理：廚房／外堂／歇房';
     }
 
     const mapBtn = document.getElementById('map-toggle-btn');
@@ -331,57 +384,85 @@
       }
     }
 
-    // Dishes dock (left) — only unlocked dishes appear
-    const dishDock = document.getElementById('dock-dishes');
-    const unlockedDishes = state.menu.filter(function (d) { return d.unlocked; });
-    dishDock.innerHTML = '<div class="dock-label is-clickable" title="點擊開啟經典中華菜譜管理（已解鎖 ' + unlockedDishes.length + '/' + state.menu.length + ' 道）">招牌菜譜</div>';
-    const dishDockLabel = dishDock.querySelector('.dock-label');
-    if (dishDockLabel) {
-      dishDockLabel.addEventListener('click', function () {
-        openModal('menu');
-      });
-    }
-    unlockedDishes.forEach(function (d) {
-      const mult = state.trends.mult[d.cat] || 1;
-      const stockCount = getDishMinStock(d);
-      const lv = Math.max(1, Number(d.level) || 1);
-      const dishRank = d.rank || 'F';
-      const trendHtml = mult > 1.05
-        ? '<span class="dish-trend up">▲</span>'
-        : mult < 0.95
-          ? '<span class="dish-trend down">▼</span>'
-          : '';
-      const el = document.createElement('div');
-      const isOutOfStock = !hasDishStock(d);
-      el.className = 'dish-card' + (d.enabled ? '' : ' off') + (isOutOfStock ? ' out-of-stock' : '');
-      el.title = isOutOfStock ? '部分食材已用盡，廚師無法製作' : (d.enabled ? '點擊暫停供應' : '點擊恢復供應');
-      el.innerHTML =
-        '<div class="dish-stock-badge' + (stockCount <= 3 ? ' low' : '') + '">' +
-        (isOutOfStock ? '缺料 0' : escapeHtml(formatRestRankLabel(dishRank)) + '·可做 ' + stockCount) +
-        '</div>' +
-        (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getDishArt(d.id), d.name, '', 'dock-dish-art', false) : '') +
-        '<div class="dish-name">' + escapeHtml(d.name) + '</div>' +
-        '<div class="dish-sub"><span class="dish-lv-badge">Lv.' + lv + '</span> ' + d.price + '文 ' + trendHtml + '</div>';
-      el.addEventListener('click', function () {
-        d.enabled = !d.enabled;
-        renderHUD();
-        saveGame();
-      });
-      dishDock.appendChild(el);
-    });
+    const bottomDock = document.getElementById('bottom-dock');
+    if (bottomDock) bottomDock.classList.toggle('is-collapsed', dockCollapsed);
+    const collapseIcon = document.getElementById('dock-collapse-icon');
+    if (collapseIcon) collapseIcon.textContent = dockCollapsed ? '⌃' : '⌄';
+    const roleLabel = document.getElementById('dock-role-label');
+    if (roleLabel) roleLabel.textContent = dockStaffRole === 'chef' ? '廚師' : '跑堂';
 
-    // Staff dock (right)
-    const staffDock = document.getElementById('dock-staff');
-    const maxTotalStaff = limits.maxChefs + limits.maxWaiters;
-    const curTotalStaff = state.chefs.length + state.waiters.length;
-    staffDock.innerHTML = '<div class="dock-label is-clickable" title="點擊開啟伙計歇房（值班伙計 ' + curTotalStaff + '/' + maxTotalStaff + ' · ' + formatRestRankLabel(state.restClass) + '上限）">值班伙計</div>';
-    const staffDockLabel = staffDock.querySelector('.dock-label');
-    if (staffDockLabel) {
-      staffDockLabel.addEventListener('click', function () {
-        openModal('restroom');
+    // Bottom-left Dock: Live Hybrid Ready-Dish Serving Queue (with fallback menu preview)
+    const dishDock = document.getElementById('dock-dishes');
+    const readyQueue = (window.TeahouseFloor && typeof window.TeahouseFloor.getReadyQueue === 'function')
+      ? window.TeahouseFloor.getReadyQueue()
+      : [];
+    const unlockedDishes = state.menu.filter(function (d) { return d.unlocked; });
+
+    if (readyQueue.length > 0) {
+      dishDock.innerHTML = '<div class="dock-label is-clickable ready-mode" title="點擊待送菜牌可立即派跑堂急送（速度 +15% · 賞銀 +5文）">出菜佇列</div>';
+      const qLabel = dishDock.querySelector('.dock-label');
+      if (qLabel) qLabel.addEventListener('click', function () { openModal('menu'); });
+
+      readyQueue.forEach(function (item) {
+        const d = item.dish;
+        const isRush = (item.readyAge || 0) > 1.2 || item.urgency < 0.45;
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'ready-dish-card' + (isRush ? ' rush-glow' : '') + (item.manualBoost ? ' boosted' : '');
+        el.title = '點擊立即派跑堂急送至 ' + item.tableId + '桌（+15% 速度 · +5文賞銀）';
+        el.innerHTML =
+          '<div class="ready-dish-table">' + item.tableId + '<br/>桌</div>' +
+          '<div class="ready-dish-body">' +
+            (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getDishArt(d.id), d.name, '🍲', 'ready-dish-art', false) : '<span class="ready-dish-emoji">🍲</span>') +
+            '<div class="ready-dish-name">' + escapeHtml(d.name) + '</div>' +
+          '</div>' +
+          (isRush ? '<span class="ready-dish-rush-badge">急送</span>' : '');
+        el.addEventListener('click', function () {
+          if (window.TeahouseFloor && typeof window.TeahouseFloor.dispatchReadyDish === 'function') {
+            window.TeahouseFloor.dispatchReadyDish(item.uid);
+          }
+        });
+        dishDock.appendChild(el);
+      });
+    } else {
+      dishDock.innerHTML = '<div class="dock-label is-clickable" title="出菜佇列候菜中 · 點擊開啟菜譜管理（已解鎖 ' + unlockedDishes.length + '/' + state.menu.length + ' 道）">候菜中</div>';
+      const dishDockLabel = dishDock.querySelector('.dock-label');
+      if (dishDockLabel) dishDockLabel.addEventListener('click', function () { openModal('menu'); });
+      unlockedDishes.forEach(function (d) {
+        const mult = state.trends.mult[d.cat] || 1;
+        const stockCount = getDishMinStock(d);
+        const lv = Math.max(1, Number(d.level) || 1);
+        const isOutOfStock = !hasDishStock(d);
+        const trendHtml = mult > 1.05 ? '<span class="dish-trend up">▲</span>' : mult < 0.95 ? '<span class="dish-trend down">▼</span>' : '';
+        const el = document.createElement('div');
+        el.className = 'dish-card ready-fallback' + (d.enabled ? '' : ' off') + (isOutOfStock ? ' out-of-stock' : '');
+        el.title = isOutOfStock ? '部分食材已用盡，廚師無法製作' : (d.enabled ? '點擊暫停供應' : '點擊恢復供應');
+        el.innerHTML =
+          '<div class="dish-stock-badge' + (stockCount <= 3 ? ' low' : '') + '">' + (isOutOfStock ? '缺料' : ('可做 ' + stockCount)) + '</div>' +
+          (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getDishArt(d.id), d.name, '', 'dock-dish-art', false) : '') +
+          '<div class="dish-name">' + escapeHtml(d.name) + '</div>' +
+          '<div class="dish-sub"><span class="dish-lv-badge">Lv.' + lv + '</span> ' + d.price + '文 ' + trendHtml + '</div>';
+        el.addEventListener('click', function () {
+          d.enabled = !d.enabled;
+          renderHUD();
+          saveGame();
+        });
+        dishDock.appendChild(el);
       });
     }
-    state.chefs.concat(state.waiters).forEach(function (p) {
+
+    // Bottom-right Dock: Tall 仙劍客棧 2 Portrait Staff Cards filtered by role toggle
+    const staffDock = document.getElementById('dock-staff');
+    const activityMap = (window.TeahouseFloor && typeof window.TeahouseFloor.getStaffActivityMap === 'function')
+      ? window.TeahouseFloor.getStaffActivityMap()
+      : {};
+    const dockList = dockStaffRole === 'chef' ? state.chefs : state.waiters;
+    const dockTitleText = dockStaffRole === 'chef' ? '當值廚師' : '當值跑堂';
+    staffDock.innerHTML = '<div class="dock-label is-clickable" title="點擊開啟伙計歇房輪值">' + dockTitleText + '</div>';
+    const staffDockLabel = staffDock.querySelector('.dock-label');
+    if (staffDockLabel) staffDockLabel.addEventListener('click', function () { openModal('restroom'); });
+
+    dockList.forEach(function (p) {
       if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(p);
       const r = calcRank(p.stats);
       const prof = getStaffProfile(p);
@@ -392,25 +473,50 @@
       const stMax = Math.max(STAMINA_MIN, Number(p.maxStamina) || 100);
       const stPct = Math.max(0, Math.min(100, Math.round((stCur / stMax) * 100)));
       const stCls = stPct <= 0 ? 'exhausted' : (stPct <= 25 ? 'low' : '');
-      const orbIcon = isResting ? '💤' : (isChef ? '🔥' : '🍵');
-      const orbTitle = isResting ? '歇房恢復體力中' : (isChef ? '掌勺·護衛' : '奉茶·先鋒');
+
+      const act = activityMap[p.id] || null;
+      let orbInner = '';
+      let orbTitle = isResting ? '歇房休息中' : (isChef ? '後廚掌勺' : '前廳奉茶');
+      let orbClass = 'staff-overhead-orb';
+      if (isResting) {
+        orbInner = '💤';
+        orbClass += ' is-rest';
+      } else if (act && act.dish && window.TeahouseAssets) {
+        orbInner = renderIconMarkup(window.TeahouseAssets.getDishArt(act.dish.id), act.dish.name, '🍲', 'overhead-dish-art', false);
+        orbTitle = act.label || act.dish.name;
+        orbClass += ' is-dish';
+      } else if (act && act.kind === 'order') {
+        orbInner = '📜';
+        orbTitle = act.label;
+      } else if (act && act.kind === 'bill') {
+        orbInner = '💰';
+        orbTitle = act.label;
+      } else {
+        const orbMoveKey = isChef ? (p.kitchenRole || 'idle') : (p.waiterRole || 'walk');
+        const orbArtSrc = (window.TeahouseAssets && typeof window.TeahouseAssets.getMovementArt === 'function')
+          ? window.TeahouseAssets.getMovementArt(isChef ? 'chef' : 'waiter', orbMoveKey)
+          : null;
+        orbInner = orbArtSrc
+          ? renderIconMarkup(orbArtSrc, orbMoveKey, isChef ? '🔥' : '🍵', 'overhead-dish-art', false)
+          : (isChef ? '🔥' : '🍵');
+      }
+
       const el = document.createElement('div');
-      el.className = 'staff-card' + (isResting ? ' is-resting' : '');
+      el.className = 'staff-card inn-card' + (isResting ? ' is-resting' : '');
       el.setAttribute('role', 'button');
       el.setAttribute('tabindex', '0');
       el.setAttribute('data-gender', prof.gender);
-      el.title = '點擊查看「' + prof.nickname + '」' + p.name + ' 人物卡（' + (isResting ? '休息中' : '值班中') + ' · 體力 ' + stCur + '/' + stMax + ' · Lv.' + lv + '）';
+      el.title = prof.nickname + ' · ' + p.name + '（' + orbTitle + ' · 體力 ' + stCur + '/' + stMax + ' · Lv.' + lv + '）';
       el.innerHTML =
-        '<div class="staff-dock-nick"><span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(prof.nickname) + '</span></span></div>' +
-        '<div class="staff-avatar-wrap" data-gender="' + escapeHtml(prof.gender) + '">' +
-          renderPortraitMarkup(p, p.role, 'staff-avatar ' + escapeHtml(p.role), false, '') +
-          '<span class="staff-task-orb" title="' + orbTitle + '">' + orbIcon + '</span>' +
+        '<div class="' + orbClass + '" title="' + escapeHtml(orbTitle) + '">' + orbInner + '</div>' +
+        '<div class="inn-portrait-frame" data-gender="' + escapeHtml(prof.gender) + '">' +
+          renderPortraitMarkup(p, p.role, 'inn-portrait-art ' + escapeHtml(p.role), false, '') +
+          '<span class="inn-rank-corner rank-badge rank-' + escapeHtml(r) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(r)) + '</span>' +
         '</div>' +
-        '<div class="staff-name">' + escapeHtml(p.name) + '</div>' +
-        '<div class="dock-stamina-bar" title="體力 ' + stCur + '/' + stMax + '"><div class="dock-stamina-fill ' + stCls + '" style="width:' + stPct + '%"></div></div>' +
-        '<div class="staff-role">' +
-          '<span class="staff-lv-mini">' + (isResting ? '休' : ('Lv.' + lv)) + '</span>' +
-          '<span class="rank-badge rank-' + escapeHtml(r) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(r)) + '</span>' +
+        '<div class="dock-stamina-bar inn-stamina" title="體力 ' + stCur + '/' + stMax + '"><div class="dock-stamina-fill ' + stCls + '" style="width:' + stPct + '%"></div></div>' +
+        '<div class="inn-name-strip">' +
+          '<span class="inn-name-text">' + escapeHtml(p.name) + '</span>' +
+          '<span class="inn-lv-text">' + (isResting ? '休' : ('Lv.' + lv)) + '</span>' +
         '</div>';
       el.addEventListener('click', function () {
         openStaffCardModal(p.role, p.id, null);
@@ -580,9 +686,9 @@
         '<div>♠ 德州撲克：單局下注 <b>&gt; 50 金</b>（≥ 51 金）</div>' +
       '</div>' +
       '<div class="district-actions">' +
-        '<button type="button" class="btn btn-wood btn-sm" data-action="open-casino" data-tab="blackjack">廿一點 (&lt;50銅)</button>' +
-        '<button type="button" class="btn btn-jade btn-sm" data-action="open-casino" data-tab="mahjong">麻將 (&lt;50銀)</button>' +
-        '<button type="button" class="btn btn-sm" data-action="open-casino" data-tab="texas">德州撲克 (&gt;50金)</button>' +
+        '<button type="button" class="btn btn-wood btn-sm" data-action="open-casino" data-tab="blackjack"><span class="inline-art-row">' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getCasinoArt('blackjack'), '', '', 'inline-art-icon', false) : '') + '廿一點 (&lt;50銅)</span></button>' +
+        '<button type="button" class="btn btn-jade btn-sm" data-action="open-casino" data-tab="mahjong"><span class="inline-art-row">' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getCasinoArt('mahjong'), '', '', 'inline-art-icon', false) : '') + '麻將 (&lt;50銀)</span></button>' +
+        '<button type="button" class="btn btn-sm" data-action="open-casino" data-tab="texas"><span class="inline-art-row">' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getCasinoArt('texas'), '', '', 'inline-art-icon', false) : '') + '德州撲克 (&gt;50金)</span></button>' +
       '</div>';
     grid.appendChild(casinoCard);
 
@@ -1021,11 +1127,11 @@
             renderGenderBadge(prof.gender) +
             '<span class="staff-lv-pill lg">Lv.' + lv + '</span>' +
           '</div>' +
-          '<div class="char-card-rank-row">' +
-            '<span>目前評級 <span class="rank-badge rank-' + escapeHtml(curRank) + '">' + escapeHtml(formatRankLabel(curRank)) + '</span></span>' +
-            '<span class="char-rank-arrow">➔</span>' +
-            '<span>潛力上限 <span class="rank-badge rank-' + escapeHtml(prof.maxRank) + '">' + escapeHtml(formatRankLabel(prof.maxRank)) + '</span></span>' +
-          '</div>' +
+      '<div class="char-card-rank-row">' +
+        '<span>目前評級 ' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getRankArt(curRank), formatRankLabel(curRank), '', 'rank-art-icon', false) : '') + '<span class="rank-badge rank-' + escapeHtml(curRank) + '">' + escapeHtml(formatRankLabel(curRank)) + '</span></span>' +
+        '<span class="char-rank-arrow">➔</span>' +
+        '<span>潛力上限 ' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getRankArt(prof.maxRank), formatRankLabel(prof.maxRank), '', 'rank-art-icon', false) : '') + '<span class="rank-badge rank-' + escapeHtml(prof.maxRank) + '">' + escapeHtml(formatRankLabel(prof.maxRank)) + '</span></span>' +
+      '</div>' +
         '</div>' +
       '</div>' +
 
@@ -1307,10 +1413,11 @@
       ? getRestRoomStats()
       : { onDutyChefs: state.chefs.length, restingChefs: 0, onDutyWaiters: state.waiters.length, restingWaiters: 0, lowStaminaOnDuty: 0, avgOnDutyPct: 100, autoRotate: false };
     body.innerHTML =
+      renderPersonnelTabs('restroom') +
       renderSceneBanner('interior_restroom_lounge', '伙計歇房', '輪值調養 · 恢復體力（+5.5/秒）') +
       renderNoticeMarkup() +
       '<div class="inv-summary-bar">' +
-        '<div class="upgrade-stat"><span>後廚值班 / 休息</span><strong>' + rr.onDutyChefs + ' 值班 ｜ ' + rr.restingChefs + ' 休息</strong></div>' +
+        '<div class="upgrade-stat"><span class="inline-art-row">' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getSystemArt('restroom'), '', '', 'inline-art-icon md', false) : '') + '後廚值班 / 休息</span><strong>' + rr.onDutyChefs + ' 值班 ｜ ' + rr.restingChefs + ' 休息</strong></div>' +
         '<div class="upgrade-stat"><span>外堂值班 / 休息</span><strong>' + rr.onDutyWaiters + ' 值班 ｜ ' + rr.restingWaiters + ' 休息</strong></div>' +
         '<div class="upgrade-stat"><span>當值平均體力</span><strong style="color:' + (rr.lowStaminaOnDuty > 0 ? 'var(--crimson)' : 'var(--jade)') + ';">' + rr.avgOnDutyPct + '%' + (rr.lowStaminaOnDuty > 0 ? '（' + rr.lowStaminaOnDuty + ' 人疲勞）' : '') + '</strong></div>' +
       '</div>' +
@@ -1395,6 +1502,7 @@
       titleEl.textContent = '供應商與裝潢';
       const cats = ING_KEYS;
       body.innerHTML =
+        renderLogisticsTabs('suppliers') +
         renderNoticeMarkup() +
         '<div class="panel-box">' +
           '<h4>五大核心食材庫存與供應商（單項庫容上限 ' + maxStock + ' 份 · ' + escapeHtml(formatRestRankLabel(state.restClass)) + '｜月底統一扣款）</h4>' +
@@ -1529,7 +1637,7 @@
           '<div class="kitchen-role-card' + (assigned.length === 0 ? ' empty' : '') + '">' +
             (window.TeahouseAssets && typeof window.TeahouseAssets.renderStationBannerHtml === 'function' ? window.TeahouseAssets.renderStationBannerHtml('kitchen', rk, meta.name) : '') +
             '<div class="kitchen-role-head">' +
-              '<div class="kitchen-role-title"><span>' + escapeHtml(meta.icon) + '</span><span>' + escapeHtml(meta.name) + '</span></div>' +
+              '<div class="kitchen-role-title">' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getRoleArt(rk), meta.name, meta.icon, 'role-art-icon', false) : '<span>' + escapeHtml(meta.icon) + '</span>') + '<span>' + escapeHtml(meta.name) + '</span></div>' +
               '<span class="inv-status-pill ' + (assigned.length >= cap ? 'full' : (assigned.length > 0 ? 'ok' : 'empty')) + '">' + assigned.length + ' / ' + cap + ' 席</span>' +
             '</div>' +
             '<div class="kitchen-role-meta">主副屬性：<b>' + escapeHtml(meta.statLabel) + '</b><br/>' + escapeHtml(meta.desc) + '</div>' +
@@ -1539,6 +1647,7 @@
       }).join('');
       titleEl.textContent = '廚房 — 職司席位、廚師與灶具狀況';
       body.innerHTML =
+        renderPersonnelTabs('kitchen') +
         renderSceneBanner('kitchen_main_scene', '後廚重地', '職司席位 · 梁山大廚 · 後廚灶具') +
         renderNoticeMarkup() +
         '<div class="panel-box">' +
@@ -1737,7 +1846,7 @@
           '<div class="kitchen-role-card' + (assigned.length === 0 ? ' empty' : '') + '">' +
             (window.TeahouseAssets && typeof window.TeahouseAssets.renderStationBannerHtml === 'function' ? window.TeahouseAssets.renderStationBannerHtml('waiter', rk, meta.name) : '') +
             '<div class="kitchen-role-head">' +
-              '<div class="kitchen-role-title"><span>' + escapeHtml(meta.icon) + '</span><span>' + escapeHtml(meta.name) + '</span></div>' +
+              '<div class="kitchen-role-title">' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getRoleArt(rk), meta.name, meta.icon, 'role-art-icon', false) : '<span>' + escapeHtml(meta.icon) + '</span>') + '<span>' + escapeHtml(meta.name) + '</span></div>' +
               '<span class="inv-status-pill ' + (assigned.length >= cap ? 'full' : (assigned.length > 0 ? 'ok' : 'empty')) + '">' + assigned.length + ' / ' + cap + ' 席</span>' +
             '</div>' +
             '<div class="kitchen-role-meta">主副屬性：<b>' + escapeHtml(meta.statLabel) + '</b><br/>' + escapeHtml(meta.desc) + '</div>' +
@@ -1747,6 +1856,7 @@
       }).join('');
       titleEl.textContent = '外堂 — 職司席位、跑堂與裝潢狀況';
       body.innerHTML =
+        renderPersonnelTabs('waiters') +
         renderSceneBanner('interior_main_hall', '茶樓外堂', '迎賓奉茶 · 紅樓跑堂 · 雅室裝潢') +
         renderNoticeMarkup() +
         '<div class="panel-box">' +
@@ -1937,6 +2047,7 @@
 
       titleEl.textContent = state.restaurantName + ' — 食材庫存總覽';
       body.innerHTML =
+        renderLogisticsTabs('inventory') +
         renderSceneBanner('kitchen_pantry_cellar', '茶樓庫房', '五大核心食材存量與庫容上限') +
         renderNoticeMarkup() +
         '<div class="inv-summary-bar">' +
@@ -2063,7 +2174,7 @@
           renderNoticeMarkup() +
           tabBarHtml +
           '<div class="inv-summary-bar">' +
-            '<div class="upgrade-stat"><span>後廚名額（' + escapeHtml(formatRestRankLabel(state.restClass)) + '上限）</span><strong>' + state.chefs.length + ' / ' + gLimits.maxChefs + ' 人</strong></div>' +
+            '<div class="upgrade-stat"><span class="inline-art-row">' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getSystemArt('guild'), '', '', 'inline-art-icon md', false) : '') + '後廚名額（' + escapeHtml(formatRestRankLabel(state.restClass)) + '上限）</span><strong>' + state.chefs.length + ' / ' + gLimits.maxChefs + ' 人</strong></div>' +
             '<div class="upgrade-stat"><span>持有財富</span><strong>' + escapeHtml(formatCurrency(state.money)) + '</strong></div>' +
             '<div class="upgrade-stat"><span>本月候選 / 總待募</span><strong>' + availInOfferChefs + ' / ' + offerChefs.length + ' 位（總餘 ' + totalAvailChefs + ' 位）</strong></div>' +
           '</div>' +
@@ -2122,7 +2233,7 @@
           renderNoticeMarkup() +
           tabBarHtml +
           '<div class="inv-summary-bar">' +
-            '<div class="upgrade-stat"><span>外堂名額（' + escapeHtml(formatRestRankLabel(state.restClass)) + '上限）</span><strong>' + state.waiters.length + ' / ' + gLimits.maxWaiters + ' 人</strong></div>' +
+            '<div class="upgrade-stat"><span class="inline-art-row">' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getSystemArt('guild'), '', '', 'inline-art-icon md', false) : '') + '外堂名額（' + escapeHtml(formatRestRankLabel(state.restClass)) + '上限）</span><strong>' + state.waiters.length + ' / ' + gLimits.maxWaiters + ' 人</strong></div>' +
             '<div class="upgrade-stat"><span>持有財富</span><strong>' + escapeHtml(formatCurrency(state.money)) + '</strong></div>' +
             '<div class="upgrade-stat"><span>本月候選 / 總待募</span><strong>' + availInOfferWaiters + ' / ' + offerWaiters.length + ' 位（總餘 ' + totalAvailWaiters + ' 位）</strong></div>' +
           '</div>' +
@@ -2236,7 +2347,7 @@
         renderSceneBanner('yamen', '廣南東道九龍司衙門', '懸賞通緝榜 · 討伐要犯領賞升級裝潢') +
         renderNoticeMarkup() +
         '<div class="inv-summary-bar">' +
-          '<div class="upgrade-stat"><span>累計討伐勝場</span><strong>' + wb.battlesWon + ' 場</strong></div>' +
+          '<div class="upgrade-stat"><span class="inline-art-row">' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getSystemArt('yamen'), '', '', 'inline-art-icon md', false) : '') + '累計討伐勝場</span><strong>' + wb.battlesWon + ' 場</strong></div>' +
           '<div class="upgrade-stat"><span>要犯達 100% 進度</span><strong style="color:var(--crimson);">' + completedBossCount + ' / ' + WANTED_BOUNTIES.length + ' 名</strong></div>' +
           '<div class="upgrade-stat"><span>可領取 / 已領取懸賞</span><strong>' + readyBounties.length + ' 可領 ｜ ' + wb.claimedIds.length + ' / ' + WANTED_BOUNTIES.length + ' 已領</strong></div>' +
         '</div>' +
@@ -2329,7 +2440,7 @@
             (hasFest ? ' has-festival' : '') +
             (isFestNow ? ' is-festival-now' : '') + '">' +
             '<div class="cal-month-top">' +
-              '<span class="cal-season-badge ' + sMeta.key + '">' + sMeta.label + '</span>' +
+              '<span class="cal-season-badge ' + sMeta.key + ' inline-art-row">' + (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getSeasonArt(sMeta.key), sMeta.label, '', 'inline-art-icon', false) : '') + sMeta.label + '</span>' +
               '<span class="cal-month-num">第' + toChineseNumber(idx + 1) + '月</span>' +
             '</div>' +
             '<div class="cal-month-name">' + escapeHtml(mName) + '</div>' +
@@ -2349,7 +2460,7 @@
           '<div class="cal-festival-card' + (isActive ? ' active' : '') + '">' +
             '<div class="cal-festival-head">' +
               '<div class="cal-festival-title">' +
-                '<span>' + escapeHtml(f.icon) + '</span>' +
+                (window.TeahouseAssets ? renderIconMarkup(window.TeahouseAssets.getSeasonArt('midautumn'), f.name, f.icon, 'sys-art-icon', false) : '<span>' + escapeHtml(f.icon) + '</span>') +
                 '<strong>' + escapeHtml(f.name) + '</strong>' +
                 '<span class="rank-badge rank-SS rank-badge-sm">' + escapeHtml(f.monthName) + ' · 第' + toChineseNumber(f.monthIndex + 1) + '月</span>' +
                 '<span class="cal-festival-loc">地點：九龍城 · ' + escapeHtml(f.location) + '</span>' +
@@ -4102,6 +4213,24 @@
     document.getElementById('map-close-btn').addEventListener('click', toggleCityMap);
     document.getElementById('speed-btn').addEventListener('click', cycleSpeed);
     document.getElementById('next-week-btn').addEventListener('click', advanceWeek);
+
+    const roleToggleBtn = document.getElementById('dock-role-toggle');
+    if (roleToggleBtn) {
+      roleToggleBtn.addEventListener('click', function () {
+        dockStaffRole = dockStaffRole === 'chef' ? 'waiter' : 'chef';
+        renderHUD();
+      });
+    }
+    const collapseBtn = document.getElementById('dock-collapse-btn');
+    if (collapseBtn) {
+      collapseBtn.addEventListener('click', function () {
+        dockCollapsed = !dockCollapsed;
+        renderHUD();
+        if (window.TeahouseFloor && typeof window.TeahouseFloor.resize === 'function') {
+          window.requestAnimationFrame(function () { window.TeahouseFloor.resize(); });
+        }
+      });
+    }
 
     document.getElementById('modal-close-btn').addEventListener('click', closeModal);
     document.getElementById('modal-backdrop').addEventListener('click', function (e) {

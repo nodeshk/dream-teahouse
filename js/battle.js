@@ -541,18 +541,23 @@
     if (!activeUnit || activeUnit.team !== 'ally') {
       return '<span>敵方行動中...</span>';
     }
+    function skIcon(k) {
+      return (window.TeahouseAssets && typeof window.TeahouseAssets.renderIconHtml === 'function')
+        ? window.TeahouseAssets.renderIconHtml({ src: window.TeahouseAssets.getSkillArt(k), alt: '', fallbackText: '', className: 'inline-art-icon md', lazy: false })
+        : '';
+    }
     if (activeUnit.role === 'chef') {
       return (
         '<button type="button" class="btn battle-action-btn" data-action="battle-action" data-type="guard">' +
-          '<span>護衛</span>' +
+          '<span class="inline-art-row">' + skIcon('guard') + '護衛</span>' +
           '<span class="battle-action-sub">嘲諷減傷60% · +15SP · 耗5體</span>' +
         '</button>' +
         '<button type="button" class="btn btn-jade battle-action-btn" data-action="battle-action" data-type="iron_wok"' + (activeUnit.sp < 20 ? ' disabled' : '') + '>' +
-          '<span>鐵鍋震擊</span>' +
+          '<span class="inline-art-row">' + skIcon('iron_wok') + '鐵鍋震擊</span>' +
           '<span class="battle-action-sub">20SP · 延敵CTB · 耗10體</span>' +
         '</button>' +
         '<button type="button" class="btn btn-wood battle-action-btn" data-action="battle-action" data-type="chef_strike">' +
-          '<span>鐵鏟重擊</span>' +
+          '<span class="inline-art-row">' + skIcon('chef_strike') + '鐵鏟重擊</span>' +
           '<span class="battle-action-sub">普攻 · +20SP · 耗6體</span>' +
         '</button>' +
         '<button type="button" class="btn btn-wood btn-sm" data-action="flee-battle">撤退</button>'
@@ -560,15 +565,15 @@
     }
     return (
       '<button type="button" class="btn battle-action-btn" data-action="battle-action" data-type="swift_attack">' +
-        '<span>迅捷攻擊</span>' +
+        '<span class="inline-art-row">' + skIcon('swift_attack') + '迅捷攻擊</span>' +
         '<span class="battle-action-sub">快攻暴擊 · +25SP · 耗6體</span>' +
       '</button>' +
       '<button type="button" class="btn btn-jade battle-action-btn" data-action="battle-action" data-type="waiter_art"' + (activeUnit.sp < 30 ? ' disabled' : '') + '>' +
-        '<span>跑堂絕技</span>' +
+        '<span class="inline-art-row">' + skIcon('waiter_art') + '跑堂絕技</span>' +
         '<span class="battle-action-sub">30SP · 無視防禦 · 耗10體</span>' +
       '</button>' +
       '<button type="button" class="btn btn-wood battle-action-btn" data-action="battle-action" data-type="serve_heal"' + (b.suppliesLeft <= 0 ? ' disabled' : '') + '>' +
-        '<span>上菜補給</span>' +
+        '<span class="inline-art-row">' + skIcon('serve_heal') + '上菜補給</span>' +
         '<span class="battle-action-sub">補血+15體 · 剩' + b.suppliesLeft + '次</span>' +
       '</button>' +
       '<button type="button" class="btn btn-wood btn-sm" data-action="flee-battle">撤退</button>'

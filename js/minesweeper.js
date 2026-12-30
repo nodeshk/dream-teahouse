@@ -311,7 +311,7 @@
       resultHtml +
       '<div class="ms-header">' +
         '<div class="ms-stats">' +
-          '<span><span class="rank-badge rank-' + escapeHtml(dishRank) + ' rank-badge-sm">' + escapeHtml(formatRestRankLabel(dishRank)) + '</span> <strong>' + escapeHtml(dishName) + '</strong></span>' +
+          '<span class="inline-art-row">' + (window.TeahouseAssets ? window.TeahouseAssets.renderIconHtml({ src: window.TeahouseAssets.getSystemArt('minesweeper'), alt: '', fallbackText: '', className: 'inline-art-icon md', lazy: false }) : '') + '<span class="rank-badge rank-' + escapeHtml(dishRank) + ' rank-badge-sm">' + escapeHtml(formatRestRankLabel(dishRank)) + '</span> <strong>' + escapeHtml(dishName) + '</strong></span>' +
           '<span>💣 剩餘 <strong>' + remMines + '</strong></span>' +
           '<span>已挖 <strong>' + game.revealedCount + ' / ' + safeTotal + '</strong></span>' +
           '<span class="sudoku-timer' + (remSec <= 60 ? ' urgent' : '') + '" id="ms-timer-wrap">剩餘 <b id="ms-timer-val">' + formatMMSS(remSec) + '</b></span>' +
