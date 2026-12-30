@@ -36,7 +36,6 @@
                                "sprite_sheet"
                            ],
     "servers":  {
-                    "local":  "http://127.0.0.1:8188",
                     "remote":  "http://172.18.30.155:8188"
                 },
     "totals":  {

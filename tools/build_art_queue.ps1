@@ -176,7 +176,7 @@ function Add-Task {
   })
 }
 
-# ── LIGHT DUTY (127.0.0.1:8188 · 512x512 · 68 tasks) ──
+# ── LIGHT DUTY (172.18.30.155:8188 · 512x512 · 68 tasks) ──
 $seedCounter = 1000
 
 # Light Block 1 (19): 5 ingredients + 10 dishes + 4 kitchen equipment
@@ -762,7 +762,6 @@ $payload = [ordered]@{
   generatedAt = (Get-Date).ToString('o')
   approvedCategories = @('dish', 'decoration', 'scene', 'texture', 'map_card', 'equipment', 'furniture', 'kitchen_area', 'interior_design', 'avatar_pilot', 'customer_movement', 'chef_movement', 'waiter_movement', 'ingredient', 'boss', 'fish', 'event', 'patron', 'role', 'rank', 'ui', 'currency', 'facility_scene', 'season_festival', 'system_ui', 'casino_ui', 'battle_skills', 'avatar_red_chamber', 'avatar_water_margin_1', 'avatar_water_margin_2', 'sprite_sheet')
   servers = [ordered]@{
-    local = 'http://127.0.0.1:8188'
     remote = 'http://172.18.30.155:8188'
   }
   totals = [ordered]@{

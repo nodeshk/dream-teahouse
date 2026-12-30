@@ -1371,7 +1371,76 @@
     });
   }
 
+  // Curated hanging red palace lantern coordinates extracted from assets/scenes/inn_floor_lights.json
+  const PLATE_LANTERN_LIGHTS = [
+    { u: 0.0163, v: 0.2454 },
+    { u: 0.1264, v: 0.3718 },
+    { u: 0.1774, v: 0.1544 },
+    { u: 0.2594, v: 0.2928 },
+    { u: 0.3296, v: 0.0670 },
+    { u: 0.3936, v: 0.2055 },
+    { u: 0.6436, v: 0.0703 },
+    { u: 0.7193, v: 0.2979 },
+    { u: 0.8021, v: 0.1644 },
+    { u: 0.8656, v: 0.4003 },
+    { u: 0.8851, v: 0.2190 }
+  ];
+
+  function getLoadedPlate() {
+    if (!window.TeahouseAssets || typeof window.TeahouseAssets.getLoadedImage !== 'function' || typeof window.TeahouseAssets.getSceneArt !== 'function') {
+      return null;
+    }
+    return window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getSceneArt('inn_floor_plate'));
+  }
+
+  function getPatronSpriteKey(p) {
+    if (!p) return 'patron_scholar';
+    if (p.isPicky) return 'patron_vip';
+    const t = p.title || '';
+    if (t === '行商掌櫃') return 'patron_merchant';
+    if (t === '江湖俠客' || t === '女俠') return 'patron_hero';
+    if (t === '大家閨秀') return 'patron_lady';
+    if (t === '說書先生' || t === '茶客老翁') return 'patron_elder';
+    return 'patron_scholar';
+  }
+
+  function drawFloorChibi(spriteKey, x, y, size, facing, label) {
+    if (!window.TeahouseAssets || typeof window.TeahouseAssets.getLoadedImage !== 'function' || typeof window.TeahouseAssets.getFloorSpriteArt !== 'function') {
+      return false;
+    }
+    const img = window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getFloorSpriteArt(spriteKey));
+    if (!img) return false;
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 4, Math.max(10, size * 0.25), Math.max(4, size * 0.10), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(x, y + 6);
+    if (facing < 0) ctx.scale(-1, 1);
+    ctx.drawImage(img, -size * 0.5, -size, size, size);
+    ctx.restore();
+
+    if (label) {
+      ctx.font = 'bold 9.5px "Noto Serif TC", sans-serif';
+      const tw = ctx.measureText(label).width + 7;
+      ctx.fillStyle = 'rgba(246, 235, 212, 0.92)';
+      ctx.strokeStyle = 'rgba(92, 52, 34, 0.45)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.roundRect(x - tw / 2, y + 6, tw, 12.5, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#2a1d17';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, x, y + 15.5);
+    }
+    return true;
+  }
+
   function drawArchitecture() {
+    const plateImg = getLoadedPlate();
     const ax = ISO.apex.x * cw;
     const ay = ISO.apex.y * ch;
     const lx = ISO.left.x * cw;
@@ -1382,140 +1451,144 @@
     const ry = ISO.right.y * ch;
     const wallH = Math.max(82, ch * 0.25);
 
-    // Rich dark lacquer exterior surround
-    const bgGrad = ctx.createRadialGradient(cw * 0.5, ch * 0.5, cw * 0.15, cw * 0.5, ch * 0.5, cw * 0.72);
-    bgGrad.addColorStop(0, '#361d12');
-    bgGrad.addColorStop(1, '#1a0c07');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, cw, ch);
+    if (plateImg) {
+      ctx.drawImage(plateImg, 0, 0, cw, ch);
+    } else {
+      // Rich dark lacquer exterior surround (procedural fallback while loading)
+      const bgGrad = ctx.createRadialGradient(cw * 0.5, ch * 0.5, cw * 0.15, cw * 0.5, ch * 0.5, cw * 0.72);
+      bgGrad.addColorStop(0, '#361d12');
+      bgGrad.addColorStop(1, '#1a0c07');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, cw, ch);
 
-    // Upper V-shaped 2-story timber balcony walls
-    drawCornerWallPanel(lx, ly, ax, ay, wallH, true);
-    drawCornerWallPanel(ax, ay, rx, ry, wallH, false);
+      // Upper V-shaped 2-story timber balcony walls
+      drawCornerWallPanel(lx, ly, ax, ay, wallH, true);
+      drawCornerWallPanel(ax, ay, rx, ry, wallH, false);
 
-    // Beveled diamond courtyard stone slab
-    ctx.save();
-    ctx.fillStyle = '#5c3c28';
-    ctx.beginPath();
-    ctx.moveTo(lx, ly);
-    ctx.lineTo(bx, by + 10);
-    ctx.lineTo(rx, ry);
-    ctx.lineTo(bx, by);
-    ctx.closePath();
-    ctx.fill();
+      // Beveled diamond courtyard stone slab
+      ctx.save();
+      ctx.fillStyle = '#5c3c28';
+      ctx.beginPath();
+      ctx.moveTo(lx, ly);
+      ctx.lineTo(bx, by + 10);
+      ctx.lineTo(rx, ry);
+      ctx.lineTo(bx, by);
+      ctx.closePath();
+      ctx.fill();
 
-    // Main stone floor polygon
-    const floorGrad = ctx.createLinearGradient(0, ay, 0, by);
-    floorGrad.addColorStop(0, '#dfd4c2');
-    floorGrad.addColorStop(0.5, '#cfc3ae');
-    floorGrad.addColorStop(1, '#b8a890');
-    ctx.fillStyle = floorGrad;
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(rx, ry);
-    ctx.lineTo(bx, by);
-    ctx.lineTo(lx, ly);
-    ctx.closePath();
-    ctx.fill();
+      // Main stone floor polygon
+      const floorGrad = ctx.createLinearGradient(0, ay, 0, by);
+      floorGrad.addColorStop(0, '#dfd4c2');
+      floorGrad.addColorStop(0.5, '#cfc3ae');
+      floorGrad.addColorStop(1, '#b8a890');
+      ctx.fillStyle = floorGrad;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(rx, ry);
+      ctx.lineTo(bx, by);
+      ctx.lineTo(lx, ly);
+      ctx.closePath();
+      ctx.fill();
 
-    // Clip to diamond for clean alternating isometric flagstones
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(rx, ry);
-    ctx.lineTo(bx, by);
-    ctx.lineTo(lx, ly);
-    ctx.closePath();
-    ctx.clip();
+      // Clip to diamond for clean alternating isometric flagstones
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(rx, ry);
+      ctx.lineTo(bx, by);
+      ctx.lineTo(lx, ly);
+      ctx.closePath();
+      ctx.clip();
 
-    const tileW = 64;
-    const tileH = 32;
-    const rows = Math.ceil((by - ay) / (tileH / 2)) + 2;
-    const cols = Math.ceil(cw / tileW) + 2;
-    for (let r = 0; r < rows; r++) {
-      const cy = ay + r * (tileH / 2);
-      const offsetX = (r % 2 === 0) ? 0 : tileW / 2;
-      for (let c = -1; c < cols; c++) {
-        const cx = c * tileW + offsetX;
-        const shade = (r + c) % 3 === 0
-          ? 'rgba(255, 250, 238, 0.24)'
-          : (r + c) % 2 === 0
-            ? 'rgba(92, 60, 38, 0.055)'
-            : 'rgba(139, 114, 88, 0.09)';
-        ctx.fillStyle = shade;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - tileH / 2);
-        ctx.lineTo(cx + tileW / 2, cy);
-        ctx.lineTo(cx, cy + tileH / 2);
-        ctx.lineTo(cx - tileW / 2, cy);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(59, 35, 24, 0.10)';
-        ctx.lineWidth = 0.85;
-        ctx.stroke();
+      const tileW = 64;
+      const tileH = 32;
+      const rows = Math.ceil((by - ay) / (tileH / 2)) + 2;
+      const cols = Math.ceil(cw / tileW) + 2;
+      for (let r = 0; r < rows; r++) {
+        const cy = ay + r * (tileH / 2);
+        const offsetX = (r % 2 === 0) ? 0 : tileW / 2;
+        for (let c = -1; c < cols; c++) {
+          const cx = c * tileW + offsetX;
+          const shade = (r + c) % 3 === 0
+            ? 'rgba(255, 250, 238, 0.24)'
+            : (r + c) % 2 === 0
+              ? 'rgba(92, 60, 38, 0.055)'
+              : 'rgba(139, 114, 88, 0.09)';
+          ctx.fillStyle = shade;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - tileH / 2);
+          ctx.lineTo(cx + tileW / 2, cy);
+          ctx.lineTo(cx, cy + tileH / 2);
+          ctx.lineTo(cx - tileW / 2, cy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(59, 35, 24, 0.10)';
+          ctx.lineWidth = 0.85;
+          ctx.stroke();
+        }
       }
+
+      // Soft cast shadows from upper V-walls onto stone floor
+      ctx.strokeStyle = 'rgba(30, 14, 7, 0.26)';
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.moveTo(lx, ly);
+      ctx.lineTo(ax, ay);
+      ctx.lineTo(rx, ry);
+      ctx.stroke();
+
+      // Bottom-left indigo ornate carpet for Cashier Counter (帳房)
+      ctx.fillStyle = '#253564';
+      ctx.strokeStyle = '#d9a74a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cw * 0.16, ch * 0.64);
+      ctx.lineTo(cw * 0.26, ch * 0.55);
+      ctx.lineTo(cw * 0.34, ch * 0.63);
+      ctx.lineTo(cw * 0.24, ch * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(240, 202, 114, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cw * 0.24, ch * 0.63, 1, 1);
+
+      // Bottom-right crimson-jade welcome carpet at Entrance (迎賓正門)
+      const exFb = ENTRANCE.x * cw;
+      const eyFb = ENTRANCE.y * ch;
+      ctx.fillStyle = '#7c2020';
+      ctx.strokeStyle = '#e5be68';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(exFb - 42, eyFb - 8);
+      ctx.lineTo(exFb + 6, eyFb - 42);
+      ctx.lineTo(exFb + 42, eyFb - 10);
+      ctx.lineTo(exFb - 6, eyFb + 24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+
+      // Outer courtyard bevel outline
+      ctx.strokeStyle = '#8b5e34';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(rx, ry);
+      ctx.lineTo(bx, by);
+      ctx.lineTo(lx, ly);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
     }
-
-    // Soft cast shadows from upper V-walls onto stone floor
-    ctx.strokeStyle = 'rgba(30, 14, 7, 0.26)';
-    ctx.lineWidth = 18;
-    ctx.beginPath();
-    ctx.moveTo(lx, ly);
-    ctx.lineTo(ax, ay);
-    ctx.lineTo(rx, ry);
-    ctx.stroke();
-
-    // Bottom-left indigo ornate carpet for Cashier Counter (帳房)
-    ctx.fillStyle = '#253564';
-    ctx.strokeStyle = '#d9a74a';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(cw * 0.16, ch * 0.64);
-    ctx.lineTo(cw * 0.26, ch * 0.55);
-    ctx.lineTo(cw * 0.34, ch * 0.63);
-    ctx.lineTo(cw * 0.24, ch * 0.72);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(240, 202, 114, 0.45)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(cw * 0.24, ch * 0.63, 1, 1);
-
-    // Bottom-right crimson-jade welcome carpet at Entrance (迎賓正門)
-    const ex = ENTRANCE.x * cw;
-    const ey = ENTRANCE.y * ch;
-    ctx.fillStyle = '#7c2020';
-    ctx.strokeStyle = '#e5be68';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(ex - 42, ey - 8);
-    ctx.lineTo(ex + 6, ey - 42);
-    ctx.lineTo(ex + 42, ey - 10);
-    ctx.lineTo(ex - 6, ey + 24);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.restore();
-
-    // Outer courtyard bevel outline
-    ctx.strokeStyle = '#8b5e34';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(rx, ry);
-    ctx.lineTo(bx, by);
-    ctx.lineTo(lx, ly);
-    ctx.closePath();
-    ctx.stroke();
-    ctx.restore();
 
     // Centered antique-gold signboard mounted over the apex corner
     const hasImperialPlaque = Boolean(state.wantedBoard && state.wantedBoard.imperialPlaque);
     const signW = Math.min(188, Math.max(120, cw * 0.34));
     const signH = cw < 520 ? 30 : 38;
     const signX = ax - signW / 2;
-    const signY = Math.max(8, ay - wallH * 0.62);
+    const signY = plateImg ? Math.max(6, ch * 0.025) : Math.max(8, ay - wallH * 0.62);
     if (hasImperialPlaque) {
       const plaqueGlow = ctx.createRadialGradient(ax, signY + signH / 2, 10, ax, signY + signH / 2, signW * 0.72);
       plaqueGlow.addColorStop(0, 'rgba(255, 232, 140, 0.48)');
@@ -1554,14 +1627,20 @@
       }
     }
 
-    // Cashier Desk sprite & label (bottom-left perimeter)
-    const deskX = cw * 0.24;
-    const deskY = ch * 0.63;
+    // Cashier Desk sprite & label (centered on painted indigo carpet)
+    const deskX = plateImg ? cw * 0.269 : cw * 0.24;
+    const deskY = plateImg ? ch * 0.648 : ch * 0.63;
+    const ex = plateImg ? cw * 0.753 : ENTRANCE.x * cw;
+    const ey = plateImg ? ch * 0.705 : ENTRANCE.y * ch;
     const deskImg = (window.TeahouseAssets && typeof window.TeahouseAssets.getLoadedImage === 'function')
       ? window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getFurnitureArt('cashier_desk'))
       : null;
     if (deskImg) {
-      ctx.drawImage(deskImg, deskX - 28, deskY - 26, 62, 52);
+      if (plateImg) {
+        ctx.drawImage(deskImg, deskX - 36, deskY - 38, 72, 68);
+      } else {
+        ctx.drawImage(deskImg, deskX - 28, deskY - 26, 62, 52);
+      }
     } else {
       ctx.fillStyle = '#5c3422';
       ctx.strokeStyle = '#d9a74a';
@@ -1575,38 +1654,50 @@
     ctx.strokeStyle = '#d9a74a';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(deskX - 28, deskY + 20, 56, 16, 4);
+    ctx.roundRect(deskX - 28, deskY + (plateImg ? 26 : 20), 56, 16, 4);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#f0ca72';
     ctx.font = 'bold 10px "Noto Serif TC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('帳房櫃檯', deskX, deskY + 32);
+    ctx.fillText('帳房櫃檯', deskX, deskY + (plateImg ? 38 : 32));
 
     // Entrance threshold sign (bottom-right)
     ctx.fillStyle = '#26120a';
     ctx.strokeStyle = '#e5be68';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.roundRect(ex - 34, ey + 18, 68, 18, 4);
+    ctx.roundRect(ex - 34, ey + (plateImg ? 26 : 18), 68, 18, 4);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#f6ebd4';
     ctx.font = 'bold 10px "Noto Serif TC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('迎賓正門', ex, ey + 31);
+    ctx.fillText('迎賓正門', ex, ey + (plateImg ? 39 : 31));
 
     // Subtle perimeter furniture sprites (non-overlapping)
     if (window.TeahouseAssets && typeof window.TeahouseAssets.getLoadedImage === 'function') {
       const getF = function (k) { return window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getFurnitureArt(k)); };
       const cabImg = getF('tea_cabinet');
-      if (cabImg) ctx.drawImage(cabImg, cw * 0.40, ch * 0.16, 44, 44);
+      if (cabImg) {
+        if (plateImg) ctx.drawImage(cabImg, cw * 0.415, ch * 0.175, 52, 52);
+        else ctx.drawImage(cabImg, cw * 0.40, ch * 0.16, 44, 44);
+      }
       const cartImg = getF('serving_cart');
-      if (cartImg) ctx.drawImage(cartImg, cw * 0.25, ch * 0.42, 34, 34);
+      if (cartImg) {
+        if (plateImg) ctx.drawImage(cartImg, cw * 0.268, ch * 0.378, 48, 48);
+        else ctx.drawImage(cartImg, cw * 0.25, ch * 0.42, 34, 34);
+      }
       const chairImg = getF('armchair');
-      if (chairImg) ctx.drawImage(chairImg, cw * 0.80, ch * 0.44, 36, 36);
+      if (chairImg) {
+        if (plateImg) ctx.drawImage(chairImg, cw * 0.80, ch * 0.455, 42, 42);
+        else ctx.drawImage(chairImg, cw * 0.80, ch * 0.44, 36, 36);
+      }
       const bedImg = getF('rest_daybed');
-      if (bedImg) ctx.drawImage(bedImg, cw * 0.31, ch * 0.72, 52, 36);
+      if (bedImg) {
+        if (plateImg) ctx.drawImage(bedImg, cw * 0.325, ch * 0.745, 56, 40);
+        else ctx.drawImage(bedImg, cw * 0.31, ch * 0.72, 52, 36);
+      }
     }
 
     // Helper for drawing owned cutout decoration sprites with upgraded golden shimmer
@@ -1634,7 +1725,7 @@
     };
 
     // Owned decoration: ink-wash folding screen (山水屏風 / 鎏金屏風)
-    drawOwnedDecor('screen', cw * 0.31, ch * 0.19, 56, 56, function (screenUp) {
+    drawOwnedDecor('screen', plateImg ? cw * 0.31 : cw * 0.31, plateImg ? ch * 0.25 : ch * 0.19, 56, 56, function (screenUp) {
       const sx = cw * 0.34;
       const sy = ch * 0.27;
       for (let i = 0; i < 3; i++) {
@@ -1649,7 +1740,7 @@
     });
 
     // Owned decoration: guzheng alcove stand (古箏雅座 / 御製古箏)
-    drawOwnedDecor('guzheng', cw * 0.66, ch * 0.22, 54, 54, function (gzUp) {
+    drawOwnedDecor('guzheng', plateImg ? cw * 0.72 : cw * 0.66, plateImg ? ch * 0.37 : ch * 0.22, 54, 54, function (gzUp) {
       const gx = cw * 0.69;
       const gy = ch * 0.29;
       ctx.fillStyle = gzUp ? '#4a1525' : '#5c3422';
@@ -1662,10 +1753,29 @@
     });
 
     // Owned decoration: blue-and-white porcelain tea set (青花名瓷茶具)
-    drawOwnedDecor('porcelain', cw * 0.42, ch * 0.18, 38, 38, null);
+    drawOwnedDecor('porcelain', plateImg ? cw * 0.455 : cw * 0.42, plateImg ? ch * 0.225 : ch * 0.18, 38, 38, null);
   }
 
   function drawStaircase() {
+    if (getLoadedPlate()) {
+      const px = cw * 0.678;
+      const py = ch * 0.352;
+      ctx.save();
+      ctx.fillStyle = '#26120a';
+      ctx.strokeStyle = '#d9a74a';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.roundRect(px - 29, py, 58, 16, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f0ca72';
+      ctx.font = 'bold 10px "Noto Serif TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('雅座樓梯', px, py + 12);
+      ctx.restore();
+      return;
+    }
+
     const xStart = cw * 0.56;
     const yTop = ch * 0.16;
     const xEnd = cw * 0.69;
@@ -1720,6 +1830,31 @@
   function drawLanterns() {
     const extraLantern = hasDecor('lantern');
     const lanternUp = isDecorUpgraded('lantern');
+    const weekNum = Math.max(1, Math.min(4, Number(state.week) || 1));
+    const duskBoost = weekNum === 4 ? 16 : (weekNum === 3 ? 8 : 0);
+
+    if (getLoadedPlate()) {
+      ctx.save();
+      PLATE_LANTERN_LIGHTS.forEach(function (lt, idx) {
+        const px = lt.u * cw;
+        const py = lt.v * ch;
+        const pulse = 0.86 + Math.sin(animTime * 2.2 + idx * 0.9) * 0.14;
+        const r = ((lanternUp ? 50 : (extraLantern ? 42 : 34)) + duskBoost) * (cw / 1280 * 0.45 + 0.55);
+        const alpha = (lanternUp ? 0.46 : (extraLantern ? 0.36 : 0.28)) * pulse + (weekNum === 4 ? 0.10 : 0);
+        const glow = ctx.createRadialGradient(px, py, 2, px, py, r);
+        glow.addColorStop(0, lanternUp
+          ? 'rgba(255, 232, 145, ' + Math.min(0.65, alpha).toFixed(3) + ')'
+          : 'rgba(255, 178, 84, ' + Math.min(0.55, alpha).toFixed(3) + ')');
+        glow.addColorStop(1, 'rgba(220, 82, 42, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+      return;
+    }
+
     const perSide = extraLantern ? 4 : 3;
     const ax = ISO.apex.x * cw;
     const ay = ISO.apex.y * ch;
@@ -1766,6 +1901,109 @@
   }
 
   function drawKitchen() {
+    const cooking = isCookingActive();
+    const outOfStock = !hasAnyCookableDish() && !cooking;
+
+    if (getLoadedPlate()) {
+      const wokX = cw * 0.148;
+      const wokY = ch * 0.428;
+      const stX = cw * 0.184;
+      const stY = ch * 0.398;
+
+      // Dynamic flickering glow inside painted brick hearth fireboxes
+      if (!outOfStock) {
+        const flicker = 0.72 + Math.sin(animTime * 9.5) * 0.22;
+        [
+          { fx: cw * 0.155, fy: ch * 0.482 },
+          { fx: cw * 0.180, fy: ch * 0.464 }
+        ].forEach(function (fb) {
+          const r = cooking ? 22 : 13;
+          const fg = ctx.createRadialGradient(fb.fx, fb.fy, 1, fb.fx, fb.fy, r);
+          fg.addColorStop(0, cooking
+            ? 'rgba(255, 198, 92, ' + (0.72 * flicker).toFixed(3) + ')'
+            : 'rgba(220, 96, 36, ' + (0.42 * flicker).toFixed(3) + ')');
+          fg.addColorStop(1, 'rgba(200, 60, 20, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(fb.fx, fb.fy, r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        steamPuffs.forEach(function (puff, idx) {
+          const baseY = idx % 2 === 0 ? wokY - 4 : stY - 8;
+          const py = baseY - puff.phase * 42;
+          const px = (idx % 2 === 0 ? wokX : stX) + puff.xOffset * cw + Math.sin(animTime * 2.5 + idx) * 5;
+          const alpha = (1 - puff.phase) * (cooking ? 0.50 : 0.26);
+          ctx.fillStyle = 'rgba(255, 250, 240, ' + alpha.toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.arc(px, py, puff.size * (0.6 + puff.phase * 0.75), 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // On-duty chefs positioned cleanly along the painted hearth & pass counter (no label clipping)
+      const visibleChefs = state.chefs.filter(function (c) { return c.onDuty !== false; }).slice(0, 6);
+      visibleChefs.forEach(function (chef, idx) {
+        const col = idx % 3;
+        const row = Math.floor(idx / 3);
+        const chefX = cw * (0.168 + col * 0.036 + row * 0.014);
+        const chefY = ch * (0.502 - col * 0.024 + row * 0.042);
+        const bob = outOfStock ? 0 : (cooking ? Math.sin(animTime * 11 + idx) * 2.2 : Math.sin(animTime * 2.2 + idx) * 0.9);
+        if (!drawFloorChibi('chef_cook', chefX, chefY + bob, 42, 1, chef.name)) {
+          drawChibiSprite(chefX, chefY + bob, '#b83227', '#f6ebd4', '#2a1d17', chef.name, true, 1);
+        }
+      });
+
+      // Ready dish icons neatly lined on painted pass counter
+      const readyList = getReadyQueue();
+      for (let i = 0; i < Math.min(readyList.length, 4); i++) {
+        const px = cw * (0.214 + i * 0.011);
+        const py = ch * (0.418 - i * 0.011);
+        const dImg = getDishArtImg(readyList[i].dish);
+        if (dImg) {
+          ctx.drawImage(dImg, px - 10, py - 10, 20, 20);
+        } else {
+          ctx.fillStyle = '#f6ebd4';
+          ctx.strokeStyle = '#2e6f5e';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.ellipse(px, py, 8, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      if (outOfStock) {
+        ctx.fillStyle = '#b83227';
+        ctx.strokeStyle = '#f6ebd4';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(cw * 0.12, ch * 0.325, 76, 18, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 10px "Noto Serif TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('缺料停炊', cw * 0.12 + 38, ch * 0.325 + 13);
+      }
+
+      // Kitchen plaque cleanly tucked below brick hearth base (zero overlap with chef labels)
+      const plX = cw * 0.132;
+      const plY = ch * 0.545;
+      ctx.fillStyle = '#26120a';
+      ctx.strokeStyle = '#d9a74a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(plX - 36, plY, 72, 18, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f0ca72';
+      ctx.font = 'bold 11px "Noto Serif TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('後廚灶台', plX, plY + 13);
+      return;
+    }
+
     const kx = cw * 0.145;
     const ky = ch * 0.25;
     const kw = cw * 0.135;
@@ -1773,8 +2011,6 @@
     const skew = -kw * 0.30; // 2:1 corner isometric slope matching upper-left wall
     const stoveW = kw * 0.72;
     const passW = kw * 0.28;
-    const cooking = isCookingActive();
-    const outOfStock = !hasAnyCookableDish() && !cooking;
 
     // Ground cast shadow under angled hearth
     ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
@@ -1965,7 +2201,11 @@
       ? window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getFurnitureArt('wooden_stool'))
       : null;
     if (stoolImg) {
-      ctx.drawImage(stoolImg, x - 12, y - 10, 24, 24);
+      if (getLoadedPlate()) {
+        ctx.drawImage(stoolImg, x - 14, y - 16, 28, 28);
+      } else {
+        ctx.drawImage(stoolImg, x - 12, y - 10, 24, 24);
+      }
       return;
     }
     ctx.fillStyle = '#4a2617';
@@ -2027,7 +2267,11 @@
       ? window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getFurnitureArt(tblArtKey))
       : null;
     if (tblImg) {
-      ctx.drawImage(tblImg, x - 44, y - 30, 88, 66);
+      if (getLoadedPlate()) {
+        ctx.drawImage(tblImg, x - 48, y - 38, 96, 76);
+      } else {
+        ctx.drawImage(tblImg, x - 44, y - 30, 88, 66);
+      }
     } else {
       ctx.fillStyle = '#3b2318';
       ctx.fillRect(x - 9, y + 2, 18, 14);
@@ -2257,7 +2501,9 @@
     const bob = w.moving ? Math.abs(Math.sin(w.bobPhase)) * 3.5 : Math.sin(w.bobPhase) * 0.8;
     const y = w.y * ch - bob;
 
-    drawChibiSprite(x, y, '#2e6f5e', '#d9a74a', '#231815', w.name, false, w.facing);
+    if (!drawFloorChibi('waiter_jade', x, y, 48, w.facing, w.name)) {
+      drawChibiSprite(x, y, '#2e6f5e', '#d9a74a', '#231815', w.name, false, w.facing);
+    }
 
     // Carried serving tray with actual dish PNG sprite
     if (w.carryingDish) {
@@ -2291,20 +2537,24 @@
     const x = p.x * cw;
     const bob = p.state === 'seated' ? 0 : Math.abs(Math.sin(p.bobPhase)) * 3;
     const y = p.y * ch - bob;
-    drawChibiSprite(x, y, p.robe, p.trim, p.hair, '', false, p.facing);
-    if (p.isPicky) {
-      ctx.fillStyle = '#f0ca72';
-      ctx.strokeStyle = '#3b2318';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x - 5, y - 35);
-      ctx.lineTo(x - 3, y - 41);
-      ctx.lineTo(x, y - 37);
-      ctx.lineTo(x + 3, y - 41);
-      ctx.lineTo(x + 5, y - 35);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+    const sprKey = getPatronSpriteKey(p);
+    const usedSprite = drawFloorChibi(sprKey, x, y, p.isPicky ? 50 : 46, p.facing, '');
+    if (!usedSprite) {
+      drawChibiSprite(x, y, p.robe, p.trim, p.hair, '', false, p.facing);
+      if (p.isPicky) {
+        ctx.fillStyle = '#f0ca72';
+        ctx.strokeStyle = '#3b2318';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x - 5, y - 35);
+        ctx.lineTo(x - 3, y - 41);
+        ctx.lineTo(x, y - 37);
+        ctx.lineTo(x + 3, y - 41);
+        ctx.lineTo(x + 5, y - 35);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
     }
   }
 

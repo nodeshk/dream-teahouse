@@ -59,6 +59,7 @@
     fishpool: './assets/scenes/fishpool.png',
     newspaper: './assets/scenes/newspaper.png',
     courtyard_tile: './assets/scenes/courtyard_tile.png',
+    inn_floor_plate: './assets/scenes/inn_floor_plate.png',
     interior_main_hall: './assets/interior/interior_main_hall.png',
     interior_restroom_lounge: './assets/interior/interior_restroom_lounge.png',
     interior_entrance_foyer: './assets/interior/interior_entrance_foyer.png',
@@ -193,6 +194,17 @@
       vip_enter: './assets/icons/movement/customer/cust_move_vip_enter.png',
       wait: './assets/icons/movement/customer/cust_move_wait.png'
     }
+  };
+
+  const FLOOR_SPRITES = {
+    chef_cook: './assets/sprites/floor/chef_cook.png',
+    waiter_jade: './assets/sprites/floor/waiter_jade.png',
+    patron_scholar: './assets/sprites/floor/patron_scholar.png',
+    patron_merchant: './assets/sprites/floor/patron_merchant.png',
+    patron_hero: './assets/sprites/floor/patron_hero.png',
+    patron_lady: './assets/sprites/floor/patron_lady.png',
+    patron_elder: './assets/sprites/floor/patron_elder.png',
+    patron_vip: './assets/sprites/floor/patron_vip.png'
   };
 
   const UI = {
@@ -399,6 +411,7 @@
   function getCasinoArt(gameKey) { return CASINO[gameKey] || null; }
   function getCurrencyArt(curKey) { return CURRENCY[curKey] || null; }
   function getFurnitureArt(key) { return FURNITURE[key] || null; }
+  function getFloorSpriteArt(key) { return FLOOR_SPRITES[key] || null; }
   function getMovementArt(who, key) {
     const grp = MOVEMENT[who];
     return (grp && grp[key]) || null;
@@ -500,6 +513,7 @@
     CASINO: CASINO,
     CURRENCY: CURRENCY,
     FURNITURE: FURNITURE,
+    FLOOR_SPRITES: FLOOR_SPRITES,
     MOVEMENT: MOVEMENT,
     UI: UI,
     getLoadedImage: getLoadedImage,
@@ -523,6 +537,7 @@
     getCasinoArt: getCasinoArt,
     getCurrencyArt: getCurrencyArt,
     getFurnitureArt: getFurnitureArt,
+    getFloorSpriteArt: getFloorSpriteArt,
     getMovementArt: getMovementArt,
     getUiArt: getUiArt,
     renderAvatarHtml: renderAvatarHtml,
