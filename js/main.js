@@ -3693,6 +3693,7 @@
       const dish = state.menu.find(function (x) { return x.id === dishId; });
       if (dish && !dish.unlocked && isDishRankReached(dish, state.restClass) && window.TeahouseMinesweeper) {
         cleanupMinigames();
+        activeModalType = 'minesweeper';
         setModalPauseSim(true);
         window.TeahouseMinesweeper.start(dish.id, {
           onUpdate: function () {
@@ -3720,6 +3721,7 @@
           return;
         }
         cleanupMinigames();
+        activeModalType = 'tetris';
         setModalPauseSim(true);
         window.TeahouseTetris.start({
           onUpdate: function () {
@@ -3744,6 +3746,7 @@
           return;
         }
         cleanupMinigames();
+        activeModalType = 'pacman';
         setModalPauseSim(true);
         window.TeahousePacman.start({
           onUpdate: function () {

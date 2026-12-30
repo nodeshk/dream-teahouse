@@ -35,6 +35,12 @@
   let callbacks = {};
   let keyListenerAttached = false;
 
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
   function formatMMSS(totalSec) {
     const s = Math.max(0, Math.floor(Number(totalSec) || 0));
     const m = Math.floor(s / 60);
