@@ -1393,6 +1393,10 @@
     return window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getSceneArt('inn_floor_plate'));
   }
 
+  function getFloorScale() {
+    return clamp(Math.min(cw / 960, ch / 520), 0.54, 1.08);
+  }
+
   function getPatronSpriteKey(p) {
     if (!p) return 'patron_scholar';
     if (p.isPicky) return 'patron_vip';
@@ -1628,6 +1632,9 @@
     }
 
     // Cashier Desk sprite & label (centered on painted indigo carpet)
+    const sp = getFloorScale();
+    const isNarrow = cw < 520;
+    const plaqueFont = (isNarrow ? 9 : 10) + 'px "Noto Serif TC", sans-serif';
     const deskX = plateImg ? cw * 0.269 : cw * 0.24;
     const deskY = plateImg ? ch * 0.648 : ch * 0.63;
     const ex = plateImg ? cw * 0.753 : ENTRANCE.x * cw;
@@ -1637,66 +1644,76 @@
       : null;
     if (deskImg) {
       if (plateImg) {
-        ctx.drawImage(deskImg, deskX - 36, deskY - 38, 72, 68);
+        const dw = Math.round(72 * sp);
+        const dh = Math.round(68 * sp);
+        ctx.drawImage(deskImg, deskX - dw * 0.5, deskY - dh * 0.56, dw, dh);
       } else {
-        ctx.drawImage(deskImg, deskX - 28, deskY - 26, 62, 52);
+        const dw = Math.round(62 * sp);
+        const dh = Math.round(52 * sp);
+        ctx.drawImage(deskImg, deskX - dw * 0.45, deskY - dh * 0.5, dw, dh);
       }
     } else {
       ctx.fillStyle = '#5c3422';
       ctx.strokeStyle = '#d9a74a';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.roundRect(deskX - 24, deskY - 10, 48, 22, 4);
+      ctx.roundRect(deskX - 24 * sp, deskY - 10 * sp, 48 * sp, 22 * sp, 4);
       ctx.fill();
       ctx.stroke();
     }
+    const deskTagW = isNarrow ? 48 : 56;
+    const deskTagH = isNarrow ? 14 : 16;
+    const deskTagY = deskY + (plateImg ? Math.round(26 * sp) : Math.round(20 * sp));
     ctx.fillStyle = '#26120a';
     ctx.strokeStyle = '#d9a74a';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(deskX - 28, deskY + (plateImg ? 26 : 20), 56, 16, 4);
+    ctx.roundRect(deskX - deskTagW / 2, deskTagY, deskTagW, deskTagH, 4);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#f0ca72';
-    ctx.font = 'bold 10px "Noto Serif TC", sans-serif';
+    ctx.font = 'bold ' + plaqueFont;
     ctx.textAlign = 'center';
-    ctx.fillText('帳房櫃檯', deskX, deskY + (plateImg ? 38 : 32));
+    ctx.fillText('帳房櫃檯', deskX, deskTagY + (isNarrow ? 10.5 : 12));
 
     // Entrance threshold sign (bottom-right)
+    const entTagW = isNarrow ? 54 : 68;
+    const entTagH = isNarrow ? 15 : 18;
+    const entTagY = ey + (plateImg ? Math.round(26 * sp) : Math.round(18 * sp));
     ctx.fillStyle = '#26120a';
     ctx.strokeStyle = '#e5be68';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.roundRect(ex - 34, ey + (plateImg ? 26 : 18), 68, 18, 4);
+    ctx.roundRect(ex - entTagW / 2, entTagY, entTagW, entTagH, 4);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#f6ebd4';
-    ctx.font = 'bold 10px "Noto Serif TC", sans-serif';
+    ctx.font = 'bold ' + plaqueFont;
     ctx.textAlign = 'center';
-    ctx.fillText('迎賓正門', ex, ey + (plateImg ? 39 : 31));
+    ctx.fillText('迎賓正門', ex, entTagY + (isNarrow ? 11 : 13));
 
     // Subtle perimeter furniture sprites (non-overlapping)
     if (window.TeahouseAssets && typeof window.TeahouseAssets.getLoadedImage === 'function') {
       const getF = function (k) { return window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getFurnitureArt(k)); };
       const cabImg = getF('tea_cabinet');
       if (cabImg) {
-        if (plateImg) ctx.drawImage(cabImg, cw * 0.415, ch * 0.175, 52, 52);
-        else ctx.drawImage(cabImg, cw * 0.40, ch * 0.16, 44, 44);
+        if (plateImg) ctx.drawImage(cabImg, cw * 0.415, ch * 0.175, Math.round(52 * sp), Math.round(52 * sp));
+        else ctx.drawImage(cabImg, cw * 0.40, ch * 0.16, Math.round(44 * sp), Math.round(44 * sp));
       }
       const cartImg = getF('serving_cart');
       if (cartImg) {
-        if (plateImg) ctx.drawImage(cartImg, cw * 0.268, ch * 0.378, 48, 48);
-        else ctx.drawImage(cartImg, cw * 0.25, ch * 0.42, 34, 34);
+        if (plateImg) ctx.drawImage(cartImg, cw * 0.268, ch * 0.378, Math.round(48 * sp), Math.round(48 * sp));
+        else ctx.drawImage(cartImg, cw * 0.25, ch * 0.42, Math.round(34 * sp), Math.round(34 * sp));
       }
       const chairImg = getF('armchair');
       if (chairImg) {
-        if (plateImg) ctx.drawImage(chairImg, cw * 0.80, ch * 0.455, 42, 42);
-        else ctx.drawImage(chairImg, cw * 0.80, ch * 0.44, 36, 36);
+        if (plateImg) ctx.drawImage(chairImg, cw * 0.80, ch * 0.455, Math.round(42 * sp), Math.round(42 * sp));
+        else ctx.drawImage(chairImg, cw * 0.80, ch * 0.44, Math.round(36 * sp), Math.round(36 * sp));
       }
       const bedImg = getF('rest_daybed');
       if (bedImg) {
-        if (plateImg) ctx.drawImage(bedImg, cw * 0.325, ch * 0.745, 56, 40);
-        else ctx.drawImage(bedImg, cw * 0.31, ch * 0.72, 52, 36);
+        if (plateImg) ctx.drawImage(bedImg, cw * 0.325, ch * 0.745, Math.round(56 * sp), Math.round(40 * sp));
+        else ctx.drawImage(bedImg, cw * 0.31, ch * 0.72, Math.round(52 * sp), Math.round(36 * sp));
       }
     }
 
@@ -1725,7 +1742,7 @@
     };
 
     // Owned decoration: ink-wash folding screen (山水屏風 / 鎏金屏風)
-    drawOwnedDecor('screen', plateImg ? cw * 0.31 : cw * 0.31, plateImg ? ch * 0.25 : ch * 0.19, 56, 56, function (screenUp) {
+    drawOwnedDecor('screen', cw * 0.31, plateImg ? ch * 0.25 : ch * 0.19, Math.round(56 * sp), Math.round(56 * sp), function (screenUp) {
       const sx = cw * 0.34;
       const sy = ch * 0.27;
       for (let i = 0; i < 3; i++) {
@@ -1740,7 +1757,7 @@
     });
 
     // Owned decoration: guzheng alcove stand (古箏雅座 / 御製古箏)
-    drawOwnedDecor('guzheng', plateImg ? cw * 0.72 : cw * 0.66, plateImg ? ch * 0.37 : ch * 0.22, 54, 54, function (gzUp) {
+    drawOwnedDecor('guzheng', plateImg ? cw * 0.72 : cw * 0.66, plateImg ? ch * 0.37 : ch * 0.22, Math.round(54 * sp), Math.round(54 * sp), function (gzUp) {
       const gx = cw * 0.69;
       const gy = ch * 0.29;
       ctx.fillStyle = gzUp ? '#4a1525' : '#5c3422';
@@ -1753,25 +1770,28 @@
     });
 
     // Owned decoration: blue-and-white porcelain tea set (青花名瓷茶具)
-    drawOwnedDecor('porcelain', plateImg ? cw * 0.455 : cw * 0.42, plateImg ? ch * 0.225 : ch * 0.18, 38, 38, null);
+    drawOwnedDecor('porcelain', plateImg ? cw * 0.455 : cw * 0.42, plateImg ? ch * 0.225 : ch * 0.18, Math.round(38 * sp), Math.round(38 * sp), null);
   }
 
   function drawStaircase() {
     if (getLoadedPlate()) {
-      const px = cw * 0.678;
-      const py = ch * 0.352;
+      const isNarrow = cw < 520;
+      const px = cw * 0.668;
+      const py = ch * 0.258;
+      const pw = isNarrow ? 48 : 58;
+      const ph = isNarrow ? 14 : 16;
       ctx.save();
       ctx.fillStyle = '#26120a';
       ctx.strokeStyle = '#d9a74a';
       ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.roundRect(px - 29, py, 58, 16, 4);
+      ctx.roundRect(px - pw / 2, py, pw, ph, 4);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#f0ca72';
-      ctx.font = 'bold 10px "Noto Serif TC", sans-serif';
+      ctx.font = 'bold ' + (isNarrow ? 9 : 10) + 'px "Noto Serif TC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('雅座樓梯', px, py + 12);
+      ctx.fillText('雅座樓梯', px, py + (isNarrow ? 10.5 : 12));
       ctx.restore();
       return;
     }
@@ -1942,6 +1962,8 @@
       }
 
       // On-duty chefs positioned cleanly along the painted hearth & pass counter (no label clipping)
+      const sp = getFloorScale();
+      const isNarrow = cw < 520;
       const visibleChefs = state.chefs.filter(function (c) { return c.onDuty !== false; }).slice(0, 6);
       visibleChefs.forEach(function (chef, idx) {
         const col = idx % 3;
@@ -1949,58 +1971,63 @@
         const chefX = cw * (0.168 + col * 0.036 + row * 0.014);
         const chefY = ch * (0.502 - col * 0.024 + row * 0.042);
         const bob = outOfStock ? 0 : (cooking ? Math.sin(animTime * 11 + idx) * 2.2 : Math.sin(animTime * 2.2 + idx) * 0.9);
-        if (!drawFloorChibi('chef_cook', chefX, chefY + bob, 42, 1, chef.name)) {
+        if (!drawFloorChibi('chef_cook', chefX, chefY + bob, Math.round(42 * sp), 1, chef.name)) {
           drawChibiSprite(chefX, chefY + bob, '#b83227', '#f6ebd4', '#2a1d17', chef.name, true, 1);
         }
       });
 
       // Ready dish icons neatly lined on painted pass counter
       const readyList = getReadyQueue();
+      const passDishSz = Math.round(20 * sp);
       for (let i = 0; i < Math.min(readyList.length, 4); i++) {
         const px = cw * (0.214 + i * 0.011);
         const py = ch * (0.418 - i * 0.011);
         const dImg = getDishArtImg(readyList[i].dish);
         if (dImg) {
-          ctx.drawImage(dImg, px - 10, py - 10, 20, 20);
+          ctx.drawImage(dImg, px - passDishSz * 0.5, py - passDishSz * 0.5, passDishSz, passDishSz);
         } else {
           ctx.fillStyle = '#f6ebd4';
           ctx.strokeStyle = '#2e6f5e';
           ctx.lineWidth = 1.2;
           ctx.beginPath();
-          ctx.ellipse(px, py, 8, 5, 0, 0, Math.PI * 2);
+          ctx.ellipse(px, py, 8 * sp, 5 * sp, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
       }
 
       if (outOfStock) {
+        const ow = isNarrow ? 58 : 76;
+        const oh = isNarrow ? 15 : 18;
         ctx.fillStyle = '#b83227';
         ctx.strokeStyle = '#f6ebd4';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.roundRect(cw * 0.12, ch * 0.325, 76, 18, 5);
+        ctx.roundRect(cw * 0.12, ch * 0.325, ow, oh, 5);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#fff';
-        ctx.font = '900 10px "Noto Serif TC", sans-serif';
+        ctx.font = '900 ' + (isNarrow ? 9 : 10) + 'px "Noto Serif TC", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('缺料停炊', cw * 0.12 + 38, ch * 0.325 + 13);
+        ctx.fillText('缺料停炊', cw * 0.12 + ow / 2, ch * 0.325 + (isNarrow ? 11 : 13));
       }
 
       // Kitchen plaque cleanly tucked below brick hearth base (zero overlap with chef labels)
       const plX = cw * 0.132;
       const plY = ch * 0.545;
+      const kwTag = isNarrow ? 54 : 72;
+      const khTag = isNarrow ? 15 : 18;
       ctx.fillStyle = '#26120a';
       ctx.strokeStyle = '#d9a74a';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.roundRect(plX - 36, plY, 72, 18, 4);
+      ctx.roundRect(plX - kwTag / 2, plY, kwTag, khTag, 4);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#f0ca72';
-      ctx.font = 'bold 11px "Noto Serif TC", sans-serif';
+      ctx.font = 'bold ' + (isNarrow ? 9 : 11) + 'px "Noto Serif TC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('後廚灶台', plX, plY + 13);
+      ctx.fillText('後廚灶台', plX, plY + (isNarrow ? 11 : 13));
       return;
     }
 
@@ -2193,33 +2220,37 @@
   }
 
   function drawStool(x, y) {
+    const sp = getFloorScale();
     ctx.fillStyle = 'rgba(0,0,0,0.16)';
     ctx.beginPath();
-    ctx.ellipse(x, y + 5, 10, 4.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 5 * sp, 10 * sp, 4.5 * sp, 0, 0, Math.PI * 2);
     ctx.fill();
     const stoolImg = (window.TeahouseAssets && typeof window.TeahouseAssets.getLoadedImage === 'function')
       ? window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getFurnitureArt('wooden_stool'))
       : null;
     if (stoolImg) {
       if (getLoadedPlate()) {
-        ctx.drawImage(stoolImg, x - 14, y - 16, 28, 28);
+        const ssz = Math.round(28 * sp);
+        ctx.drawImage(stoolImg, x - ssz * 0.5, y - ssz * 0.57, ssz, ssz);
       } else {
-        ctx.drawImage(stoolImg, x - 12, y - 10, 24, 24);
+        const ssz = Math.round(24 * sp);
+        ctx.drawImage(stoolImg, x - ssz * 0.5, y - ssz * 0.42, ssz, ssz);
       }
       return;
     }
     ctx.fillStyle = '#4a2617';
-    ctx.fillRect(x - 5, y, 10, 5);
+    ctx.fillRect(x - 5 * sp, y, 10 * sp, 5 * sp);
     ctx.fillStyle = '#7a472e';
     ctx.strokeStyle = '#c9a462';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.ellipse(x, y, 9.5, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y, 9.5 * sp, 5 * sp, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }
 
   function drawTable(tbl) {
+    const sp = getFloorScale();
     const x = tbl.x * cw;
     const y = tbl.y * ch;
     const isHovered = tbl.id === hoveredTableId;
@@ -2227,7 +2258,7 @@
 
     // 4 stools around isometric table
     SEAT_OFFSETS.forEach(function (off) {
-      drawStool(x + off.dx * cw, y + off.dy * ch + 4);
+      drawStool(x + off.dx * cw, y + off.dy * ch + 4 * sp);
     });
 
     if (isHovered || isSelected) {
@@ -2235,7 +2266,7 @@
       ctx.strokeStyle = isSelected ? '#f0ca72' : 'rgba(240, 202, 114, 0.78)';
       ctx.lineWidth = isSelected ? 3.5 : 2.5;
       ctx.beginPath();
-      ctx.ellipse(x, y + 6, 46, 25, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 6 * sp, 46 * sp, 25 * sp, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -2243,24 +2274,8 @@
     // Shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
     ctx.beginPath();
-    ctx.ellipse(x, y + 15, 39, 16, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 15 * sp, 39 * sp, 16 * sp, 0, 0, Math.PI * 2);
     ctx.fill();
-
-    // Vertical wooden table standee at front-left foreground corner (unobstructed by seated patrons)
-    const sx = x - 32;
-    const sy = y + 26;
-    ctx.fillStyle = '#efe2c6';
-    ctx.strokeStyle = '#5c3422';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(sx - 9, sy - 18, 18, 34, 3);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#2a1d17';
-    ctx.font = 'bold 10px "Noto Serif TC", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(String(tbl.id), sx, sy - 4);
-    ctx.fillText('桌', sx, sy + 9);
 
     const tblArtKey = tbl.id >= 7 ? 'square_table' : 'round_table';
     const tblImg = (window.TeahouseAssets && typeof window.TeahouseAssets.getLoadedImage === 'function')
@@ -2268,25 +2283,29 @@
       : null;
     if (tblImg) {
       if (getLoadedPlate()) {
-        ctx.drawImage(tblImg, x - 48, y - 38, 96, 76);
+        const tw = Math.round(96 * sp);
+        const th = Math.round(76 * sp);
+        ctx.drawImage(tblImg, x - tw * 0.5, y - th * 0.5, tw, th);
       } else {
-        ctx.drawImage(tblImg, x - 44, y - 30, 88, 66);
+        const tw = Math.round(88 * sp);
+        const th = Math.round(66 * sp);
+        ctx.drawImage(tblImg, x - tw * 0.5, y - th * 0.45, tw, th);
       }
     } else {
       ctx.fillStyle = '#3b2318';
-      ctx.fillRect(x - 9, y + 2, 18, 14);
+      ctx.fillRect(x - 9 * sp, y + 2 * sp, 18 * sp, 14 * sp);
       ctx.fillStyle = '#4a2617';
       ctx.beginPath();
-      ctx.ellipse(x, y + 4, 36, 20, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 4 * sp, 36 * sp, 20 * sp, 0, 0, Math.PI * 2);
       ctx.fill();
-      const topGrad = ctx.createRadialGradient(x - 8, y - 6, 4, x, y, 38);
+      const topGrad = ctx.createRadialGradient(x - 8 * sp, y - 6 * sp, 4 * sp, x, y, 38 * sp);
       topGrad.addColorStop(0, '#854e33');
       topGrad.addColorStop(1, '#3b1f14');
       ctx.fillStyle = topGrad;
       ctx.strokeStyle = '#d9a74a';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(x, y, 36, 20, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y, 36 * sp, 20 * sp, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
@@ -2295,22 +2314,42 @@
     const servedOrders = tbl.orders.filter(function (o) {
       return o.status === 'served' || tbl.status === 'eating' || tbl.status === 'paying';
     });
+    const dishSz = Math.round(22 * sp);
     servedOrders.slice(0, 4).forEach(function (ord, idx) {
-      const ox = x + (servedOrders.length === 1 ? 0 : (idx % 2 === 0 ? -11 : 11));
-      const oy = y + (servedOrders.length <= 2 ? -2 : (idx < 2 ? -6 : 4));
+      const ox = x + (servedOrders.length === 1 ? 0 : (idx % 2 === 0 ? -11 * sp : 11 * sp));
+      const oy = y + (servedOrders.length <= 2 ? -2 * sp : (idx < 2 ? -6 * sp : 4 * sp));
       const dImg = getDishArtImg(ord.dish);
       if (dImg) {
-        ctx.drawImage(dImg, ox - 11, oy - 11, 22, 22);
+        ctx.drawImage(dImg, ox - dishSz * 0.5, oy - dishSz * 0.5, dishSz, dishSz);
       } else {
         ctx.fillStyle = '#f6ebd4';
         ctx.strokeStyle = '#2e6f5e';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.ellipse(ox, oy, 9, 5.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(ox, oy, 9 * sp, 5.5 * sp, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
     });
+
+    // Vertical wooden table standee drawn AFTER table sprite so digits 1..10 stay crisp & unobstructed
+    const sx = x - 34 * sp;
+    const sy = y + 20 * sp;
+    const stW = Math.max(13, Math.round(18 * sp));
+    const stH = Math.max(24, Math.round(32 * sp));
+    const stFontPx = Math.max(9, Math.round(10 * sp));
+    ctx.fillStyle = '#efe2c6';
+    ctx.strokeStyle = '#5c3422';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(sx - stW / 2, sy - stH / 2, stW, stH, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#2a1d17';
+    ctx.font = 'bold ' + stFontPx + 'px "Noto Serif TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(tbl.id), sx, sy - Math.round(3 * sp));
+    ctx.fillText('桌', sx, sy + Math.round(9 * sp));
 
     // Delicate rising steam wisps above active dining tables
     if (tbl.status === 'eating') {
@@ -2336,10 +2375,10 @@
     const pRatio = isWaiting && pt.maxPatience > 0 ? clamp(pt.patience / pt.maxPatience, 0, 1) : 1;
 
     if (isWaiting) {
-      const barW = 36;
-      const barH = 4;
+      const barW = Math.round(36 * sp);
+      const barH = Math.max(3, Math.round(4 * sp));
       const bx = x - barW / 2;
-      const by = y + 20;
+      const by = y + Math.round(20 * sp);
       ctx.fillStyle = 'rgba(26, 12, 6, 0.72)';
       ctx.fillRect(bx, by, barW, barH);
       ctx.fillStyle = pRatio > 0.5 ? '#22c55e' : pRatio > 0.24 ? '#f59e0b' : '#ef4444';
@@ -2348,18 +2387,19 @@
 
     // Gold VIP crest
     if (pt && pt.isPicky && tbl.status !== 'empty') {
-      const vx = x + 26;
-      const vy = y - 16;
+      const vx = x + 26 * sp;
+      const vy = y - 16 * sp;
+      const vr = Math.max(6.5, 8.5 * sp);
       ctx.fillStyle = '#d9a74a';
       ctx.strokeStyle = '#3b2318';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(vx, vy, 8.5, 0, Math.PI * 2);
+      ctx.arc(vx, vy, vr, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#2a1d17';
-      ctx.font = '900 9px "Noto Serif TC", sans-serif';
-      ctx.fillText('貴', vx, vy + 3);
+      ctx.font = '900 ' + Math.max(8, Math.round(9 * sp)) + 'px "Noto Serif TC", sans-serif';
+      ctx.fillText('貴', vx, vy + Math.round(3 * sp));
     }
 
     // Circular emotion / status badge above table (仙劍客棧 2 style)
@@ -2386,18 +2426,21 @@
     }
 
     if (badgeEmoji) {
-      const by = y - 34 + Math.sin(animTime * (badgeEmoji === '😠' ? 10 : 3.6) + tbl.id) * 2.2;
+      const by = y - 34 * sp + Math.sin(animTime * (badgeEmoji === '😠' ? 10 : 3.6) + tbl.id) * 2.2;
+      const br = Math.max(8.5, 11 * sp);
       ctx.fillStyle = badgeBg;
       ctx.strokeStyle = '#3b2318';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(x, by, 11, 0, Math.PI * 2);
+      ctx.arc(x, by, br, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = (badgeEmoji === '缺' || badgeEmoji === '菜') ? '#fff' : '#2a1d17';
-      ctx.font = (badgeEmoji === '缺' || badgeEmoji === '菜') ? '900 10px "Noto Serif TC", sans-serif' : '12px sans-serif';
+      ctx.font = (badgeEmoji === '缺' || badgeEmoji === '菜')
+        ? ('900 ' + Math.max(8, Math.round(10 * sp)) + 'px "Noto Serif TC", sans-serif')
+        : (Math.max(9, Math.round(12 * sp)) + 'px sans-serif');
       ctx.textAlign = 'center';
-      ctx.fillText(badgeEmoji, x, by + 4);
+      ctx.fillText(badgeEmoji, x, by + Math.round(4 * sp));
     }
   }
 
@@ -2497,48 +2540,51 @@
   }
 
   function drawWaiter(w) {
+    const sp = getFloorScale();
     const x = w.x * cw;
     const bob = w.moving ? Math.abs(Math.sin(w.bobPhase)) * 3.5 : Math.sin(w.bobPhase) * 0.8;
     const y = w.y * ch - bob;
 
-    if (!drawFloorChibi('waiter_jade', x, y, 48, w.facing, w.name)) {
+    if (!drawFloorChibi('waiter_jade', x, y, Math.round(48 * sp), w.facing, w.name)) {
       drawChibiSprite(x, y, '#2e6f5e', '#d9a74a', '#231815', w.name, false, w.facing);
     }
 
     // Carried serving tray with actual dish PNG sprite
     if (w.carryingDish) {
-      const tx = x + w.facing * 14;
-      const ty = y - 12;
+      const tx = x + w.facing * 14 * sp;
+      const ty = y - 12 * sp;
       ctx.fillStyle = '#5c3422';
       ctx.strokeStyle = '#d9a74a';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.ellipse(tx, ty, 12, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(tx, ty, 12 * sp, 5 * sp, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       const dImg = getDishArtImg(w.carryingDish);
       if (dImg) {
-        ctx.drawImage(dImg, tx - 11, ty - 19, 22, 22);
+        const dsz = Math.round(22 * sp);
+        ctx.drawImage(dImg, tx - dsz * 0.5, ty - Math.round(19 * sp), dsz, dsz);
       } else {
         ctx.fillStyle = '#f6ebd4';
         ctx.beginPath();
-        ctx.ellipse(tx, ty - 2, 7.5, 3.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(tx, ty - 2 * sp, 7.5 * sp, 3.5 * sp, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#c2410c';
         ctx.beginPath();
-        ctx.arc(tx, ty - 4, 3.2, 0, Math.PI * 2);
+        ctx.arc(tx, ty - 4 * sp, 3.2 * sp, 0, Math.PI * 2);
         ctx.fill();
       }
     }
   }
 
   function drawPatron(p) {
+    const sp = getFloorScale();
     const x = p.x * cw;
     const bob = p.state === 'seated' ? 0 : Math.abs(Math.sin(p.bobPhase)) * 3;
     const y = p.y * ch - bob;
     const sprKey = getPatronSpriteKey(p);
-    const usedSprite = drawFloorChibi(sprKey, x, y, p.isPicky ? 50 : 46, p.facing, '');
+    const usedSprite = drawFloorChibi(sprKey, x, y, Math.round((p.isPicky ? 50 : 46) * sp), p.facing, '');
     if (!usedSprite) {
       drawChibiSprite(x, y, p.robe, p.trim, p.hair, '', false, p.facing);
       if (p.isPicky) {

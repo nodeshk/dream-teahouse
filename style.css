@@ -5375,6 +5375,7 @@ canvas#gameCanvas.table-hover {
   gap: 4px;
   overflow-x: auto;
   scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 .hud-right::-webkit-scrollbar { display: none; }
 
@@ -5871,11 +5872,27 @@ canvas#gameCanvas.table-hover {
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
     gap: 4px;
     padding-bottom: 2px;
   }
-  .hud-right .btn-hud-icon,
+  .hud-right .btn-hud-icon {
+    padding: 2px 6px;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .hud-right .hud-icon-circle {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+  .hud-right .hud-icon-label {
+    font-size: 11px;
+  }
   .hud-right .btn-hud {
+    padding: 4px 8px;
+    font-size: 12px;
     flex-shrink: 0;
   }
 }
