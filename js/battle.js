@@ -193,7 +193,7 @@
     const tiredNames = allies.filter(function (u) { return u.staminaFactor < 1; })
       .map(function (u) { return u.name + (u.staminaFactor <= 0.55 ? '(力竭)' : '(疲勞)'); });
     if (tiredNames.length) {
-      battleLog.unshift('⚠ ' + tiredNames.join('、') + ' 體力不足，攻防與速度下降，戰後可至「員工休息室」輪休恢復！');
+      battleLog.unshift('⚠ ' + tiredNames.join('、') + ' 體力不足，攻防與速度下降，戰後可至「伙計歇房」輪休恢復！');
     }
 
     state.battle = {
@@ -657,14 +657,29 @@
         ? '<span>輪到：<strong>' + escapeHtml(activeUnit.name) + '</strong>（' + (activeUnit.role === 'chef' ? '護衛·坦克' : '先鋒·輸出') + '）' + activeFatigueBadge + '</span><span>SP ' + activeUnit.sp + '/' + activeUnit.maxSp + ' ｜ 體力 ' + activeCurSt + '/' + activeMaxSt + '</span>'
         : '';
 
+    const bossArtHtml = (window.TeahouseAssets && typeof window.TeahouseAssets.renderAvatarHtml === 'function')
+      ? window.TeahouseAssets.renderAvatarHtml({
+          src: window.TeahouseAssets.getBossArt(b.supplierId) || window.TeahouseAssets.getBossArt(enemy.name),
+          alt: enemy.name,
+          fallbackText: enemy.name.slice(0, 1),
+          className: 'battle-boss-avatar',
+          lazy: false
+        })
+      : '';
+
     document.getElementById('modal-body').innerHTML =
       '<div class="battle-layout">' +
         '<div class="battle-arena">' +
           '<div class="battle-turn-banner">' + turnBanner + '</div>' +
           '<div class="enemy-zone">' +
             '<div class="unit-box boss-unit ' + (b.activeId === enemy.id && !b.finished ? 'active-turn' : '') + ' ' + (enemy.hp <= 0 ? 'ko' : '') + '">' +
-              '<div style="font-size:15px;font-weight:900;color:#fca5a5;">' + escapeHtml(enemy.name) + ' <span class="rank-badge rank-' + escapeHtml(enemy.rank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(enemy.rank)) + '</span></div>' +
-              '<div style="font-size:11px;">HP ' + enemy.hp + '/' + enemy.maxHp + ' ｜ 攻 ' + enemy.atk + ' ｜ 防 ' + enemy.def + '</div>' +
+              '<div class="battle-boss-head">' +
+                bossArtHtml +
+                '<div style="min-width:0;flex:1;text-align:left;">' +
+                  '<div style="font-size:15px;font-weight:900;color:#fca5a5;">' + escapeHtml(enemy.name) + ' <span class="rank-badge rank-' + escapeHtml(enemy.rank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(enemy.rank)) + '</span></div>' +
+                  '<div style="font-size:11px;">HP ' + enemy.hp + '/' + enemy.maxHp + ' ｜ 攻 ' + enemy.atk + ' ｜ 防 ' + enemy.def + '</div>' +
+                '</div>' +
+              '</div>' +
               '<div class="hp-bar"><div class="hp-fill enemy" style="width:' + ((enemy.hp / enemy.maxHp) * 100) + '%"></div></div>' +
               (enemy.charging ? '<div class="unit-tags"><span class="unit-tag charge">⚠ 蓄力重擊中</span></div>' : '') +
             '</div>' +

@@ -429,7 +429,7 @@
       game.rewardScore = actualScoreGain;
       game.rewardMoney = adStats.moneyReward;
 
-      addLog('報紙頭版廣告刊登成功（吃豆小精靈通關）！評分 +' + adStats.scoreReward + '，銅錢 +' + formatNum(adStats.moneyReward) + ' 文（' + formatRestRankLabel(state.restClass) + '已登 ' + na.usesByRank[state.restClass] + '/' + NEWSPAPER_AD_PER_RANK + ' 次）。');
+      addLog('報紙頭版招貼刊登成功（吃豆小精靈通關）！評分 +' + adStats.scoreReward + '，銅錢 +' + formatNum(adStats.moneyReward) + ' 文（' + formatRestRankLabel(state.restClass) + '已登 ' + na.usesByRank[state.restClass] + '/' + NEWSPAPER_AD_PER_RANK + ' 次）。');
       if (typeof callbacks.onUpdate === 'function') callbacks.onUpdate();
     }
     renderModal();
@@ -604,20 +604,20 @@
     const adStats = getAdStats();
     const canRetry = adStats.remainingThisRank > 0;
     const isPlaying = game.status === 'playing';
-    titleEl.textContent = '茶樓風雲報 — 吃豆小精靈頭版廣告';
+    titleEl.textContent = '茶樓風雲報 — 吃豆小精靈頭版招貼';
 
     let resultHtml = '';
     if (game.status === 'won') {
       resultHtml =
         '<div class="pacman-result-box win">' +
-          '<strong>刊登成功！茶樓頭版廣告轟動全城</strong>' +
-          '<div>獲得評分 <b>+' + adStats.scoreReward + '</b>、銅錢 <b>+' + formatNum(game.rewardMoney) + ' 文</b> ｜ 本級剩餘廣告次數：<b>' + adStats.remainingThisRank + ' / ' + adStats.maxPerRank + '</b></div>' +
+          '<strong>刊登成功！茶樓頭版招貼轟動全城</strong>' +
+          '<div>獲得評分 <b>+' + adStats.scoreReward + '</b>、銅錢 <b>+' + formatNum(game.rewardMoney) + ' 文</b> ｜ 本級剩餘招貼次數：<b>' + adStats.remainingThisRank + ' / ' + adStats.maxPerRank + '</b></div>' +
           '<button type="button" class="btn btn-jade btn-sm" data-action="pacman-back">返回報紙</button>' +
         '</div>';
     } else if (game.status === 'lost') {
       resultHtml =
         '<div class="pacman-result-box lose">' +
-          '<strong>廣告宣傳失敗！（未扣除本級廣告次數，剩餘 ' + adStats.remainingThisRank + '/' + adStats.maxPerRank + ' 次）</strong>' +
+          '<strong>招貼宣傳失敗！（未扣除本級招貼次數，剩餘 ' + adStats.remainingThisRank + '/' + adStats.maxPerRank + ' 次）</strong>' +
           '<div class="overview-quick-links">' +
             '<button type="button" class="btn btn-sm" data-action="pacman-retry">再試一次</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="pacman-back">返回報紙</button>' +
@@ -633,7 +633,7 @@
         '</div>' +
         '<div class="pacman-sidebar">' +
           '<div class="tetris-stat-card">' +
-            '<div class="tetris-stat-label">頭版廣告目標</div>' +
+            '<div class="tetris-stat-label">頭版招貼目標</div>' +
             '<div style="font-size:12px;font-weight:800;margin-top:3px;">吃光所有茶豆即可刊登！成功：評分 <b>+' + adStats.scoreReward + '</b>、銅錢 <b>+' + formatNum(adStats.moneyReward) + '</b></div>' +
             '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">「' + escapeHtml(formatRestRankLabel(state.restClass)) + '」剩餘：<strong>' + adStats.remainingThisRank + ' / ' + adStats.maxPerRank + ' 次</strong></div>' +
           '</div>' +
@@ -655,7 +655,7 @@
             '<div style="font-size:11px;color:var(--ink-muted);text-align:center;">方向鍵 / WASD 移動，大金豆可反吃小鬼</div>' +
           '</div>' +
           '<div class="overview-quick-links" style="justify-content:center;">' +
-            '<button type="button" class="btn btn-wood btn-sm" data-action="pacman-retry"' + (canRetry ? '' : ' disabled title="本階頭版廣告次數已達上限，請晉升茶樓等級"') + '>' + (canRetry ? '重新開局' : '本階已達上限') + '</button>' +
+            '<button type="button" class="btn btn-wood btn-sm" data-action="pacman-retry"' + (canRetry ? '' : ' disabled title="本階頭版招貼次數已達上限，請晉升茶樓等級"') + '>' + (canRetry ? '重新開局' : '本階已達上限') + '</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="pacman-back">' + (game.status === 'won' ? '返回報紙' : '放棄返回報紙') + '</button>' +
           '</div>' +
         '</div>' +

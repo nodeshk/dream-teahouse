@@ -213,7 +213,7 @@
         fp.clearedByRank[rk][game.spotIdx] = true;
         fp.hourlyRate += 1;
         if (!fp.lastGrowthAt) fp.lastGrowthAt = Date.now();
-        addLog('釣魚大師成功！「' + SPOTS[game.spotIdx].name + '」（' + formatRestRankLabel(rk) + '）得分 ' + game.score + '，海鮮產能永久升至每小時 +' + fp.hourlyRate + ' 份！');
+        addLog('釣魚大師成功！「' + SPOTS[game.spotIdx].name + '」（' + formatRestRankLabel(rk) + '）得分 ' + game.score + '，海鮮時產永久升至每小時 +' + fp.hourlyRate + ' 份！');
         notifyUpdate();
       }
     }
@@ -374,31 +374,41 @@
     // Draw swimming fish
     game.fishes.forEach(function (f) {
       const t = f.type;
+      const sprite = (window.TeahouseAssets && typeof window.TeahouseAssets.getLoadedImage === 'function')
+        ? window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getFishArt(t.id, t.score))
+        : null;
       ctx.save();
       ctx.translate(f.x, f.y);
       ctx.scale(f.dir, 1);
-      // Tail
-      const wag = Math.sin(f.phase) * 3;
-      ctx.fillStyle = t.fin;
-      ctx.beginPath();
-      ctx.moveTo(-t.size * 0.7, 0);
-      ctx.lineTo(-t.size * 1.35, -t.size * 0.45 + wag);
-      ctx.lineTo(-t.size * 1.35, t.size * 0.45 + wag);
-      ctx.closePath();
-      ctx.fill();
-      // Body
-      ctx.fillStyle = t.color;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, t.size * 0.9, t.size * 0.52, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.28)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      // Eye
-      ctx.fillStyle = '#1f2937';
-      ctx.beginPath();
-      ctx.arc(t.size * 0.45, -t.size * 0.12, 2, 0, Math.PI * 2);
-      ctx.fill();
+      if (sprite) {
+        ctx.rotate(Math.sin(f.phase) * 0.06);
+        const fw = t.size * 2.55;
+        const fh = t.size * 1.65;
+        ctx.drawImage(sprite, -fw / 2, -fh / 2, fw, fh);
+      } else {
+        // Tail
+        const wag = Math.sin(f.phase) * 3;
+        ctx.fillStyle = t.fin;
+        ctx.beginPath();
+        ctx.moveTo(-t.size * 0.7, 0);
+        ctx.lineTo(-t.size * 1.35, -t.size * 0.45 + wag);
+        ctx.lineTo(-t.size * 1.35, t.size * 0.45 + wag);
+        ctx.closePath();
+        ctx.fill();
+        // Body
+        ctx.fillStyle = t.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, t.size * 0.9, t.size * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        // Eye
+        ctx.fillStyle = '#1f2937';
+        ctx.beginPath();
+        ctx.arc(t.size * 0.45, -t.size * 0.12, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
 
       // Score badge above fish
@@ -529,7 +539,7 @@
       resultHtml =
         '<div class="fish-result-box win">' +
           '<strong>釣技超群！達標 ' + game.score + ' / ' + FISH_TARGET_SCORE + ' 分</strong>' +
-          '<div>海鮮產能永久 <b>+1 份/小時</b>（目前總計每小時 <b>+' + ensureFishPool().hourlyRate + ' 份</b>）！</div>' +
+          '<div>海鮮時產永久 <b>+1 份/小時</b>（目前總計每小時 <b>+' + ensureFishPool().hourlyRate + ' 份</b>）！</div>' +
           '<button type="button" class="btn btn-jade btn-sm" data-action="fish-back">返回魚塘查看</button>' +
         '</div>';
     } else if (game.status === 'lost') {
@@ -544,7 +554,10 @@
     }
 
     const legendHtml = FISH_TYPES.map(function (t) {
-      return '<span class="fish-legend-chip"><span class="fish-dot" style="background:' + t.color + ';"></span>' + escapeHtml(t.name) + ' <b>' + t.score + '分</b></span>';
+      const fArt = (window.TeahouseAssets && typeof window.TeahouseAssets.renderIconHtml === 'function')
+        ? window.TeahouseAssets.renderIconHtml({ src: window.TeahouseAssets.getFishArt(t.id, t.score), alt: t.name, fallbackText: '', className: 'fish-legend-art', lazy: true })
+        : '<span class="fish-dot" style="background:' + t.color + ';"></span>';
+      return '<span class="fish-legend-chip">' + fArt + escapeHtml(t.name) + ' <b>' + t.score + '分</b></span>';
     }).join('');
 
     body.innerHTML =
@@ -668,14 +681,17 @@
     }).join('');
 
     const legendHtml = FISH_TYPES.map(function (t) {
-      return '<span class="fish-legend-chip"><span class="fish-dot" style="background:' + t.color + ';"></span>' + escapeHtml(t.name) + ' <b>' + t.score + '分</b></span>';
+      const fArt = (window.TeahouseAssets && typeof window.TeahouseAssets.renderIconHtml === 'function')
+        ? window.TeahouseAssets.renderIconHtml({ src: window.TeahouseAssets.getFishArt(t.id, t.score), alt: t.name, fallbackText: '', className: 'fish-legend-art', lazy: true })
+        : '<span class="fish-dot" style="background:' + t.color + ';"></span>';
+      return '<span class="fish-legend-chip">' + fArt + escapeHtml(t.name) + ' <b>' + t.score + '分</b></span>';
     }).join('');
 
     body.innerHTML =
       (window.TeahouseAssets ? window.TeahouseAssets.renderSceneBannerHtml('fishpool', '茶樓魚塘', '五方釣點 · 釣魚大師每小時自動產出海鮮') : '') +
       noticeHtml +
       '<div class="farm-summary-bar">' +
-        '<div class="upgrade-stat"><span>海鮮產能</span><strong style="color:var(--jade);">+' + stats.hourlyRate + ' 份 / 小時</strong></div>' +
+        '<div class="upgrade-stat"><span>海鮮時產</span><strong style="color:var(--jade);">+' + stats.hourlyRate + ' 份 / 小時</strong></div>' +
         '<div class="upgrade-stat"><span>本級釣點（' + escapeHtml(formatRestRankLabel(state.restClass)) + '）</span><strong>' + stats.clearedThisRank + ' / ' + FISH_POOL_SPOTS + ' 處已通關</strong></div>' +
         '<div class="upgrade-stat"><span>海鮮庫存 / 庫容</span><strong>' + formatNum(fishQty) + ' / ' + formatNum(maxStock) + ' 份</strong></div>' +
       '</div>' +
@@ -731,7 +747,7 @@
       stopGameLoop();
       detachGameListeners();
       game = null;
-      poolNotice = wasWon ? { text: '「' + spotName + '」釣魚挑戰成功，海鮮產能永久 +1 份/小時！', kind: 'ok' } : null;
+      poolNotice = wasWon ? { text: '「' + spotName + '」釣魚挑戰成功，海鮮時產永久 +1 份/小時！', kind: 'ok' } : null;
       renderPoolView();
     } else if (action === 'fish-harvest-all') {
       harvestAll();

@@ -1168,8 +1168,8 @@ canvas#gameCanvas.table-hover {
 
 .staff-avatar-wrap {
   position: relative;
-  width: 38px;
-  height: 36px;
+  width: 36px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4839,10 +4839,13 @@ canvas#gameCanvas.table-hover {
   width: 100%;
   height: 100%;
 }
+.avatar-fallback[hidden] {
+  display: none;
+}
 
 .staff-avatar.has-art {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   overflow: hidden;
   padding: 1px 1px 0;
   background: radial-gradient(circle at 50% 35%, #fff7e6 0%, #e5cba0 72%, #b0884a 100%);
@@ -4877,6 +4880,8 @@ canvas#gameCanvas.table-hover {
 .staff-row-avatar {
   width: 44px;
   height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 50%;
   flex-shrink: 0;
   display: inline-flex;
@@ -4900,11 +4905,15 @@ canvas#gameCanvas.table-hover {
 .staff-row-avatar.sm {
   width: 38px;
   height: 38px;
+  min-width: 38px;
+  min-height: 38px;
   font-size: 14px;
 }
 .staff-row-avatar.md {
   width: 48px;
   height: 48px;
+  min-width: 48px;
+  min-height: 48px;
   font-size: 18px;
 }
 .staff-row-avatar[role="button"] {
@@ -4988,6 +4997,7 @@ canvas#gameCanvas.table-hover {
 .scene-banner {
   position: relative;
   height: 112px;
+  flex-shrink: 0;
   border-radius: 8px;
   overflow: hidden;
   border: 2px solid var(--gold);
@@ -5059,5 +5069,208 @@ canvas#gameCanvas.table-hover {
   .battle-unit-avatar {
     width: 40px;
     height: 40px;
+  }
+}
+
+@media (max-width: 960px) {
+  .staff-card {
+    height: 82px;
+    padding: 2px 4px;
+  }
+  .staff-avatar-wrap {
+    width: 30px;
+    height: 28px;
+  }
+  .staff-avatar,
+  .staff-avatar.has-art {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+@media (max-width: 640px) {
+  .staff-card {
+    height: 76px;
+    padding: 2px 4px;
+  }
+  .staff-avatar-wrap {
+    width: 26px;
+    height: 24px;
+  }
+  .staff-avatar,
+  .staff-avatar.has-art {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* ── Phase 4 Artwork Integration (Bosses, Dishes, Ingredients, Equip, Decor, Fish, Events) ── */
+.icon-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  display: block;
+}
+
+.item-art-thumb {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 2px;
+  background: radial-gradient(circle at 50% 45%, #fff8ea 0%, #ead5ae 78%, #d2b27c 100%);
+  border: 1.5px solid var(--parchment-border);
+  box-shadow: 0 1px 4px rgba(36, 19, 11, 0.18);
+}
+.item-art-thumb.sm {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 6px;
+}
+.item-art-thumb.md {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+}
+.item-art-thumb.is-fallback {
+  font-size: 18px;
+}
+
+.dock-dish-art {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 2px rgba(36, 19, 11, 0.3));
+}
+
+.battle-boss-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+.battle-boss-avatar {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  min-height: 64px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 900;
+  color: #fca5a5;
+  border: 2px solid #dc2626;
+  background: radial-gradient(circle at 50% 35%, rgba(254, 226, 226, 0.92) 0%, rgba(153, 27, 27, 0.55) 75%, rgba(43, 15, 15, 0.88) 100%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  padding: 2px;
+}
+
+.wanted-boss-avatar {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #991b1b;
+  background: radial-gradient(circle at 50% 35%, #fff1f2 0%, #f5c2c0 72%, #8b2020 100%);
+  padding: 1px;
+}
+
+.fish-legend-art {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  margin-right: 3px;
+}
+
+.slip-dish-art {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.event-art-banner {
+  width: 100%;
+  height: 118px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid var(--gold);
+  margin-bottom: 6px;
+  background: #2b180f;
+}
+
+@media (max-width: 960px) {
+  .dock-dish-art {
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+    min-height: 22px;
+  }
+}
+
+.station-art-banner {
+  margin: -8px -10px 4px -10px;
+  height: 68px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 6px 6px 0 0;
+  border-bottom: 1.5px solid var(--parchment-border);
+  background: #2b180f;
+}
+
+@media (max-width: 640px) {
+  .dock-dish-art {
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    min-height: 18px;
+  }
+  .event-art-banner {
+    height: 84px;
+  }
+  .battle-boss-avatar {
+    width: 50px;
+    height: 50px;
+    min-width: 50px;
+    min-height: 50px;
+  }
+  .station-art-banner {
+    height: 54px;
   }
 }

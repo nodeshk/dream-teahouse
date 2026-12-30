@@ -58,7 +58,7 @@
       primaryStat: 'knowledge',
       secondaryStat: 'skill',
       statLabel: '學識 / 技藝',
-      desc: '專司高湯慢燉、醬料調配與香料掌控，複雜名菜必備崗位。'
+      desc: '專司高湯慢燉、醬料調配與香料掌控，複雜名菜必備職司。'
     },
     pass: {
       id: 'pass',
@@ -141,9 +141,9 @@
       id: 'breeze',
       icon: '🍃',
       name: '海棠聽風',
-      subtitle: '清風茗茶 · 免費快捷',
-      vibe: '免費／小憩',
-      effectText: '體力 +20%（每人每週免費 1 次）',
+      subtitle: '清風茗茶 · 免銀快捷',
+      vibe: '免銀／小憩',
+      effectText: '體力 +20%（每人每週免銀 1 次）',
       restorePct: 0.20,
       slowDrainSec: 0,
       weeklyFreeLimit: true,
@@ -411,7 +411,7 @@
       ]
     },
     {
-      title: '官府衛生稽查',
+      title: '官府巡檢查驗',
       desc: '差役前來檢查後廚與食材儲備。',
       options: [
         { label: '配合盤點食材與菜譜 (檢定: 廚師知識)', check: 'chef_know', target: 20, okMoney: 200, okScore: 16, failScore: -16 },
@@ -723,7 +723,7 @@
 
   function setStaffDuty(role, id, onDuty) {
     const arr = role === 'chef' ? state.chefs : state.waiters;
-    if (!Array.isArray(arr)) return { ok: false, reason: '找不到員工名冊。' };
+    if (!Array.isArray(arr)) return { ok: false, reason: '找不到伙計名冊。' };
     const member = arr.find(function (m) { return m.id === id; });
     if (!member) return { ok: false, reason: '找不到指定伙計。' };
     normalizeStaffStamina(member);
@@ -732,7 +732,7 @@
     if (!wantOn) {
       const otherOn = arr.filter(function (m) { return m.id !== id && m.onDuty !== false; });
       if (!otherOn.length) {
-        return { ok: false, reason: '至少須保留 1 位' + (role === 'chef' ? '廚師' : '跑堂') + '在崗值班！' };
+        return { ok: false, reason: '至少須保留 1 位' + (role === 'chef' ? '廚師' : '跑堂') + '當值！' };
       }
     }
     member.onDuty = wantOn;
@@ -891,7 +891,7 @@
       { id: 'stove', icon: '🔥', name: '磚砌猛火灶', category: '灶具', level: 1, maxLevel: KITCHEN_EQUIPMENT_MAX_LEVEL, baseCost: 450, desc: '強化灶火熱力，縮短每道菜品烹調時間（每級 -4% 烹調時間）。' },
       { id: 'wok', icon: '🍳', name: '玄鐵大炒鍋', category: '鍋具', level: 1, maxLevel: KITCHEN_EQUIPMENT_MAX_LEVEL, baseCost: 520, desc: '鍋氣醇厚均勻，提升堂食菜品收益（每級 +3% 售價加成）。' },
       { id: 'cleaver', icon: '🔪', name: '精鋼片菜刀', category: '刀工案板', level: 1, maxLevel: KITCHEN_EQUIPMENT_MAX_LEVEL, baseCost: 400, desc: '切配俐落迅速，加快備料出菜節奏（每級 -3% 烹調時間）。' },
-      { id: 'pantry', icon: '🧊', name: '冰窖保鮮櫃', category: '儲鮮設備', level: 1, maxLevel: KITCHEN_EQUIPMENT_MAX_LEVEL, baseCost: 480, desc: '鎖住食材鮮度，額外提升菜品鮮美收益（每級 +2% 售價加成）。' }
+      { id: 'pantry', icon: '🧊', name: '冰窖保鮮櫃', category: '儲鮮器具', level: 1, maxLevel: KITCHEN_EQUIPMENT_MAX_LEVEL, baseCost: 480, desc: '鎖住食材鮮度，額外提升菜品鮮美收益（每級 +2% 售價加成）。' }
     ];
   }
 
@@ -996,7 +996,7 @@
   }
 
   function setChefKitchenRole(chefId, roleId) {
-    if (!KITCHEN_ROLES[roleId]) return { ok: false, reason: '無效的後廚崗位。' };
+    if (!KITCHEN_ROLES[roleId]) return { ok: false, reason: '無效的後廚職司。' };
     ensureChefKitchenRoles();
     const chef = (Array.isArray(state.chefs) ? state.chefs : []).find(function (c) { return c.id === chefId; });
     if (!chef) return { ok: false, reason: '找不到指定廚師。' };
@@ -1168,7 +1168,7 @@
   }
 
   function setWaiterRole(waiterId, roleId) {
-    if (!WAITER_ROLES[roleId]) return { ok: false, reason: '無效的外堂崗位。' };
+    if (!WAITER_ROLES[roleId]) return { ok: false, reason: '無效的外堂職司。' };
     ensureWaiterRoles();
     const waiter = (Array.isArray(state.waiters) ? state.waiters : []).find(function (w) { return w.id === waiterId; });
     if (!waiter) return { ok: false, reason: '找不到指定跑堂。' };

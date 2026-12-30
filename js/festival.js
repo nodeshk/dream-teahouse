@@ -262,7 +262,7 @@
     const maxCount = isChef ? limits.maxChefs : limits.maxWaiters;
     if (curCount >= maxCount) {
       notice = {
-        text: '「' + formatRestRankLabel(state.restClass) + '」' + (isChef ? '廚師' : '跑堂') + '編制已滿（' + curCount + '/' + maxCount + '），請先晉升茶樓等級！聘書會永久保留。',
+        text: '「' + formatRestRankLabel(state.restClass) + '」' + (isChef ? '廚師' : '跑堂') + '名額已滿（' + curCount + '/' + maxCount + '），請先晉升茶樓等級！聘書會永久保留。',
         kind: 'warn'
       };
       renderHub();
@@ -332,7 +332,7 @@
       const actionHtml = hired
         ? '<span class="inv-status-pill ok">✔ 已任職</span>'
         : '<button type="button" class="btn btn-jade btn-sm" data-action="fest-hire" data-role="' + role + '" data-name="' + escapeHtml(ch.name) + '"' + (canHire ? '' : ' disabled') + '>' +
-            (tickets <= 0 ? '需聘書（' + formatCurrency(fee) + '）' : (rosterFull ? '編制已滿' : '聘請（1 聘書 + ' + formatCurrency(fee) + '）')) +
+            (tickets <= 0 ? '需聘書（' + formatCurrency(fee) + '）' : (rosterFull ? '名額已滿' : '聘請（1 聘書 + ' + formatCurrency(fee) + '）')) +
           '</button>';
       return (
         '<div class="list-item">' +
@@ -409,7 +409,7 @@
       member.staminaBuffSec = Math.max(Number(member.staminaBuffSec) || 0, act.slowDrainSec);
     }
 
-    const costLabel = cost > 0 ? ('花費 ' + formatCurrency(cost)) : '免費';
+    const costLabel = cost > 0 ? ('花費 ' + formatCurrency(cost)) : '免銀';
     const buffNote = act.slowDrainSec > 0 ? ('，並獲下班次緩耗 -40%（' + act.slowDrainSec + ' 秒）') : '';
     addLog('於怡紅院安排' + (isChef ? '廚師' : '跑堂') + '「' + member.name + '」體驗「' + act.name + '」（' + costLabel + '），恢復體力 +' + actualGain + buffNote + '。');
     notice = {
@@ -444,7 +444,7 @@
       '<div class="fest-rest-legend">' +
         YIHONG_REST_ACTIVITIES.map(function (act) {
           const priceNote = act.weeklyFreeLimit
-            ? '免費（每人每週 1 次）'
+            ? '免銀（每人每週 1 次）'
             : rankOrder.map(function (rk) {
                 const discounted = applyPartnerDiscount(Number(act.costsByRank[rk]) || 0, 'yihong');
                 return formatRankLabel(rk) + ' ' + formatCurrency(discounted);
@@ -490,7 +490,7 @@
         const fullBlocked = (act.id !== 'music' && isFull) || (act.id === 'music' && isFull && hasFullBuff);
         const cantAfford = cost > 0 && state.money < cost;
         const disabled = usedFree || fullBlocked || cantAfford;
-        let subLabel = cost > 0 ? formatCurrency(cost) : '免費';
+        let subLabel = cost > 0 ? formatCurrency(cost) : '免銀';
         if (usedFree) subLabel = '本週已用';
         else if (act.id === 'music' && isFull && hasFullBuff) subLabel = '已享滿效';
         else if (isFull && act.id !== 'music') subLabel = '體力已滿';
@@ -519,7 +519,7 @@
               '<span class="gender-badge gender-' + (prof.gender === 'F' ? 'F' : 'M') + '" title="' + (prof.gender === 'F' ? '女性' : '男性') + '">' + (prof.gender === 'F' ? '♀ 女' : '♂ 男') + '</span>' +
               '<span class="duty-pill ' + (isResting ? 'resting' : 'onduty') + '">' + (isResting ? '💤 休息中' : '● 值班中') + '</span>' +
               (buffSec > 0 ? '<span class="stamina-buff-pill">🎵 清歡緩耗 ' + buffSec + 's</span>' : '') +
-              '<span class="staff-sub-meta">' + (isResting ? '休息室恢復中' : ('效率 ' + fatPct + '%')) + '</span>' +
+              '<span class="staff-sub-meta">' + (isResting ? '歇房恢復中' : ('效率 ' + fatPct + '%')) + '</span>' +
             '</div>' +
           '</div>' +
           '<div class="stamina-bar-row">' +
@@ -550,7 +550,7 @@
     const favorBannerHtml =
       '<div class="favor-pill-bar">' +
         '<span class="favor-pill">♥ 怡紅院好感度 ' + yihongFavor + '/' + FAVOR_MAX + (yihongDisc > 0 ? ' · 全館享 ' + yihongDisc + '% 折扣' : ' · 最高可享 50% 折扣') + '</span>' +
-        '<span class="favor-pill-hint">完成怡紅院外賣急單可提升好感度，調養與絕代聘銀同享折扣</span>' +
+        '<span class="favor-pill-hint">完成怡紅院外送急單可提升好感度，調養與絕代聘銀同享折扣</span>' +
       '</div>';
 
     if (hubTab === 'rest') {

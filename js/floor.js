@@ -37,7 +37,7 @@
   ];
 
   const PICKY_PATRON_TYPES = [
-    { title: '美食評論家', robe: '#7f1d1d', trim: '#f0ca72', hair: '#1c1917' },
+    { title: '京城老饕', robe: '#7f1d1d', trim: '#f0ca72', hair: '#1c1917' },
     { title: '京城挑嘴貴公子', robe: '#4c1d95', trim: '#f0ca72', hair: '#1c1917' },
     { title: '御廚世家千金', robe: '#9f1239', trim: '#fde68a', hair: '#231815' }
   ];
@@ -839,7 +839,7 @@
           const noteParts = [];
           if (rot.rotatedIn.length) noteParts.push(rot.rotatedIn.join('、') + ' 歸隊');
           if (rot.rotatedOut.length) noteParts.push(rot.rotatedOut.join('、') + ' 歇息');
-          if (noteParts.length) spawnBubble('輪班：' + noteParts.join('／'), 0.5, 0.24, 'order');
+          if (noteParts.length) spawnBubble('輪值：' + noteParts.join('／'), 0.5, 0.24, 'order');
           if (typeof onHudUpdateCb === 'function') onHudUpdateCb();
         }
       }
@@ -955,6 +955,23 @@
     ctx.beginPath();
     ctx.rect(0, wallBottom, cw, ch - wallBottom);
     ctx.clip();
+
+    const tileImg = (window.TeahouseAssets && typeof window.TeahouseAssets.getLoadedImage === 'function')
+      ? window.TeahouseAssets.getLoadedImage(window.TeahouseAssets.getSceneArt('courtyard_tile'))
+      : null;
+    if (tileImg) {
+      if (!drawArchitecture._floorPat || drawArchitecture._floorPatCtx !== ctx) {
+        drawArchitecture._floorPat = ctx.createPattern(tileImg, 'repeat');
+        drawArchitecture._floorPatCtx = ctx;
+      }
+      if (drawArchitecture._floorPat) {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = drawArchitecture._floorPat;
+        ctx.fillRect(0, wallBottom, cw, ch - wallBottom);
+        ctx.restore();
+      }
+    }
 
     for (let r = 0; r < rows; r++) {
       const cy = wallBottom + r * (tileH / 2);
@@ -1257,7 +1274,7 @@
       const row = Math.floor(idx / 3);
       const col = idx % 3;
       const colsInRow = Math.min(3, visibleChefs.length - row * 3);
-      const spacing = colsInRow > 1 ? Math.max(44, Math.min(52, (stoveW - 22) / (colsInRow - 1))) : 0;
+      const spacing = colsInRow > 1 ? Math.max(36, Math.min(48, (stoveW - 26) / (colsInRow - 1))) : 0;
       const chefX = kx + stoveW * 0.5 + (col - (colsInRow - 1) / 2) * spacing;
       const chefY = ky + 22 + row * 34;
       const bob = outOfStock ? 0 : (cooking ? Math.sin(animTime * 11 + idx) * 2.5 : Math.sin(animTime * 2.2 + idx) * 1);
@@ -1812,7 +1829,7 @@
         return '<span class="dish-role-tag' + (miss ? ' missing' : '') + '">' + escapeHtml(meta.icon + meta.name) + (miss ? '(缺)' : '') + '</span>';
       }).join(' ');
       kitchenRoleHtml =
-        '<div class="order-slip-row"><span>崗位</span><strong style="display:flex;flex-wrap:wrap;gap:2px;justify-content:flex-end;">' + roleLabels + '</strong></div>' +
+        '<div class="order-slip-row"><span>職司</span><strong style="display:flex;flex-wrap:wrap;gap:2px;justify-content:flex-end;">' + roleLabels + '</strong></div>' +
         '<div class="order-slip-row"><span>效率</span><strong>烹調 ' + ci.speedPct + '% · 傳菜 ' + dm + '% · 服務 ' + sm + '%</strong></div>';
     }
 
@@ -1821,6 +1838,13 @@
       : null;
     const patronArtHtml = patronArtSrc
       ? '<span class="order-slip-patron-art"><img class="avatar-art-img" src="' + escapeHtml(patronArtSrc) + '" alt="' + escapeHtml(tbl.patron.title) + '" decoding="async" onerror="this.parentElement.style.display=\'none\'" /></span>'
+      : '';
+
+    const dishArtSrc = (tbl.dish && window.TeahouseAssets && typeof window.TeahouseAssets.getDishArt === 'function')
+      ? window.TeahouseAssets.getDishArt(tbl.dish)
+      : null;
+    const dishArtHtml = dishArtSrc
+      ? '<span class="slip-dish-art"><img class="icon-art-img" src="' + escapeHtml(dishArtSrc) + '" alt="' + escapeHtml(tbl.dish.name) + '" decoding="async" onerror="this.parentElement.style.display=\'none\'" /></span>'
       : '';
 
     slipEl.innerHTML =
@@ -1837,7 +1861,7 @@
           patronArtHtml +
           '<div class="order-slip-row" style="flex:1;"><span>賓客</span><strong>' + escapeHtml(tbl.patron ? tbl.patron.title : '空席') + '</strong></div>' +
         '</div>' +
-        '<div class="order-slip-row"><span>餐點</span><strong>' + escapeHtml(dishText) + '</strong></div>' +
+        '<div class="order-slip-row"><span>餐點</span><strong style="display:inline-flex;align-items:center;gap:4px;">' + dishArtHtml + escapeHtml(dishText) + '</strong></div>' +
         '<div class="order-slip-row"><span>價銀</span><strong>' + escapeHtml(priceText) + '</strong></div>' +
         '<div class="order-slip-row"><span>跑堂</span><strong>' + escapeHtml(waiterText) + '</strong></div>' +
         kitchenRoleHtml +

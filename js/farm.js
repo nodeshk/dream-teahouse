@@ -510,7 +510,7 @@
       renderNotice(farmNotice) +
       '<div class="farm-summary-bar">' +
         '<div class="upgrade-stat"><span>已開墾農地</span><strong>' + stats.unlockedCount + ' / ' + FARM_TOTAL_PLOTS + ' 格（可點 ' + stats.clickable + ' 格）</strong></div>' +
-        '<div class="upgrade-stat"><span>瓜菜產能</span><strong style="color:var(--jade);">+' + stats.unlockedCount + ' 份 / 小時</strong></div>' +
+        '<div class="upgrade-stat"><span>瓜菜時產</span><strong style="color:var(--jade);">+' + stats.unlockedCount + ' 份 / 小時</strong></div>' +
         '<div class="upgrade-stat"><span>瓜菜庫存 / 庫容</span><strong>' + formatNum(plantQty) + ' / ' + formatNum(maxStock) + ' 份</strong></div>' +
       '</div>' +
       (stats.pendingReady > 0
