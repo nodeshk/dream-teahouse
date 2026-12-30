@@ -521,7 +521,8 @@
           '</div>'
         : '') +
       '<div style="font-size:12px;color:var(--ink-muted);line-height:1.5;">' +
-        '共 36 格（6×6），每晉升 1 級開放 6 格（1 排）；點擊待開墾農地完成 <b>5 分鐘數獨挑戰</b>，即永久解鎖<b>每小時自動生長 +1 瓜菜</b>！' +
+        '共 36 格（6×6），完成 <b>5 分鐘數獨</b>永久 <b>+1 瓜菜/小時</b>。 ' +
+        (window.TeahouseHelp && typeof window.TeahouseHelp.renderHintLink === 'function' ? window.TeahouseHelp.renderHintLink('inventory', '農田與數獨說明', 'farm') : '') +
       '</div>' +
       '<div class="farm-grid-wrap">' + rowsHtml + '</div>' +
       '<div class="overview-quick-bar">' +

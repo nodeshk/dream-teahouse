@@ -606,7 +606,8 @@
       '</div>' +
       noticeHtml +
       tabContent +
-      '<div style="display:flex;justify-content:flex-end;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+        (window.TeahouseHelp && typeof window.TeahouseHelp.renderHintLink === 'function' ? window.TeahouseHelp.renderHintLink('bank', '股市、存款與借貸說明', 'bank') : '<span></span>') +
         '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉</button>' +
       '</div>';
   }

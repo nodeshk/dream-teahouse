@@ -703,8 +703,9 @@
           '</div>'
         : '') +
       '<div style="font-size:12px;color:var(--ink-muted);line-height:1.5;">' +
-        '魚塘共 <b>5 處釣點</b>，<b>每個等級皆會刷新</b>。在 <b>2 分鐘內達 20 分</b> 即可永久增加 <b>+1 海鮮/小時</b>！' +
-        (stats.hourlyRate > 0 ? ' 下波收成倒數：<b id="fish-next-harvest">' + formatMMSS(nextHarvestSec) + '</b>' : '') +
+        '每品級 <b>5 處釣點</b>，2 分鐘達 20 分永久 <b>+1 海鮮/小時</b>。' +
+        (stats.hourlyRate > 0 ? ' 下波倒數：<b id="fish-next-harvest">' + formatMMSS(nextHarvestSec) + '</b>' : '') + ' ' +
+        (window.TeahouseHelp && typeof window.TeahouseHelp.renderHintLink === 'function' ? window.TeahouseHelp.renderHintLink('inventory', '魚塘與釣魚說明', 'fishpool') : '') +
       '</div>' +
       '<div class="fish-spots-grid">' + spotsHtml + '</div>' +
       '<div class="fish-legend-bar">' + legendHtml + '</div>' +

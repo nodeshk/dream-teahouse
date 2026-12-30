@@ -890,7 +890,8 @@
       tabsHtml +
       noticeHtml +
       gameBody +
-      '<div style="display:flex;justify-content:flex-end;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+        (window.TeahouseHelp && typeof window.TeahouseHelp.renderHintLink === 'function' ? window.TeahouseHelp.renderHintLink('casino', '賭坊規則說明', 'casino') : '<span></span>') +
         '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">離開賭坊</button>' +
       '</div>';
   }

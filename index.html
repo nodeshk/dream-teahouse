@@ -4,22 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>有間茶樓 — 夢幻茶樓模擬經營</title>
-  <link rel="stylesheet" href="./style.css?v=20261230f" />
-  <script src="./js/roster.js?v=20261230f" defer></script>
-  <script src="./js/assets.js?v=20261230f" defer></script>
-  <script src="./js/state.js?v=20261230f" defer></script>
-  <script src="./js/floor.js?v=20261230f" defer></script>
-  <script src="./js/battle.js?v=20261230f" defer></script>
-  <script src="./js/farm.js?v=20261230f" defer></script>
-  <script src="./js/tetris.js?v=20261230f" defer></script>
-  <script src="./js/minesweeper.js?v=20261230f" defer></script>
-  <script src="./js/pacman.js?v=20261230f" defer></script>
-  <script src="./js/casino.js?v=20261230f" defer></script>
-  <script src="./js/bank.js?v=20261230f" defer></script>
-  <script src="./js/fishpool.js?v=20261230f" defer></script>
-  <script src="./js/festival.js?v=20261230f" defer></script>
-  <script src="./js/transition.js?v=20261230f" defer></script>
-  <script src="./js/main.js?v=20261230f" defer></script>
+  <link rel="stylesheet" href="./style.css?v=20261230j" />
+  <script src="./js/roster.js?v=20261230j" defer></script>
+  <script src="./js/assets.js?v=20261230j" defer></script>
+  <script src="./js/state.js?v=20261230j" defer></script>
+  <script src="./js/floor.js?v=20261230j" defer></script>
+  <script src="./js/battle.js?v=20261230j" defer></script>
+  <script src="./js/farm.js?v=20261230j" defer></script>
+  <script src="./js/tetris.js?v=20261230j" defer></script>
+  <script src="./js/minesweeper.js?v=20261230j" defer></script>
+  <script src="./js/pacman.js?v=20261230j" defer></script>
+  <script src="./js/casino.js?v=20261230j" defer></script>
+  <script src="./js/bank.js?v=20261230j" defer></script>
+  <script src="./js/fishpool.js?v=20261230j" defer></script>
+  <script src="./js/festival.js?v=20261230j" defer></script>
+  <script src="./js/transition.js?v=20261230j" defer></script>
+  <script src="./js/audio.js?v=20261230j" defer></script>
+  <script src="./js/main.js?v=20261230j" defer></script>
 </head>
 <body>
   <div id="app">
@@ -82,6 +83,10 @@
           <span class="hud-icon-circle" id="speed-icon" aria-hidden="true">▶</span>
           <span class="hud-icon-label" id="speed-label">1x</span>
         </button>
+        <button type="button" class="btn-hud-icon" id="bgm-toggle-btn" title="切換背景音樂靜音／播放">
+          <span class="hud-icon-circle" id="bgm-icon" aria-hidden="true">♪</span>
+          <span class="hud-icon-label" id="bgm-label">音樂</span>
+        </button>
         <button type="button" class="btn-hud-icon" data-modal="help" title="幫助與人物名冊：全 180 位人物圖鑑與系統玩法說明">
           <span class="hud-icon-circle" aria-hidden="true">助</span>
           <span class="hud-icon-label">幫助</span>
@@ -128,7 +133,7 @@
           <div class="map-grid" id="city-districts-grid"></div>
         </div>
         <div class="map-hint">
-          提示：廚師擔任「護衛（坦克）」、跑堂擔任「先鋒（輸出）」。重複挑戰已解鎖地區可持續練功升等！
+          廚師任「護衛」、跑堂任「先鋒」。 <button type="button" class="help-redirect-pill" data-action="open-help-section" data-section="city" data-return="city-map">❔ 城鎮、戰鬥與懸賞說明 ↗</button>
         </div>
       </section>
     </main>

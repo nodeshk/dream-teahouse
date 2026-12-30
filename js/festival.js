@@ -575,7 +575,9 @@
           '</div>' +
         '</div>' +
         '<div class="overview-quick-bar">' +
-          '<span style="font-size:12px;color:var(--ink-muted);">目前財富：<strong>' + escapeHtml(formatCurrency(state.money)) + '</strong> ｜ 體力上限範圍：' + STAMINA_MIN + '–' + STAMINA_MAX + '</span>' +
+          '<span style="font-size:12px;color:var(--ink-muted);">目前財富：<strong>' + escapeHtml(formatCurrency(state.money)) + '</strong> ｜ 體力上限：' + STAMINA_MIN + '–' + STAMINA_MAX + ' ' +
+            (window.TeahouseHelp && typeof window.TeahouseHelp.renderHintLink === 'function' ? window.TeahouseHelp.renderHintLink('events', '怡紅院與絕代說明', 'festival') : '') +
+          '</span>' +
           '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">離開怡紅院</button>' +
         '</div>';
       return;
@@ -643,7 +645,9 @@
         '</div>' +
       '</div>' +
       '<div class="overview-quick-bar">' +
-        '<span style="font-size:12px;color:var(--ink-muted);">後廚：' + state.chefs.length + '/' + limits.maxChefs + ' ｜ 跑堂：' + state.waiters.length + '/' + limits.maxWaiters + ' ｜ 財富：' + escapeHtml(formatCurrency(state.money)) + '</span>' +
+        '<span style="font-size:12px;color:var(--ink-muted);">後廚：' + state.chefs.length + '/' + limits.maxChefs + ' ｜ 跑堂：' + state.waiters.length + '/' + limits.maxWaiters + ' ｜ 財富：' + escapeHtml(formatCurrency(state.money)) + ' ' +
+          (window.TeahouseHelp && typeof window.TeahouseHelp.renderHintLink === 'function' ? window.TeahouseHelp.renderHintLink('events', '怡紅院與絕代說明', 'festival') : '') +
+        '</span>' +
         '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">離開怡紅院</button>' +
       '</div>';
   }

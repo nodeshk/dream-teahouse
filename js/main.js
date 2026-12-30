@@ -121,6 +121,44 @@
   let guildTab = 'waiters';
   let helpTab = 'chars';
   let helpCharFilter = 'water';
+  let helpTargetSection = null;
+  let helpReturnModal = null;
+
+  function renderHelpHintLink(sectionId, label, returnModal) {
+    return (
+      '<button type="button" class="help-redirect-pill" data-action="open-help-section" data-section="' +
+      escapeHtml(sectionId) + '" data-return="' + escapeHtml(returnModal || '') + '">❔ ' +
+      escapeHtml(label || '詳見幫助') + ' ↗</button>'
+    );
+  }
+
+  function highlightHelpSection(sectionId) {
+    if (!sectionId) return;
+    window.requestAnimationFrame(function () {
+      const target = document.getElementById('help-sec-' + sectionId);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      target.classList.remove('is-highlighted');
+      void target.offsetWidth;
+      target.classList.add('is-highlighted');
+      window.setTimeout(function () {
+        if (target) target.classList.remove('is-highlighted');
+      }, 2400);
+    });
+  }
+
+  function openHelpSection(sectionId, returnModal) {
+    helpTab = 'guide';
+    helpTargetSection = sectionId || null;
+    helpReturnModal = returnModal || null;
+    openModal('help', false);
+    if (helpTargetSection) highlightHelpSection(helpTargetSection);
+  }
+
+  window.TeahouseHelp = {
+    openSection: openHelpSection,
+    renderHintLink: renderHelpHintLink
+  };
   let modalNotice = null;
   let lastWeeklySummary = null;
   let upgradePromptShownForClass = null;
@@ -543,7 +581,22 @@
     return Boolean(window.TeahouseTransition && typeof window.TeahouseTransition.isActive === 'function' && window.TeahouseTransition.isActive());
   }
 
+  function syncBgmHud() {
+    if (!window.TeahouseAudio || typeof window.TeahouseAudio.getState !== 'function') return;
+    if (typeof window.TeahouseAudio.sync === 'function') window.TeahouseAudio.sync(activeModalType);
+    const bgmBtn = document.getElementById('bgm-toggle-btn');
+    if (!bgmBtn) return;
+    const aState = window.TeahouseAudio.getState();
+    const bgmIcon = document.getElementById('bgm-icon');
+    const bgmLabel = document.getElementById('bgm-label');
+    if (bgmIcon) bgmIcon.textContent = aState.muted ? '🔇' : '♪';
+    if (bgmLabel) bgmLabel.textContent = aState.muted ? '靜音' : '音樂';
+    bgmBtn.classList.toggle('is-muted', aState.muted);
+    bgmBtn.title = aState.muted ? '已靜音（點擊開啟音樂）' : ('播放中：' + aState.label + '（點擊靜音）');
+  }
+
   function renderEventToast() {
+    syncBgmHud();
     const layer = document.getElementById('event-toast-layer');
     if (!layer) return;
     const startScreen = document.getElementById('start-screen');
@@ -1402,7 +1455,7 @@
             '<div class="upgrade-stat"><span>好感度獎勵</span><strong style="color:#a4283b;">' + curFavor + ' → ' + nextFavor + '/' + FAVOR_MAX + '（折扣 ' + curDisc + '% → ' + nextDisc + '%）</strong></div>' +
           '</div>' +
           '<div class="takeaway-ing-list">' + ingPills + '</div>' +
-          '<div class="takeaway-no-penalty-note">♥ 好感度越高折扣越高（最高 <b>50%</b> 折扣）；<b>食材不足或婉拒接單皆無任何懲罰</b>。</div>' +
+          '<div class="takeaway-no-penalty-note">♥ 完成可得好感度折扣（<b>食材不足或婉拒無懲罰</b>） ' + renderHelpHintLink('events', '外送與好感說明', '') + '</div>' +
           '<div style="display:flex;flex-direction:column;gap:8px;">' +
             '<button type="button" class="btn ' + (canFulfill ? 'btn-jade' : 'btn-wood') + '" data-action="resolve-event" data-index="0" style="text-align:left;display:flex;flex-direction:column;gap:2px;">' +
               '<span>' + (canFulfill
@@ -1519,7 +1572,7 @@
       '<div class="restroom-controls-bar">' +
         '<div style="font-size:12px;line-height:1.45;color:var(--wood-dark);">' +
           '<strong>輪值模式：' + (rr.autoRotate ? '自動輪值中' : '手動輪值') + '</strong><br/>' +
-          '<span style="color:var(--ink-muted);">體力上限 <b>' + STAMINA_MIN + '–' + STAMINA_MAX + '</b>（隨戰鬥勝場與升級鍛鍊提升）。當值 ≤ 25% 減速、歇房每秒 +5.5 恢復；自動輪值將於 ≤ 25% 換休、≥ 85% 歸隊。</span>' +
+          '<span style="color:var(--ink-muted);">體力上限 <b>' + STAMINA_MIN + '–' + STAMINA_MAX + '</b> · 當值 ≤25% 疲勞減速、歇房每秒 +5.5 恢復。 ' + renderHelpHintLink('staff', '職司與體力詳解', 'restroom') + '</span>' +
         '</div>' +
         '<div class="restroom-controls-actions">' +
           '<button type="button" class="btn ' + (rr.autoRotate ? 'btn-jade' : 'btn-wood') + ' btn-sm" data-action="restroom-toggle-auto">' + (rr.autoRotate ? '自動輪值：已開啟' : '自動輪值：已關閉') + '</button>' +
@@ -1706,6 +1759,13 @@
               );
             }).join('') +
           '</div>' +
+        '</div>' +
+        '<div class="overview-quick-bar">' +
+          '<div class="overview-quick-links">' +
+            '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="inventory">前往庫存</button>' +
+            renderHelpHintLink('inventory', '食材、時產與裝潢說明', 'suppliers') +
+          '</div>' +
+          '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉</button>' +
         '</div>';
     } else if (type === 'kitchen') {
       if (typeof ensureChefKitchenRoles === 'function') ensureChefKitchenRoles();
@@ -1828,6 +1888,7 @@
           '<div class="overview-quick-links">' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="menu">查看菜譜管理</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="inventory">查看食材庫存</button>' +
+            renderHelpHintLink('menu', '菜譜與踩地雷說明', 'menu') +
           '</div>' +
           '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉</button>' +
         '</div>';
@@ -1916,6 +1977,7 @@
           '<div class="overview-quick-links">' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="kitchen">前往廚房</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="inventory">前往庫存</button>' +
+            renderHelpHintLink('staff', '職司與席位說明', 'kitchen') +
           '</div>' +
           '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉</button>' +
         '</div>';
@@ -2044,6 +2106,7 @@
           '<div class="overview-quick-links">' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="suppliers">前往供應商與裝潢</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="overview">查看茶樓總覽</button>' +
+            renderHelpHintLink('staff', '職司與席位說明', 'waiters') +
           '</div>' +
           '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉</button>' +
         '</div>';
@@ -2126,6 +2189,7 @@
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="menu">菜譜</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="kitchen">廚房</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="waiters">外堂</button>' +
+            renderHelpHintLink('ranks', '品級與貨幣說明', 'overview') +
           '</div>' +
           '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉</button>' +
         '</div>';
@@ -2200,6 +2264,7 @@
             '<button type="button" class="btn btn-jade btn-sm" data-action="switch-modal" data-modal-target="fishpool">前往魚塘釣魚</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="suppliers">前往供應商與裝潢</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="menu">前往菜譜管理</button>' +
+            renderHelpHintLink('inventory', '食材與時產說明', 'inventory') +
           '</div>' +
           '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉</button>' +
         '</div>';
@@ -2314,7 +2379,8 @@
           '<div class="overview-quick-bar">' +
             '<div class="overview-quick-links">' +
               '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="kitchen">前往廚房查看</button>' +
-              '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="help">前往「幫助」查看全 ' + (WATER_MARGIN_ALL.length + RED_CHAMBER_ALL.length) + ' 位人物圖鑑</button>' +
+              '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="help">人物圖鑑（' + (WATER_MARGIN_ALL.length + RED_CHAMBER_ALL.length) + '）</button>' +
+              renderHelpHintLink('city', '牙行與懸賞說明', 'guild') +
             '</div>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">離開牙行</button>' +
           '</div>';
@@ -2373,7 +2439,8 @@
           '<div class="overview-quick-bar">' +
             '<div class="overview-quick-links">' +
               '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="waiters">前往外堂查看</button>' +
-              '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="help">前往「幫助」查看全 ' + (WATER_MARGIN_ALL.length + RED_CHAMBER_ALL.length) + ' 位人物圖鑑</button>' +
+              '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="help">人物圖鑑（' + (WATER_MARGIN_ALL.length + RED_CHAMBER_ALL.length) + '）</button>' +
+              renderHelpHintLink('city', '牙行與懸賞說明', 'guild') +
             '</div>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">離開牙行</button>' +
           '</div>';
@@ -2457,6 +2524,7 @@
           '<div class="overview-quick-links">' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="waiters">前往外堂查看裝潢</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="goto-map">返回九龍城討伐</button>' +
+            renderHelpHintLink('city', '懸賞與戰鬥說明', 'yamen') +
           '</div>' +
           '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">離開衙門</button>' +
         '</div>';
@@ -2589,7 +2657,7 @@
           '<div class="row-list">' + festCardsHtml + '</div>' +
         '</div>' +
         '<div class="overview-quick-bar">' +
-          '<span style="font-size:12px;color:var(--ink-muted);">每逢第四週結束自動進行月底結算、發布《茶樓風雲報》並連動股市行情。</span>' +
+          renderHelpHintLink('events', '節氣、報紙與急單說明', 'calendar') +
           '<div class="overview-quick-links">' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="newspaper">查看茶樓風雲報</button>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="goto-map">前往九龍城</button>' +
@@ -2610,58 +2678,112 @@
         '</div>';
 
       if (helpTab === 'guide') {
+        const tocItems = [
+          { id: 'ranks', label: '品級與貨幣' },
+          { id: 'floor', label: '大堂與急送' },
+          { id: 'staff', label: '職司與體力' },
+          { id: 'inventory', label: '食材與時產' },
+          { id: 'menu', label: '菜譜踩地雷' },
+          { id: 'bank', label: '京華錢莊' },
+          { id: 'casino', label: '金玉賭坊' },
+          { id: 'city', label: '九龍城戰鬥' },
+          { id: 'events', label: '事件與節慶' }
+        ];
+        const tocHtml =
+          '<div class="help-toc-bar" role="navigation" aria-label="幫助章節">' +
+            tocItems.map(function (it) {
+              return '<button type="button" class="help-toc-chip' + (helpTargetSection === it.id ? ' active' : '') + '" data-action="help-jump-section" data-section="' + it.id + '">' + it.label + '</button>';
+            }).join('') +
+          '</div>';
+        const backBtnHtml = helpReturnModal
+          ? '<button type="button" class="btn btn-jade btn-sm" data-action="help-return-back">← 返回原本視窗</button>'
+          : '';
         titleEl.textContent = '遊戲幫助 — 玩法與系統說明';
         body.innerHTML =
           renderNoticeMarkup() +
           helpTabsHtml +
-          '<div class="row-list" style="max-height:440px;overflow-y:auto;">' +
-            '<div class="panel-box">' +
-              '<h4>茶樓品級與角色品階</h4>' +
+          tocHtml +
+          '<div class="row-list help-guide-scroll">' +
+            '<div class="panel-box" id="help-sec-ranks">' +
+              '<h4>茶樓品級、角色品階與三階貨幣</h4>' +
               '<div style="font-size:12.5px;line-height:1.65;">' +
-                '<strong>茶樓品級（擴張桌數、伙計上限、庫容與農田）：</strong><br/>' +
+                '<strong>茶樓品級（開放桌數 3→10、伙計上限、庫容 20→150 與農田格數）：</strong><br/>' +
                 '茶攤 → 茶鋪 → 茶館 → 茶居 → 茶樓 → 名樓 → 金閣 → 御樓<br/>' +
                 '<strong>角色品階（薪資、戰力與怡紅院調養費用）：</strong><br/>' +
-                '凡夫 → 庸人 → 平實 → 能手 → 出眾 → 超群 → 名家 → 絕代' +
+                '凡夫 → 庸人 → 平實 → 能手 → 出眾 → 超群 → 名家 → 絕代<br/>' +
+                '<strong>三階貨幣換算：</strong><strong>1,000 銅 = 1 銀 ｜ 1,000 銀 = 1 金</strong>（低於 C 以銅計價、C–A 用銀、S–SS 用金）。' +
               '</div>' +
             '</div>' +
-            '<div class="panel-box">' +
-              '<h4>貨幣與京華錢莊</h4>' +
+            '<div class="panel-box" id="help-sec-floor">' +
+              '<h4>轉角等距大堂、多人點單與混合急送上菜</h4>' +
               '<div style="font-size:12.5px;line-height:1.65;">' +
-                '換算：<strong>1,000 銅 = 1 銀 ｜ 1,000 銀 = 1 金</strong>。<br/>' +
-                '點擊頂部「財富」或九龍城「京華錢莊」可操作：<b>五行商號股市</b>（漲跌直接連動《茶樓風雲報》）、<b>錢莊存款</b>（月息低於借貸並自動複利）、<b>錢莊借貸</b>（每品級限借 2 次，品級越高額度越高、利率越低）。' +
+                '• <strong>多人同桌與多菜點單：</strong>隨茶樓品級提升，每桌最多可坐 4 位賓客並各自點菜；點擊餐桌可查看直式「點單」、各菜烹調狀態、耐心條與總價銀。<br/>' +
+                '• <strong>混合上菜（出菜佇列）：</strong>做好的菜會出現在左下底欄；點擊菜牌可<b>立即派跑堂急送（速度 +15%、賞銀 +5文）</b>；空閒跑堂亦會於 2.0 秒後自動送餐。<br/>' +
+                '• <strong>全域自動暫停：</strong>開啟戰鬥、小遊戲、城鎮地圖或轉場時，大堂模擬與週時鐘自動暫停，返回後恢復原速。' +
               '</div>' +
             '</div>' +
-            '<div class="panel-box">' +
-              '<h4>後廚、外堂職司與伙計體力</h4>' +
+            '<div class="panel-box" id="help-sec-staff">' +
+              '<h4>後廚／外堂職司分工與伙計體力輪值</h4>' +
               '<div style="font-size:12.5px;line-height:1.65;">' +
-                '• <strong>後廚職司：</strong>炒鍋、執碼、打荷、傳菜口（菜品越複雜所需職司越多，缺員會減慢烹調或傳菜速度）。<br/>' +
+                '• <strong>後廚職司：</strong>炒鍋、執碼、打荷、傳菜口（菜品越複雜所需職司越多，缺員會減慢烹調或傳菜速度）。灶具 Lv.1–10 每品級限升 2 次。<br/>' +
                 '• <strong>外堂職司：</strong>迎賓知客、跑堂端菜、茶藝奉茶、帳房收銀（影響點單、上菜、收銀與賓客耐心）。<br/>' +
-                '• <strong>體力（100–200）：</strong>隨戰鬥勝場與升級提升。當值 ≤25% 陷入疲勞減速；可於「歇房」安排輪值恢復，或前往九龍城「怡紅院 · 雅閣歇息」調養（雅集清歡可全滿並獲 -40% 緩耗）。' +
+                '• <strong>體力（100–200）：</strong>隨戰鬥勝場與升級提升。當值 ≤25% 陷入疲勞減速；於「歇房」休息每秒 +5.5 恢復，自動輪值會於 ≤25% 換休、≥85% 歸隊。亦可至「怡紅院 · 雅閣歇息」調養（雅集清歡全滿並獲 90s -40% 緩耗）。' +
               '</div>' +
             '</div>' +
-            '<div class="panel-box">' +
-              '<h4>五大食材與城中設施小遊戲</h4>' +
+            '<div class="panel-box" id="help-sec-inventory">' +
+              '<h4>五大食材庫存、供應商、農田與魚塘時產</h4>' +
               '<div style="font-size:12.5px;line-height:1.65;">' +
-                '• <strong>農田（瓜菜）：</strong>6×6 共 36 格，每升 1 品級開放 6 格；完成 5 分鐘 9×9 數獨可永久 +1 瓜菜/小時。<br/>' +
-                '• <strong>魚塘（海鮮）：</strong>每品級 5 處釣點；2 分鐘內達 20 分可永久 +1 海鮮/小時。<br/>' +
-                '• <strong>香料增香（供應商）：</strong>每品級 2 次；10×20 俄羅斯方塊堅守 5 分鐘可獲香料並 +1 香料/小時。<br/>' +
-                '• <strong>菜譜解鎖：</strong>達指定品級後挑戰 20×20 踩地雷（10 分鐘限時）解鎖新佳餚。<br/>' +
-                '• <strong>頭版招貼（報紙）：</strong>每品級 5 次吃豆小精靈，通關獲評分與銅錢獎勵。<br/>' +
-                '• <strong>金玉賭坊：</strong>廿一點（&lt;50 銅）、麻將（&lt;50 銀）、德州撲克（≥51 金）。' +
+                '• <strong>嚴格扣料與月底記帳：</strong>烹調開火即扣料，全缺時進入「缺料停炊」。向已解鎖供應商補貨統一於月底扣款。<br/>' +
+                '• <strong>農田（瓜菜）：</strong>共 36 格（6×6），每升 1 品級開放 6 格；完成 5 分鐘 <b>9×9 數獨（1–9）</b>永久 <b>+1 瓜菜/小時</b>。<br/>' +
+                '• <strong>魚塘（海鮮）：</strong>每品級刷新 5 處釣點；<b>2 分鐘內達 20 分</b>永久 <b>+1 海鮮/小時</b>。<br/>' +
+                '• <strong>香料工坊（供應商）：</strong>每品級限 2 次 10×20 <b>俄羅斯方塊</b>，堅守 5 分鐘獲即時香料並 <b>+1 香料/小時</b>。' +
               '</div>' +
             '</div>' +
-            '<div class="panel-box">' +
-              '<h4>突發事件、外送急單、節慶與通緝懸賞</h4>' +
+            '<div class="panel-box" id="help-sec-menu">' +
+              '<h4>經典中華菜譜解鎖與升級</h4>' +
               '<div style="font-size:12.5px;line-height:1.65;">' +
-                '• <strong>外送急單與好感度：</strong>五大供應商與怡紅院會隨機派發 5–10 份外送急單；完成可獲 <b>+20% 額外營收</b>與好感度（<b>最高可享 50% 折扣</b>）；婉拒或食材不足皆無懲罰。<br/>' +
-                '• <strong>官牙十三行：</strong>每月引薦 3 位非絕代候選人（延攬官奴／僱傭罪囚）。<br/>' +
-                '• <strong>怡紅院中秋雅集：</strong>僅於每年「<b>立秋</b>」開放，猜燈謎／對詩各 5 題滿分可獲絕代廚師／跑堂聘書。<br/>' +
-                '• <strong>九龍司衙門：</strong>討伐各地首領累滿 100% 且達對應品級後，可領賞銀與永久裝潢升級。' +
+                '共 10 道多食材中華佳餚（茶攤→御樓）。達對應茶樓品級後可挑戰 <b>20×20 踩地雷（10 分鐘倒數，支援插旗與首次點擊安全）</b>永久解鎖該菜色。升級菜譜可提升售價與利潤，搭配當月報紙熱賣行情可賺更多。' +
+              '</div>' +
+            '</div>' +
+            '<div class="panel-box" id="help-sec-bank">' +
+              '<h4>京華錢莊（五行商號股市、存款與借貸）</h4>' +
+              '<div style="font-size:12.5px;line-height:1.65;">' +
+                '點擊頂部「財富」或九龍城「京華錢莊」開啟：<br/>' +
+                '• <strong>五行商號股市：</strong>5 家供應商股票即時買賣，漲跌直接連動《茶樓風雲報》。<br/>' +
+                '• <strong>錢莊存款：</strong>自由存提，月息（0.5%–1.5%）低於借貸並於月底自動複利滾入。<br/>' +
+                '• <strong>錢莊借貸：</strong>每品級限借 2 次，品級越高額度越大、月息越低（12% → 2%）。' +
+              '</div>' +
+            '</div>' +
+            '<div class="panel-box" id="help-sec-casino">' +
+              '<h4>金玉賭坊（三階賭局）</h4>' +
+              '<div style="font-size:12.5px;line-height:1.65;">' +
+                '• <strong>廿一點（Blackjack）：</strong>單局下注 &lt; 50 銅（1–49 銅）。<br/>' +
+                '• <strong>麻將（136 張）：</strong>單局下注 &lt; 50 銀（1–49 銀），含碰、自摸、榮和與聽牌提示。<br/>' +
+                '• <strong>德州撲克（Texas Hold\'em）：</strong>單局下注 &gt; 50 金（≥51 金），完整七張比牌。' +
+              '</div>' +
+            '</div>' +
+            '<div class="panel-box" id="help-sec-city">' +
+              '<h4>九龍城商路戰鬥、官牙十三行與九龍司衙門</h4>' +
+              '<div style="font-size:12.5px;line-height:1.65;">' +
+                '• <strong>CTB 回合制戰鬥：</strong>廚師擔任「護衛（坦克）」、跑堂擔任「先鋒（輸出）」。首勝解鎖對應供應商；重複挑戰可持續練功升四維與體力上限。<br/>' +
+                '• <strong>官牙十三行：</strong>每月隨機輪換 3 位非絕代候選人，分為「延攬官奴」（紅樓跑堂）與「僱傭罪囚」（水滸大廚）；辭退夥伴會放歸池中。<br/>' +
+                '• <strong>廣南東道九龍司衙門：</strong>討伐五大首領各自累滿 <b>100%</b> 且達對應茶樓品級後，可領賞銀與<b>永久裝潢升級</b>（含御賜金龍匾額）。' +
+              '</div>' +
+            '</div>' +
+            '<div class="panel-box" id="help-sec-events">' +
+              '<h4>突發事件、外送急單、茶樓風雲報與怡紅院節慶</h4>' +
+              '<div style="font-size:12.5px;line-height:1.65;">' +
+                '• <strong>外送急單與好感度折扣：</strong>五大供應商與怡紅院會隨機派發 5–10 份外送急單；達成享 <b>+20% 額外營收</b>與好感度（最高 <b>50% 折扣</b>，適用補貨／歇息／絕代聘禮）；食材不足或婉拒<b>零懲罰</b>。<br/>' +
+                '• <strong>茶樓風雲報與月結：</strong>每 4 週結算營收／薪資／租金／利息，發布食材行情連動股市，並彙整「⚔ 江湖戰報與衙門捷報」。頭版招貼（<b>15×15 吃豆小精靈</b>）每品級限 5 次。<br/>' +
+                '• <strong>怡紅院中秋雅集：</strong>全年開放「雅閣歇息」；僅於每年「<b>立秋</b>」開放燈謎／對詩（各 5 題），贏取全站限定 <b>12 位絕代人物</b>聘書。' +
               '</div>' +
             '</div>' +
           '</div>' +
           '<div class="overview-quick-bar">' +
-            '<span style="font-size:12px;color:var(--ink-muted);">進入任何小遊戲、戰鬥或切換至九龍城時，茶樓會自動暫停。</span>' +
+            '<div class="overview-quick-links">' +
+              backBtnHtml +
+              '<span style="font-size:12px;color:var(--ink-muted);">提示：點擊各介面「❔」按鈕可快速直達對應章節。</span>' +
+            '</div>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉幫助</button>' +
           '</div>';
       } else {
@@ -2738,9 +2860,28 @@
           '</div>';
       }
     } else if (type === 'settings') {
+      const bgmInfo = (window.TeahouseAudio && typeof window.TeahouseAudio.getState === 'function')
+        ? window.TeahouseAudio.getState()
+        : { muted: false, volume: 0.45, label: '未載入' };
+      const bgmPct = Math.round((bgmInfo.volume || 0) * 100);
       titleEl.textContent = state.restaurantName + ' — 遊戲設定';
       body.innerHTML =
         renderNoticeMarkup() +
+        '<div class="panel-box">' +
+          '<h4>背景音樂（BGM）</h4>' +
+          '<div class="bgm-settings-row">' +
+            '<div style="font-size:13px;line-height:1.5;">' +
+              '目前曲目：<strong id="settings-bgm-track">' + escapeHtml(bgmInfo.label) + '</strong><br/>' +
+              '<span style="font-size:12px;color:var(--ink-muted);">依場景自動切換 8 首古風器樂曲目（淡入淡出）</span>' +
+            '</div>' +
+            '<button type="button" class="btn ' + (bgmInfo.muted ? 'btn-wood' : 'btn-jade') + ' btn-sm" data-action="toggle-bgm">' + (bgmInfo.muted ? '🔇 已靜音（點此開啟）' : '♪ 播放中（點此靜音）') + '</button>' +
+          '</div>' +
+          '<label class="bgm-volume-row" for="settings-bgm-volume">' +
+            '<span>音量</span>' +
+            '<input type="range" id="settings-bgm-volume" class="bgm-volume-slider" min="0" max="100" step="5" value="' + bgmPct + '" />' +
+            '<strong id="settings-bgm-pct">' + bgmPct + '%</strong>' +
+          '</label>' +
+        '</div>' +
         '<div class="panel-box">' +
           '<h4>存檔管理（瀏覽器本地存檔）</h4>' +
           '<div style="font-size:13px;line-height:1.65;margin-bottom:10px;">' +
@@ -2795,9 +2936,12 @@
               '</div>' +
             '</div>'
           : '') +
-        '<div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">' +
-          '<button type="button" class="btn btn-wood" data-action="switch-modal" data-modal-target="bank">前往錢莊交易股市</button>' +
-          '<button type="button" class="btn btn-jade" data-action="close-modal">知道了</button>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          renderHelpHintLink('events', '報紙、急單與招貼說明', 'newspaper') +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" class="btn btn-wood" data-action="switch-modal" data-modal-target="bank">前往錢莊交易股市</button>' +
+            '<button type="button" class="btn btn-jade" data-action="close-modal">知道了</button>' +
+          '</div>' +
         '</div>';
     }
   }
@@ -3696,11 +3840,14 @@
           : '') +
       '</div>' +
       statusNote +
-      '<div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">' +
-        '<button type="button" class="btn btn-wood" data-action="close-modal">稍後再議</button>' +
-        '<button type="button" class="btn btn-jade" data-action="confirm-class-upgrade"' + (canPromote ? '' : ' disabled') + '>' +
-          '支付 ' + escapeHtml(formatTierCost(cost, state.restClass)) + ' 晉升「' + escapeHtml(formatRestRankLabel(nextRank)) + '」' +
-        '</button>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+        renderHelpHintLink('ranks', '品級與貨幣說明', 'upgrade') +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+          '<button type="button" class="btn btn-wood" data-action="close-modal">稍後再議</button>' +
+          '<button type="button" class="btn btn-jade" data-action="confirm-class-upgrade"' + (canPromote ? '' : ' disabled') + '>' +
+            '支付 ' + escapeHtml(formatTierCost(cost, state.restClass)) + ' 晉升「' + escapeHtml(formatRestRankLabel(nextRank)) + '」' +
+          '</button>' +
+        '</div>' +
       '</div>';
     document.getElementById('modal-backdrop').classList.add('active');
   }
@@ -3950,7 +4097,47 @@
       openModal('guild', false);
     } else if (action === 'help-tab') {
       helpTab = btn.getAttribute('data-tab') === 'guide' ? 'guide' : 'chars';
+      helpTargetSection = null;
       openModal('help', false);
+    } else if (action === 'open-help-section') {
+      openHelpSection(btn.getAttribute('data-section'), btn.getAttribute('data-return'));
+    } else if (action === 'help-jump-section') {
+      const sec = btn.getAttribute('data-section');
+      helpTargetSection = sec;
+      highlightHelpSection(sec);
+    } else if (action === 'help-return-back') {
+      const ret = helpReturnModal;
+      helpReturnModal = null;
+      helpTargetSection = null;
+      if (!ret) {
+        closeModal();
+      } else if (ret === 'city-map') {
+        closeModal();
+        const map = document.getElementById('city-map-view');
+        if (map && !map.classList.contains('active')) toggleCityMap();
+      } else if (ret === 'upgrade') {
+        openClassUpgradeModal(true, false);
+      } else if (ret === 'bank' && window.TeahouseBank) {
+        activeModalType = 'bank';
+        setModalPauseSim(true);
+        window.TeahouseBank.open('stocks', { onUpdate: function () { renderHUD(); renderCityMap(); saveGame(); } });
+        document.getElementById('modal-backdrop').classList.add('active');
+        renderHUD();
+      } else if (ret === 'casino' && window.TeahouseCasino) {
+        activeModalType = 'casino';
+        setModalPauseSim(true);
+        window.TeahouseCasino.open('blackjack', { onUpdate: function () { renderHUD(); renderCityMap(); saveGame(); } });
+        document.getElementById('modal-backdrop').classList.add('active');
+        renderHUD();
+      } else if (ret === 'festival' && window.TeahouseFestival) {
+        activeModalType = 'festival';
+        setModalPauseSim(true);
+        window.TeahouseFestival.open('rest', { onUpdate: function () { renderHUD(); renderCityMap(); saveGame(); } });
+        document.getElementById('modal-backdrop').classList.add('active');
+        renderHUD();
+      } else {
+        openModal(ret);
+      }
     } else if (action === 'help-char-filter') {
       const flt = btn.getAttribute('data-filter');
       helpCharFilter = (flt === 'red' || flt === 'ss') ? flt : 'water';
@@ -4222,6 +4409,12 @@
       saveGame();
       modalNotice = { text: '已成功存檔！（' + formatSavedTime(state.lastSavedAt) + '）', kind: 'ok' };
       openModal('settings', true);
+    } else if (action === 'toggle-bgm') {
+      if (window.TeahouseAudio && typeof window.TeahouseAudio.toggleMute === 'function') {
+        window.TeahouseAudio.toggleMute();
+        renderHUD();
+        if (activeModalType === 'settings') openModal('settings', true);
+      }
     } else if (action === 'return-to-title') {
       returnToStartScreen();
     } else if (action === 'request-restart') {
@@ -4255,6 +4448,7 @@
     } else if (action === 'open-bank') {
       if (window.TeahouseBank) {
         cleanupMinigames();
+        activeModalType = 'bank';
         setModalPauseSim(true);
         window.TeahouseBank.open(btn.getAttribute('data-tab') || 'stocks', {
           onUpdate: function () {
@@ -4324,6 +4518,30 @@
     document.getElementById('map-toggle-btn').addEventListener('click', toggleCityMap);
     document.getElementById('map-close-btn').addEventListener('click', toggleCityMap);
     document.getElementById('speed-btn').addEventListener('click', cycleSpeed);
+    const bgmBtn = document.getElementById('bgm-toggle-btn');
+    if (bgmBtn) {
+      bgmBtn.addEventListener('click', function () {
+        if (window.TeahouseAudio && typeof window.TeahouseAudio.toggleMute === 'function') {
+          window.TeahouseAudio.toggleMute();
+          renderHUD();
+          if (activeModalType === 'settings') openModal('settings', true);
+        }
+      });
+    }
+    const modalBodyAudio = document.getElementById('modal-body');
+    if (modalBodyAudio) {
+      modalBodyAudio.addEventListener('input', function (e) {
+        if (e.target && e.target.id === 'settings-bgm-volume') {
+          const pct = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+          if (window.TeahouseAudio && typeof window.TeahouseAudio.setVolume === 'function') {
+            window.TeahouseAudio.setVolume(pct / 100);
+          }
+          const pctEl = document.getElementById('settings-bgm-pct');
+          if (pctEl) pctEl.textContent = pct + '%';
+          renderHUD();
+        }
+      });
+    }
     document.getElementById('next-week-btn').addEventListener('click', advanceWeek);
 
     const roleToggleBtn = document.getElementById('dock-role-toggle');
@@ -4374,6 +4592,8 @@
       }
     });
     document.getElementById('city-districts-grid').addEventListener('click', handleDelegatedAction);
+    const cityMapHint = document.querySelector('#city-map-view .map-hint');
+    if (cityMapHint) cityMapHint.addEventListener('click', handleDelegatedAction);
     document.getElementById('event-toast-layer').addEventListener('click', handleDelegatedAction);
 
     document.getElementById('start-continue-btn').addEventListener('click', enterContinuedGame);
@@ -4416,6 +4636,9 @@
   // ── Bootstrap ──
   bindEvents();
   loadGame();
+  if (window.TeahouseAudio && typeof window.TeahouseAudio.init === 'function') {
+    window.TeahouseAudio.init();
+  }
   if (window.TeahouseFarm) {
     const farmInitRes = window.TeahouseFarm.tickGrowth();
     if (farmInitRes.changed) saveGame();
