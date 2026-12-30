@@ -680,10 +680,24 @@
               if (a.guarding) tags.push('<span class="unit-tag guard">護衛嘲諷</span>');
               if (a.staminaFactor <= 0.55) tags.push('<span class="unit-tag exhausted">力竭 -45%</span>');
               else if (a.staminaFactor < 1) tags.push('<span class="unit-tag fatigued">疲勞 -22%</span>');
+              const unitArtHtml = (window.TeahouseAssets && typeof window.TeahouseAssets.renderAvatarHtml === 'function')
+                ? window.TeahouseAssets.renderAvatarHtml({
+                    src: window.TeahouseAssets.getStaffAvatar(a.ref || { name: a.name, role: a.role }, a.role),
+                    alt: a.name,
+                    fallbackText: a.name.slice(0, 1),
+                    className: 'battle-unit-avatar ' + a.role,
+                    lazy: false
+                  })
+                : '';
               return (
                 '<div class="unit-box ' + roleCls + ' ' + (a.taunting ? 'taunting' : '') + ' ' + (b.activeId === a.id && !b.finished ? 'active-turn' : '') + ' ' + (a.hp <= 0 ? 'ko' : '') + '">' +
-                  '<div style="font-weight:800;font-size:13px;">' + escapeHtml(a.name) + ' <span class="rank-badge rank-' + escapeHtml(a.rank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(a.rank)) + '</span></div>' +
-                  '<div style="font-size:10px;color:#F0CA72;">' + (a.role === 'chef' ? '護衛·廚師' : '先鋒·跑堂') + ' ｜ 攻' + a.atk + ' 防' + a.def + '</div>' +
+                  '<div class="battle-unit-head">' +
+                    unitArtHtml +
+                    '<div style="min-width:0;flex:1;">' +
+                      '<div style="font-weight:800;font-size:13px;">' + escapeHtml(a.name) + ' <span class="rank-badge rank-' + escapeHtml(a.rank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(a.rank)) + '</span></div>' +
+                      '<div style="font-size:10px;color:#F0CA72;">' + (a.role === 'chef' ? '護衛·廚師' : '先鋒·跑堂') + ' ｜ 攻' + a.atk + ' 防' + a.def + '</div>' +
+                    '</div>' +
+                  '</div>' +
                   '<div style="font-size:10px;">HP ' + a.hp + '/' + a.maxHp + '</div>' +
                   '<div class="hp-bar"><div class="hp-fill" style="width:' + ((a.hp / a.maxHp) * 100) + '%"></div></div>' +
                   '<div style="font-size:9px;color:#93c5fd;">SP ' + a.sp + '/' + a.maxSp + '</div>' +

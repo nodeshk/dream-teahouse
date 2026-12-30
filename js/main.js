@@ -141,6 +141,33 @@
     return '<span class="gender-badge gender-' + g + '" title="' + (g === 'F' ? '女性' : '男性') + '">' + (g === 'F' ? '♀ 女' : '♂ 男') + '</span>';
   }
 
+  function renderPortraitMarkup(staffObj, role, className, lazy, extraAttrs) {
+    const name = staffObj && staffObj.name ? String(staffObj.name) : '？';
+    const fb = name.slice(0, 1);
+    const A = window.TeahouseAssets;
+    if (!A || typeof A.renderAvatarHtml !== 'function') {
+      return '<span class="' + escapeHtml(className) + '"' + (extraAttrs ? (' ' + extraAttrs) : '') + '>' + escapeHtml(fb) + '</span>';
+    }
+    return A.renderAvatarHtml({
+      src: A.getStaffAvatar(staffObj, role),
+      alt: name,
+      fallbackText: fb,
+      className: className,
+      lazy: Boolean(lazy),
+      attrs: extraAttrs || ''
+    });
+  }
+
+  function renderMapCardArt(mapKey, alt) {
+    const A = window.TeahouseAssets;
+    return (A && typeof A.renderMapCardArtHtml === 'function') ? A.renderMapCardArtHtml(mapKey, alt) : '';
+  }
+
+  function renderSceneBanner(sceneKey, title, subtitle, extraClass) {
+    const A = window.TeahouseAssets;
+    return (A && typeof A.renderSceneBannerHtml === 'function') ? A.renderSceneBannerHtml(sceneKey, title, subtitle, extraClass) : '';
+  }
+
   function getSpeedMeta(speed) {
     for (let i = 0; i < SPEED_MODES.length; i++) {
       if (SPEED_MODES[i].value === speed) return SPEED_MODES[i];
@@ -361,7 +388,7 @@
       el.innerHTML =
         '<div class="staff-dock-nick"><span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(prof.nickname) + '</span></span></div>' +
         '<div class="staff-avatar-wrap" data-gender="' + escapeHtml(prof.gender) + '">' +
-          '<div class="staff-avatar ' + escapeHtml(p.role) + '">' + escapeHtml(p.name.slice(0, 1)) + '</div>' +
+          renderPortraitMarkup(p, p.role, 'staff-avatar ' + escapeHtml(p.role), false, '') +
           '<span class="staff-task-orb" title="' + orbTitle + '">' + orbIcon + '</span>' +
         '</div>' +
         '<div class="staff-name">' + escapeHtml(p.name) + '</div>' +
@@ -484,6 +511,7 @@
       const discPct = getPartnerDiscountPct(s.id);
       const effUnitCost = getSupplierUnitCost(s.id);
       card.innerHTML =
+        renderMapCardArt(s.id, s.district) +
         '<div class="district-top">' +
           '<div class="district-title"><span>' + escapeHtml(s.icon || '📍') + '</span><span>' + escapeHtml(s.district) + '</span></div>' +
           '<span class="rank-badge rank-' + escapeHtml(s.rank) + '">' + escapeHtml(formatRankLabel(s.rank)) + '</span>' +
@@ -521,6 +549,7 @@
     const casinoCard = document.createElement('div');
     casinoCard.className = 'district-card casino-card unlocked';
     casinoCard.innerHTML =
+      renderMapCardArt('casino', '金玉賭坊') +
       '<div class="district-top">' +
         '<div class="district-title"><span>🎲</span><span>金玉賭坊</span></div>' +
         '<span class="rank-badge rank-SS">賭坊</span>' +
@@ -561,6 +590,7 @@
     const bankCard = document.createElement('div');
     bankCard.className = 'district-card bank-card unlocked';
     bankCard.innerHTML =
+      renderMapCardArt('bank', '京華錢莊') +
       '<div class="district-top">' +
         '<div class="district-title"><span>🏦</span><span>京華錢莊</span></div>' +
         '<span class="rank-badge rank-A">錢莊</span>' +
@@ -589,6 +619,7 @@
     const yamenCard = document.createElement('div');
     yamenCard.className = 'district-card yamen-card unlocked' + (readyBounties.length > 0 ? ' active-festival' : '');
     yamenCard.innerHTML =
+      renderMapCardArt('yamen', '廣南東道九龍司衙門') +
       '<div class="district-top">' +
         '<div class="district-title"><span>⚖️</span><span>廣南東道九龍司衙門</span></div>' +
         '<span class="rank-badge ' + (readyBounties.length > 0 ? 'rank-SS' : 'rank-A') + '">' + (readyBounties.length > 0 ? '有賞可領' : '官府') + '</span>' +
@@ -617,6 +648,7 @@
     const guildCard = document.createElement('div');
     guildCard.className = 'district-card guild-card unlocked';
     guildCard.innerHTML =
+      renderMapCardArt('guild', '官牙十三行') +
       '<div class="district-top">' +
         '<div class="district-title"><span>🏛️</span><span>官牙十三行</span></div>' +
         '<span class="rank-badge rank-B">牙行</span>' +
@@ -655,6 +687,7 @@
     const yihongFavor = getPartnerFavor('yihong');
     const yihongDisc = getPartnerDiscountPct('yihong');
     festCard.innerHTML =
+      renderMapCardArt('festival', '怡紅院') +
       '<div class="district-top">' +
         '<div class="district-title"><span>🏮</span><span>怡紅院</span></div>' +
         '<span class="rank-badge ' + (fs.active ? 'rank-SS' : 'rank-A') + '">' + (fs.active ? '中秋節' : '雅閣歇息') + '</span>' +
@@ -725,6 +758,7 @@
     }).join('');
     return (
       '<div class="newspaper">' +
+        renderSceneBanner('newspaper', '', '', 'newspaper-banner') +
         '<div class="news-masthead">茶樓風雲報 · ' + formatChineseMonth(state.month, true) + '號</div>' +
         '<div class="news-headline">' + escapeHtml(state.trends.headline) + '</div>' +
         '<p class="news-subline">' + escapeHtml(subline) + '</p>' +
@@ -889,6 +923,7 @@
       '<div class="staff-card-row">' +
         '<div class="staff-card-top">' +
           '<div class="staff-card-meta">' +
+            renderPortraitMarkup(p, role, 'staff-row-avatar ' + role, true, 'role="button" tabindex="0" data-action="open-staff-card" data-role="' + role + '" data-id="' + escapeHtml(p.id) + '" data-return="' + returnTarget + '" title="點擊查看人物卡"') +
             '<span class="rank-badge rank-' + escapeHtml(r) + '">' + escapeHtml(formatRankLabel(r)) + '</span>' +
             '<span class="staff-nickname-badge"><span class="staff-nickname-shine">' + escapeHtml(prof.nickname) + '</span></span>' +
             nameBlock +
@@ -958,7 +993,7 @@
     body.innerHTML =
       '<div class="char-card-hero ' + (isChef ? 'chef' : 'waiter') + '">' +
         '<div class="char-card-avatar-wrap" data-gender="' + escapeHtml(prof.gender) + '">' +
-          '<div class="char-card-avatar ' + (isChef ? 'chef' : 'waiter') + '" data-gender="' + escapeHtml(prof.gender) + '">' + escapeHtml(p.name.slice(0, 1)) + '</div>' +
+          renderPortraitMarkup(p, role, 'char-card-avatar ' + (isChef ? 'chef' : 'waiter'), false, 'data-gender="' + escapeHtml(prof.gender) + '"') +
           '<span class="char-card-orb">' + (isChef ? '🔥' : '🍵') + '</span>' +
         '</div>' +
         '<div class="char-card-identity">' +
@@ -1213,6 +1248,7 @@
         '<div class="staff-card-row">' +
           '<div class="staff-card-top">' +
             '<div class="staff-card-meta">' +
+              renderPortraitMarkup(m, role, 'staff-row-avatar sm ' + role, true, '') +
               '<span class="rank-badge rank-' + escapeHtml(r) + '">' + escapeHtml(formatRankLabel(r)) + '</span>' +
               '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(prof.nickname) + '</span></span>' +
               '<strong>' + escapeHtml(m.name) + '</strong>' +
@@ -1986,16 +2022,19 @@
                   const estSal = calcStaffSalary({ role: 'chef', stats: inm.stats });
                   return (
                     '<div class="list-item">' +
-                      '<div>' +
-                        '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-                          '<span class="rank-badge rank-' + escapeHtml(rank) + '">' + escapeHtml(formatRankLabel(rank)) + '</span>' +
-                          '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(inm.title) + '</span></span>' +
-                          '<strong>' + escapeHtml(inm.name) + '</strong>' +
-                          renderGenderBadge(inm.gender) +
-                          '<span class="staff-cap-tag">潛力 ' + escapeHtml(formatRankLabel(prof.maxRank)) + '</span>' +
-                          '<span class="yamen-crime-tag">案由：' + escapeHtml(inm.crime) + '</span>' +
+                      '<div class="list-item-with-avatar">' +
+                        renderPortraitMarkup(inm, 'chef', 'staff-row-avatar md chef', true, '') +
+                        '<div>' +
+                          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                            '<span class="rank-badge rank-' + escapeHtml(rank) + '">' + escapeHtml(formatRankLabel(rank)) + '</span>' +
+                            '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(inm.title) + '</span></span>' +
+                            '<strong>' + escapeHtml(inm.name) + '</strong>' +
+                            renderGenderBadge(inm.gender) +
+                            '<span class="staff-cap-tag">潛力 ' + escapeHtml(formatRankLabel(prof.maxRank)) + '</span>' +
+                            '<span class="yamen-crime-tag">案由：' + escapeHtml(inm.crime) + '</span>' +
+                          '</div>' +
+                          '<div class="stat-grid">速 ' + inm.stats.spd + ' ／ 技 ' + inm.stats.skill + ' ／ 知 ' + inm.stats.knowledge + ' ／ 團 ' + inm.stats.teamwork + ' ｜ 預估月薪 ' + formatCurrency(estSal) + '</div>' +
                         '</div>' +
-                        '<div class="stat-grid">速 ' + inm.stats.spd + ' ／ 技 ' + inm.stats.skill + ' ／ 知 ' + inm.stats.knowledge + ' ／ 團 ' + inm.stats.teamwork + ' ｜ 預估月薪 ' + formatCurrency(estSal) + '</div>' +
                       '</div>' +
                       '<div class="list-actions">' +
                         (hired
@@ -2041,16 +2080,19 @@
                   const estSal = calcStaffSalary({ role: 'waiter', stats: rec.stats });
                   return (
                     '<div class="list-item">' +
-                      '<div>' +
-                        '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-                          '<span class="rank-badge rank-' + escapeHtml(rank) + '">' + escapeHtml(formatRankLabel(rank)) + '</span>' +
-                          '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(rec.title) + '</span></span>' +
-                          '<strong>' + escapeHtml(rec.name) + '</strong>' +
-                          renderGenderBadge(rec.gender) +
-                          '<span class="staff-cap-tag">潛力 ' + escapeHtml(formatRankLabel(prof.maxRank)) + '</span>' +
-                          '<span style="font-size:11px;color:var(--ink-muted);">' + escapeHtml(rec.originNote) + '</span>' +
+                      '<div class="list-item-with-avatar">' +
+                        renderPortraitMarkup(rec, 'waiter', 'staff-row-avatar md waiter', true, '') +
+                        '<div>' +
+                          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                            '<span class="rank-badge rank-' + escapeHtml(rank) + '">' + escapeHtml(formatRankLabel(rank)) + '</span>' +
+                            '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(rec.title) + '</span></span>' +
+                            '<strong>' + escapeHtml(rec.name) + '</strong>' +
+                            renderGenderBadge(rec.gender) +
+                            '<span class="staff-cap-tag">潛力 ' + escapeHtml(formatRankLabel(prof.maxRank)) + '</span>' +
+                            '<span style="font-size:11px;color:var(--ink-muted);">' + escapeHtml(rec.originNote) + '</span>' +
+                          '</div>' +
+                          '<div class="stat-grid">速 ' + rec.stats.spd + ' ／ 技 ' + rec.stats.skill + ' ／ 管 ' + rec.stats.management + ' ／ 團 ' + rec.stats.teamwork + ' ｜ 預估月薪 ' + formatCurrency(estSal) + '</div>' +
                         '</div>' +
-                        '<div class="stat-grid">速 ' + rec.stats.spd + ' ／ 技 ' + rec.stats.skill + ' ／ 管 ' + rec.stats.management + ' ／ 團 ' + rec.stats.teamwork + ' ｜ 預估月薪 ' + formatCurrency(estSal) + '</div>' +
                       '</div>' +
                       '<div class="list-actions">' +
                         (hired
@@ -2403,19 +2445,22 @@
                     : '<span class="inv-status-pill empty">待延攬</span>'));
               return (
                 '<div class="list-item">' +
-                  '<div style="width:100%;">' +
-                    '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-                      '<span style="font-size:11px;font-weight:900;color:var(--ink-muted);min-width:28px;">#' + (ch.order || '') + '</span>' +
-                      '<span class="rank-badge rank-' + escapeHtml(curRank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(curRank)) + '</span>' +
-                      '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(ch.title) + '</span></span>' +
-                      '<strong>' + escapeHtml(ch.name) + '</strong>' +
-                      renderGenderBadge(ch.gender) +
-                      '<span class="staff-cap-tag">' + (isChef ? '廚師' : '跑堂') + ' · 潛力 ' + escapeHtml(formatRankLabel(maxRank)) + '</span>' +
-                      '<span style="font-size:11px;color:var(--ink-muted);">' + escapeHtml(isChef ? (ch.star || '') : (ch.group || '')) + '</span>' +
-                      statusPill +
+                  '<div class="list-item-with-avatar" style="width:100%;">' +
+                    renderPortraitMarkup(ch, isChef ? 'chef' : 'waiter', 'staff-row-avatar ' + (isChef ? 'chef' : 'waiter'), true, '') +
+                    '<div style="flex:1;min-width:0;">' +
+                      '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                        '<span style="font-size:11px;font-weight:900;color:var(--ink-muted);min-width:28px;">#' + (ch.order || '') + '</span>' +
+                        '<span class="rank-badge rank-' + escapeHtml(curRank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(curRank)) + '</span>' +
+                        '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(ch.title) + '</span></span>' +
+                        '<strong>' + escapeHtml(ch.name) + '</strong>' +
+                        renderGenderBadge(ch.gender) +
+                        '<span class="staff-cap-tag">' + (isChef ? '廚師' : '跑堂') + ' · 潛力 ' + escapeHtml(formatRankLabel(maxRank)) + '</span>' +
+                        '<span style="font-size:11px;color:var(--ink-muted);">' + escapeHtml(isChef ? (ch.star || '') : (ch.group || '')) + '</span>' +
+                        statusPill +
+                      '</div>' +
+                      '<div class="stat-grid">速 ' + ch.stats.spd + '/' + ch.statCaps.spd + ' ／ 技 ' + ch.stats.skill + '/' + ch.statCaps.skill + ' ／ ' + thirdLabel + ' ' + ch.stats[thirdKey] + '/' + ch.statCaps[thirdKey] + ' ／ 團 ' + ch.stats.teamwork + '/' + ch.statCaps.teamwork + ' ｜ ' + (isChef ? ('保釋 ' + formatCurrency(ch.bail)) : ('聘銀 ' + formatCurrency(ch.fee))) + '</div>' +
+                      '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">' + escapeHtml(ch.intro) + '</div>' +
                     '</div>' +
-                    '<div class="stat-grid">速 ' + ch.stats.spd + '/' + ch.statCaps.spd + ' ／ 技 ' + ch.stats.skill + '/' + ch.statCaps.skill + ' ／ ' + thirdLabel + ' ' + ch.stats[thirdKey] + '/' + ch.statCaps[thirdKey] + ' ／ 團 ' + ch.stats.teamwork + '/' + ch.statCaps.teamwork + ' ｜ ' + (isChef ? ('保釋 ' + formatCurrency(ch.bail)) : ('聘銀 ' + formatCurrency(ch.fee))) + '</div>' +
-                    '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">' + escapeHtml(ch.intro) + '</div>' +
                   '</div>' +
                 '</div>'
               );

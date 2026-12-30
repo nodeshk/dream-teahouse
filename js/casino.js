@@ -873,6 +873,7 @@
         : renderBlackjackBody();
 
     body.innerHTML =
+      (window.TeahouseAssets ? window.TeahouseAssets.renderSceneBannerHtml('casino', '金玉賭坊', '廿一點 · 麻將 · 德州撲克') : '') +
       renderWealthBar() +
       tabsHtml +
       noticeHtml +

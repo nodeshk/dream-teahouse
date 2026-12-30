@@ -506,6 +506,7 @@
     }
 
     body.innerHTML =
+      (window.TeahouseAssets ? window.TeahouseAssets.renderSceneBannerHtml('farmland', '茶樓農田', '6×6 瓜菜田圃 · 數獨開墾每小時自動豐收') : '') +
       renderNotice(farmNotice) +
       '<div class="farm-summary-bar">' +
         '<div class="upgrade-stat"><span>已開墾農地</span><strong>' + stats.unlockedCount + ' / ' + FARM_TOTAL_PLOTS + ' 格（可點 ' + stats.clickable + ' 格）</strong></div>' +

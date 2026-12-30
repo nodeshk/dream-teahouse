@@ -1143,7 +1143,7 @@ canvas#gameCanvas.table-hover {
   background: linear-gradient(180deg, #fbf4e4 0%, #e4cfa8 100%);
   border: 1.5px solid var(--parchment-border);
   border-radius: 7px;
-  padding: 4px 5px;
+  padding: 3px 5px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1168,16 +1168,16 @@ canvas#gameCanvas.table-hover {
 
 .staff-avatar-wrap {
   position: relative;
-  width: 34px;
-  height: 32px;
+  width: 38px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .staff-avatar {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -1252,9 +1252,10 @@ canvas#gameCanvas.table-hover {
   flex-shrink: 0;
 }
 .staff-nickname-badge.sm {
-  padding: 1px 6px;
+  padding: 1.5px 7px;
   border-width: 1px;
-  box-shadow: 0 0 5px rgba(240, 202, 114, 0.4);
+  background: linear-gradient(180deg, #3a1910 0%, #1c0b06 100%);
+  box-shadow: 0 0 6px rgba(240, 202, 114, 0.48);
 }
 .staff-nickname-badge.lg {
   padding: 4px 14px;
@@ -1276,8 +1277,9 @@ canvas#gameCanvas.table-hover {
   animation: goldNicknameShine 2.8s linear infinite;
 }
 .staff-nickname-badge.sm .staff-nickname-shine {
-  font-size: 9px;
-  letter-spacing: 0.4px;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  filter: drop-shadow(0 0 4px rgba(255, 224, 130, 0.8));
 }
 .staff-nickname-badge.lg .staff-nickname-shine {
   font-size: 16px;
@@ -1924,7 +1926,10 @@ canvas#gameCanvas.table-hover {
 }
 
 .battle-arena {
-  background: linear-gradient(180deg, #2b180f 0%, #4d2d1c 58%, #6f4b30 100%);
+  background:
+    linear-gradient(180deg, rgba(43, 24, 15, 0.72) 0%, rgba(43, 24, 15, 0.80) 58%, rgba(36, 19, 11, 0.88) 100%),
+    url('./assets/scenes/battle_arena.png') center / cover no-repeat,
+    linear-gradient(180deg, #2b180f 0%, #4d2d1c 58%, #6f4b30 100%);
   border: 2px solid var(--gold);
   border-radius: 8px;
   padding: 12px;
@@ -2496,8 +2501,10 @@ canvas#gameCanvas.table-hover {
   overflow-y: auto;
   padding: 20px;
   background:
-    radial-gradient(circle at 22% 20%, rgba(240, 202, 114, 0.22), transparent 46%),
-    radial-gradient(circle at 78% 82%, rgba(184, 50, 39, 0.22), transparent 48%),
+    radial-gradient(circle at 22% 20%, rgba(240, 202, 114, 0.18), transparent 46%),
+    radial-gradient(circle at 78% 82%, rgba(184, 50, 39, 0.20), transparent 48%),
+    linear-gradient(155deg, rgba(28, 14, 8, 0.62) 0%, rgba(46, 26, 16, 0.58) 52%, rgba(36, 19, 11, 0.72) 100%),
+    url('./assets/scenes/start_hero.png') center / cover no-repeat,
     linear-gradient(155deg, #24130b 0%, #3B2318 48%, #5C3422 100%);
 }
 #start-screen.active { display: flex; }
@@ -4813,5 +4820,244 @@ canvas#gameCanvas.table-hover {
     right: 12px;
     bottom: 12px;
     font-size: 10px;
+  }
+}
+
+/* ── Artwork Integration (Phases 1–3: Avatars, Scene Banners, City Map Cards) ── */
+.avatar-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  display: block;
+}
+
+.avatar-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.staff-avatar.has-art {
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  padding: 1px 1px 0;
+  background: radial-gradient(circle at 50% 35%, #fff7e6 0%, #e5cba0 72%, #b0884a 100%);
+  border: 2px solid var(--gold);
+  box-shadow: 0 2px 5px rgba(36, 19, 11, 0.35);
+}
+.staff-avatar.chef.has-art {
+  background: radial-gradient(circle at 50% 35%, #fff3eb 0%, #e8bfb5 72%, #8e2d24 100%);
+  border-color: #e6a955;
+}
+.staff-avatar.waiter.has-art {
+  background: radial-gradient(circle at 50% 35%, #eefaf6 0%, #b8ddd1 72%, #245c4d 100%);
+  border-color: var(--gold);
+}
+
+.char-card-avatar.has-art {
+  width: 82px;
+  height: 82px;
+  overflow: hidden;
+  padding: 2px 2px 0;
+  background: radial-gradient(circle at 50% 32%, #fff8ea 0%, #e8cea0 70%, #8f642f 100%);
+  border: 3px solid var(--gold-bright);
+  box-shadow: 0 4px 12px rgba(36, 19, 11, 0.42);
+}
+.char-card-avatar.chef.has-art {
+  background: radial-gradient(circle at 50% 32%, #fff4ee 0%, #e5bcb2 70%, #7c1d15 100%);
+}
+.char-card-avatar.waiter.has-art {
+  background: radial-gradient(circle at 50% 32%, #effbf7 0%, #b7ddd0 70%, #1d493d 100%);
+}
+
+.staff-row-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 900;
+  color: #fff;
+  border: 2px solid var(--gold);
+  background: radial-gradient(circle at 50% 35%, #fff7e6 0%, #e5cba0 72%, #a67c3f 100%);
+  box-shadow: 0 2px 5px rgba(36, 19, 11, 0.25);
+  padding: 1px 1px 0;
+}
+.staff-row-avatar.chef {
+  background: radial-gradient(circle at 50% 35%, #fff3eb 0%, #e7beb4 72%, #8c281e 100%);
+}
+.staff-row-avatar.waiter {
+  background: radial-gradient(circle at 50% 35%, #eefaf6 0%, #b8ddd1 72%, #1f5546 100%);
+}
+.staff-row-avatar.sm {
+  width: 38px;
+  height: 38px;
+  font-size: 14px;
+}
+.staff-row-avatar.md {
+  width: 48px;
+  height: 48px;
+  font-size: 18px;
+}
+.staff-row-avatar[role="button"] {
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.staff-row-avatar[role="button"]:hover {
+  transform: scale(1.06);
+  box-shadow: 0 3px 9px rgba(184, 50, 39, 0.35);
+}
+
+.list-item-with-avatar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.battle-unit-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.battle-unit-avatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 900;
+  color: #fff;
+  border: 2px solid var(--gold);
+  background: radial-gradient(circle at 50% 30%, rgba(255, 247, 230, 0.92) 0%, rgba(168, 128, 72, 0.55) 75%, rgba(43, 24, 15, 0.85) 100%);
+  padding: 1px 1px 0;
+}
+.battle-unit-avatar.chef {
+  border-color: #f08a6c;
+}
+.battle-unit-avatar.waiter {
+  border-color: #7ee0c6;
+}
+
+.order-slip-patron-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.order-slip-patron-art {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 2px solid var(--gold);
+  background: radial-gradient(circle at 50% 35%, #fff8ec 0%, #e7cfa3 75%, #a07943 100%);
+  box-shadow: 0 2px 5px rgba(36, 19, 11, 0.22);
+  padding: 1px 1px 0;
+}
+
+.district-art-banner {
+  margin: -14px -16px 8px -16px;
+  height: 104px;
+  overflow: hidden;
+  border-radius: 8px 8px 0 0;
+  border-bottom: 2px solid var(--parchment-border);
+  background: #2b180f;
+}
+.district-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+  display: block;
+}
+
+.scene-banner {
+  position: relative;
+  height: 112px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid var(--gold);
+  margin-bottom: 6px;
+  background: #2b180f;
+  box-shadow: 0 3px 10px rgba(36, 19, 11, 0.26);
+}
+.scene-banner.newspaper-banner {
+  height: 86px;
+  margin-bottom: 8px;
+  border-color: var(--parchment-border);
+}
+.scene-banner-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+.scene-banner-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(28, 14, 8, 0.80) 0%, rgba(28, 14, 8, 0.42) 55%, rgba(28, 14, 8, 0.16) 100%);
+  pointer-events: none;
+}
+.scene-banner-caption {
+  position: absolute;
+  left: 14px;
+  bottom: 10px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #fff7e8;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+}
+.scene-banner-caption strong {
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--gold-bright);
+  letter-spacing: 0.6px;
+}
+.scene-banner-caption span {
+  font-size: 12px;
+  color: rgba(246, 235, 212, 0.94);
+}
+
+@media (max-width: 640px) {
+  .district-art-banner {
+    height: 78px;
+  }
+  .scene-banner {
+    height: 78px;
+  }
+  .scene-banner.newspaper-banner {
+    height: 62px;
+  }
+  .scene-banner-caption strong {
+    font-size: 15px;
+  }
+  .scene-banner-caption span {
+    font-size: 11px;
+  }
+  .char-card-avatar.has-art {
+    width: 68px;
+    height: 68px;
+  }
+  .battle-unit-avatar {
+    width: 40px;
+    height: 40px;
   }
 }

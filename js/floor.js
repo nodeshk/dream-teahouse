@@ -43,12 +43,12 @@
   ];
 
   const IDLE_WAYPOINTS = [
-    { x: 0.35, y: 0.52 },
-    { x: 0.58, y: 0.51 },
-    { x: 0.38, y: 0.70 },
-    { x: 0.60, y: 0.70 },
-    { x: 0.50, y: 0.87 },
-    { x: 0.24, y: 0.56 }
+    { x: 0.36, y: 0.52 },
+    { x: 0.54, y: 0.52 },
+    { x: 0.42, y: 0.74 },
+    { x: 0.60, y: 0.76 },
+    { x: 0.50, y: 0.86 },
+    { x: 0.25, y: 0.56 }
   ];
 
   const SEAT_OFFSETS = [
@@ -230,6 +230,14 @@
       const oldest = bubbles.shift();
       if (oldest.el && oldest.el.parentNode) oldest.el.parentNode.removeChild(oldest.el);
     }
+    const rxVal = typeof rx === 'number' ? rx : 0.5;
+    const ryVal = typeof ry === 'number' ? ry : 0.4;
+    for (let i = 0; i < bubbles.length; i++) {
+      const b = bubbles[i];
+      if (Math.abs(b.rx - rxVal) < 0.095 && Math.abs(b.ry - ryVal) < 0.075) {
+        b.ry = Math.max(0.06, b.ry - 0.052);
+      }
+    }
     const el = document.createElement('div');
     el.className = 'speech-bubble' + (variant ? ' bubble-' + variant : '');
     el.textContent = text;
@@ -237,8 +245,8 @@
 
     bubbles.push({
       el: el,
-      rx: typeof rx === 'number' ? rx : 0.5,
-      ry: typeof ry === 'number' ? ry : 0.4,
+      rx: rxVal,
+      ry: ryVal,
       age: 0,
       maxAge: variant === 'coin' ? 2.4 : variant === 'angry' ? 2.6 : 2.1
     });
@@ -652,6 +660,14 @@
     w.carryingDish = null;
   }
 
+  function getTableServicePos(tbl) {
+    const side = (tbl.patron && tbl.patron.x > tbl.x) ? -0.046 : 0.046;
+    return {
+      x: Math.max(0.22, Math.min(0.84, tbl.x + side)),
+      y: Math.min(0.88, tbl.y + 0.056)
+    };
+  }
+
   function updateWaiters(simDt) {
     const svc = typeof getWaiterServiceStats === 'function' ? getWaiterServiceStats() : null;
     const orderMult = svc ? svc.orderSpeedMult : 1;
@@ -697,8 +713,9 @@
             clearWaiterTask(w);
             return;
           }
-          w.tx = tbl.x + 0.008;
-          w.ty = tbl.y + 0.048;
+          const svcPos = getTableServicePos(tbl);
+          w.tx = svcPos.x;
+          w.ty = svcPos.y;
           w.moving = true;
           w.bobPhase += simDt * 12;
           const dropDelivMult = typeof getKitchenDeliverySpeedMult === 'function' ? getKitchenDeliverySpeedMult(tbl.dish) : 1;
@@ -721,8 +738,9 @@
             clearWaiterTask(w);
             return;
           }
-          w.tx = tbl.x + 0.008;
-          w.ty = tbl.y + 0.048;
+          const svcPos = getTableServicePos(tbl);
+          w.tx = svcPos.x;
+          w.ty = svcPos.y;
           w.moving = true;
           w.bobPhase += simDt * 12;
           if (moveToward(w, w.tx, w.ty, moveSpeed * orderMult, simDt)) {
@@ -734,8 +752,9 @@
             clearWaiterTask(w);
             return;
           }
-          w.tx = tbl.x + 0.008;
-          w.ty = tbl.y + 0.048;
+          const svcPos = getTableServicePos(tbl);
+          w.tx = svcPos.x;
+          w.ty = svcPos.y;
           w.moving = true;
           w.bobPhase += simDt * 12;
           if (moveToward(w, w.tx, w.ty, moveSpeed * billMult, simDt)) {
@@ -762,6 +781,27 @@
         }
       }
     });
+
+    // Gentle pairwise separation so waiters do not stack directly on top of each other
+    const minDx = 0.036;
+    const minDy = 0.042;
+    const push = simDt * 0.14;
+    for (let i = 0; i < waiters.length; i++) {
+      for (let j = i + 1; j < waiters.length; j++) {
+        const a = waiters[i];
+        const b = waiters[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
+          const sx = dx === 0 ? (i % 2 === 0 ? -1 : 1) : Math.sign(dx);
+          const sy = dy === 0 ? 1 : Math.sign(dy);
+          a.x = Math.max(0.22, Math.min(0.84, a.x - sx * push));
+          b.x = Math.max(0.22, Math.min(0.84, b.x + sx * push));
+          a.y = Math.max(0.34, Math.min(0.89, a.y - sy * push * 0.6));
+          b.y = Math.max(0.34, Math.min(0.89, b.y + sy * push * 0.6));
+        }
+      }
+    }
   }
 
   function updateSimulation(simDt) {
@@ -1093,10 +1133,18 @@
     ctx.lineTo(xStart + 8, yBot + 6);
     ctx.stroke();
 
-    ctx.fillStyle = '#F6EBD4';
-    ctx.font = 'bold 10px "Noto Serif TC", sans-serif';
+    const labelCx = (xStart + xEnd) / 2;
+    ctx.fillStyle = '#2a160d';
+    ctx.strokeStyle = '#D9A74A';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(labelCx - 34, yBot + 6, 68, 18, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#F0CA72';
+    ctx.font = 'bold 11px "Noto Serif TC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('雅座樓梯', (xStart + xEnd) / 2, yBot + 18);
+    ctx.fillText('雅座樓梯', labelCx, yBot + 19);
     ctx.restore();
   }
 
@@ -1202,15 +1250,16 @@
     ctx.lineWidth = 2;
     ctx.strokeRect(cx, ky, kw * 0.28, kh);
 
-    // Kitchen chefs behind stove (up to 6 across 2 rows; idle when out of stock)
-    const visibleChefs = state.chefs.slice(0, 6);
+    // Active on-duty kitchen chefs behind stove (up to 6 across 2 rows; idle when out of stock)
+    const visibleChefs = state.chefs.filter(function (c) { return c.onDuty !== false; }).slice(0, 6);
+    const stoveW = kw * 0.72;
     visibleChefs.forEach(function (chef, idx) {
       const row = Math.floor(idx / 3);
       const col = idx % 3;
       const colsInRow = Math.min(3, visibleChefs.length - row * 3);
-      const spacing = Math.min(30, (kw * 0.62) / Math.max(1, colsInRow));
-      const chefX = kx + kw * 0.36 + (col - (colsInRow - 1) / 2) * spacing;
-      const chefY = ky + 20 + row * 28;
+      const spacing = colsInRow > 1 ? Math.max(44, Math.min(52, (stoveW - 22) / (colsInRow - 1))) : 0;
+      const chefX = kx + stoveW * 0.5 + (col - (colsInRow - 1) / 2) * spacing;
+      const chefY = ky + 22 + row * 34;
       const bob = outOfStock ? 0 : (cooking ? Math.sin(animTime * 11 + idx) * 2.5 : Math.sin(animTime * 2.2 + idx) * 1);
       drawChibiSprite(chefX, chefY + bob, '#B83227', '#F6EBD4', '#2a1d17', chef.name, true, 1);
     });
@@ -1767,6 +1816,13 @@
         '<div class="order-slip-row"><span>效率</span><strong>烹調 ' + ci.speedPct + '% · 傳菜 ' + dm + '% · 服務 ' + sm + '%</strong></div>';
     }
 
+    const patronArtSrc = (tbl.patron && window.TeahouseAssets && typeof window.TeahouseAssets.getPatronAvatar === 'function')
+      ? window.TeahouseAssets.getPatronAvatar(tbl.patron)
+      : null;
+    const patronArtHtml = patronArtSrc
+      ? '<span class="order-slip-patron-art"><img class="avatar-art-img" src="' + escapeHtml(patronArtSrc) + '" alt="' + escapeHtml(tbl.patron.title) + '" decoding="async" onerror="this.parentElement.style.display=\'none\'" /></span>'
+      : '';
+
     slipEl.innerHTML =
       '<div class="order-slip-head">' +
         '<div class="order-slip-title">第 ' + tbl.id + ' 桌 · 點菜單</div>' +
@@ -1777,7 +1833,10 @@
           '<span class="order-slip-status ' + statusClass + '">' + statusLabel + '</span>' +
           (isPicky ? '<span class="slip-vip-badge">挑剔貴客 · 賞銀×1.6</span>' : '') +
         '</div>' +
-        '<div class="order-slip-row"><span>賓客</span><strong>' + escapeHtml(tbl.patron ? tbl.patron.title : '空席') + '</strong></div>' +
+        '<div class="order-slip-patron-row">' +
+          patronArtHtml +
+          '<div class="order-slip-row" style="flex:1;"><span>賓客</span><strong>' + escapeHtml(tbl.patron ? tbl.patron.title : '空席') + '</strong></div>' +
+        '</div>' +
         '<div class="order-slip-row"><span>餐點</span><strong>' + escapeHtml(dishText) + '</strong></div>' +
         '<div class="order-slip-row"><span>價銀</span><strong>' + escapeHtml(priceText) + '</strong></div>' +
         '<div class="order-slip-row"><span>跑堂</span><strong>' + escapeHtml(waiterText) + '</strong></div>' +

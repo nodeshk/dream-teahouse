@@ -591,6 +591,7 @@
       : (activeTab === 'deposit' ? renderDepositTab() : renderStocksTab());
 
     body.innerHTML =
+      (window.TeahouseAssets ? window.TeahouseAssets.renderSceneBannerHtml('bank', '京華錢莊', '九龍城官許大錢莊 · 五行商號股市 · 存息與借貸') : '') +
       renderSummaryGrid() +
       '<div class="bank-tabs">' +
         '<button type="button" class="btn btn-sm ' + (activeTab === 'stocks' ? 'btn-jade' : 'btn-wood') + '" data-action="bank-tab" data-tab="stocks">📈 五行商號股市</button>' +

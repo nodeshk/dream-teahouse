@@ -336,17 +336,22 @@
           '</button>';
       return (
         '<div class="list-item">' +
-          '<div style="flex:1;min-width:220px;">' +
-            '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-              '<span class="rank-badge rank-' + escapeHtml(curRank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(curRank)) + '</span>' +
-              '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(ch.title) + '</span></span>' +
-              '<strong>' + escapeHtml(ch.name) + '</strong>' +
-              '<span class="gender-badge gender-' + (ch.gender === 'F' ? 'F' : 'M') + '" title="' + (ch.gender === 'F' ? '女性' : '男性') + '">' + (ch.gender === 'F' ? '♀ 女' : '♂ 男') + '</span>' +
-              '<span class="staff-cap-tag">潛力 絕代</span>' +
-              '<span style="font-size:11px;color:var(--ink-muted);">' + escapeHtml(metaTag) + '</span>' +
+          '<div class="list-item-with-avatar" style="flex:1;min-width:220px;">' +
+            (window.TeahouseAssets
+              ? window.TeahouseAssets.renderAvatarHtml({ src: window.TeahouseAssets.getStaffAvatar(ch, role), alt: ch.name, fallbackText: ch.name.slice(0, 1), className: 'staff-row-avatar md ' + role, lazy: true })
+              : '') +
+            '<div style="flex:1;min-width:0;">' +
+              '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                '<span class="rank-badge rank-' + escapeHtml(curRank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(curRank)) + '</span>' +
+                '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(ch.title) + '</span></span>' +
+                '<strong>' + escapeHtml(ch.name) + '</strong>' +
+                '<span class="gender-badge gender-' + (ch.gender === 'F' ? 'F' : 'M') + '" title="' + (ch.gender === 'F' ? '女性' : '男性') + '">' + (ch.gender === 'F' ? '♀ 女' : '♂ 男') + '</span>' +
+                '<span class="staff-cap-tag">潛力 絕代</span>' +
+                '<span style="font-size:11px;color:var(--ink-muted);">' + escapeHtml(metaTag) + '</span>' +
+              '</div>' +
+              '<div class="stat-grid">速 ' + ch.stats.spd + '/' + ch.statCaps.spd + ' ／ 技 ' + ch.stats.skill + '/' + ch.statCaps.skill + ' ／ ' + thirdLabel + ' ' + ch.stats[thirdKey] + '/' + ch.statCaps[thirdKey] + ' ／ 團 ' + ch.stats.teamwork + '/' + ch.statCaps.teamwork + ' ｜ ' + (isChef ? '保釋' : '聘銀') + ' ' + feeDisplay + '</div>' +
+              '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">' + escapeHtml(ch.intro) + '</div>' +
             '</div>' +
-            '<div class="stat-grid">速 ' + ch.stats.spd + '/' + ch.statCaps.spd + ' ／ 技 ' + ch.stats.skill + '/' + ch.statCaps.skill + ' ／ ' + thirdLabel + ' ' + ch.stats[thirdKey] + '/' + ch.statCaps[thirdKey] + ' ／ 團 ' + ch.stats.teamwork + '/' + ch.statCaps.teamwork + ' ｜ ' + (isChef ? '保釋' : '聘銀') + ' ' + feeDisplay + '</div>' +
-            '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">' + escapeHtml(ch.intro) + '</div>' +
           '</div>' +
           '<div class="list-actions">' + actionHtml + '</div>' +
         '</div>'
@@ -505,6 +510,9 @@
         '<div class="staff-card-row">' +
           '<div class="staff-card-top">' +
             '<div class="staff-card-meta">' +
+              (window.TeahouseAssets
+                ? window.TeahouseAssets.renderAvatarHtml({ src: window.TeahouseAssets.getStaffAvatar(m, role), alt: m.name, fallbackText: m.name.slice(0, 1), className: 'staff-row-avatar sm ' + role, lazy: true })
+                : '') +
               '<span class="rank-badge rank-' + escapeHtml(r) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(r)) + '</span>' +
               (prof.nickname ? '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(prof.nickname) + '</span></span>' : '') +
               '<strong>' + escapeHtml(m.name) + '</strong>' +
@@ -548,6 +556,7 @@
     if (hubTab === 'rest') {
       titleEl.textContent = '怡紅院 — 雅閣歇息（廚師與跑堂體力調養）';
       body.innerHTML =
+        (window.TeahouseAssets ? window.TeahouseAssets.renderSceneBannerHtml('festival_banner', '怡紅院', st.active ? '立秋中秋雅集 · 雅閣歇息與絕代名冊' : '雅閣歇息 · 廚師與跑堂體力調養') : '') +
         tabsHtml +
         favorBannerHtml +
         noticeHtml +
@@ -594,6 +603,7 @@
         : '<button type="button" class="btn btn-wood btn-sm" disabled>立秋中秋節開放</button>';
 
     body.innerHTML =
+      (window.TeahouseAssets ? window.TeahouseAssets.renderSceneBannerHtml('festival_banner', '怡紅院', st.active ? '立秋中秋雅集 · 雅閣歇息與絕代名冊' : '雅閣歇息 · 廚師與跑堂體力調養') : '') +
       tabsHtml +
       favorBannerHtml +
       noticeHtml +

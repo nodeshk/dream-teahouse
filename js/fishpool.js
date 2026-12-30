@@ -672,6 +672,7 @@
     }).join('');
 
     body.innerHTML =
+      (window.TeahouseAssets ? window.TeahouseAssets.renderSceneBannerHtml('fishpool', '茶樓魚塘', '五方釣點 · 釣魚大師每小時自動產出海鮮') : '') +
       noticeHtml +
       '<div class="farm-summary-bar">' +
         '<div class="upgrade-stat"><span>海鮮產能</span><strong style="color:var(--jade);">+' + stats.hourlyRate + ' 份 / 小時</strong></div>' +
