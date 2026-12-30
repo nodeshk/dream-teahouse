@@ -292,7 +292,10 @@ def main() -> int:
                 out_path.parent.mkdir(parents=True, exist_ok=True)
                 cut_img.save(out_path, format="PNG")
             else:
-                out_path = repo_root / "tools" / "_preview_tmp.png"
+                slug = rel.replace("/", "_").replace("\\", "_")
+                out_dir = repo_root / "tools" / "_preview_tmp"
+                out_dir.mkdir(parents=True, exist_ok=True)
+                out_path = out_dir / slug
                 cut_img.save(out_path, format="PNG")
         else:
             tmp_path = target_path.with_suffix(".cutout.tmp.png")
