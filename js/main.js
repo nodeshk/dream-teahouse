@@ -116,7 +116,8 @@
   let confirmingFireKey = null;
   let activeStaffCard = null;
   let guildTab = 'waiters';
-  let compendiumFilter = 'water';
+  let helpTab = 'chars';
+  let helpCharFilter = 'water';
   let modalNotice = null;
   let lastWeeklySummary = null;
   let upgradePromptShownForClass = null;
@@ -636,7 +637,6 @@
           canClaimChef: false,
           canClaimWaiter: false
         };
-    const canClaimSS = Boolean(fs.canClaimChef || fs.canClaimWaiter || (fs.riddleTickets > 0 && fs.hiredChefs < fs.totalChefs) || (fs.poetryTickets > 0 && fs.hiredWaiters < fs.totalWaiters));
     const festCard = document.createElement('div');
     festCard.className = 'district-card festival-card' + (fs.active ? ' active-festival unlocked' : ' offseason');
     const yihongFavor = getPartnerFavor('yihong');
@@ -644,27 +644,27 @@
     festCard.innerHTML =
       '<div class="district-top">' +
         '<div class="district-title"><span>🏮</span><span>怡紅院</span></div>' +
-        '<span class="rank-badge rank-SS">' + (fs.active ? '中秋節' : '絕代專池') + '</span>' +
+        '<span class="rank-badge ' + (fs.active ? 'rank-SS' : 'rank-A') + '">' + (fs.active ? '中秋節' : '雅閣歇息') + '</span>' +
       '</div>' +
       '<div class="district-meta">' +
         (fs.active
           ? '<strong>立秋 · 中秋節盛會已開鑼！</strong><br/>全年提供<b>雅閣歇息</b>（廚師與跑堂體力調養），且為絕代潛力人物專屬招募池，燈謎／對詩贏取聘書！'
-          : '全年提供<b>雅閣歇息</b>（廚師與跑堂體力調養）｜亦為絕代潛力人物專屬招募池，每逢「<b>立秋</b>」開鑼（尚餘 ' + fs.monthsUntil + ' 個月）') +
+          : '全年提供<b>雅閣歇息</b>（廚師與跑堂體力調養）<br/>中秋節盛會僅於「<b>立秋</b>」當月開放（尚餘 ' + fs.monthsUntil + ' 個月）') +
         '<br/><span class="favor-pill">♥ 好感度 ' + yihongFavor + '/' + FAVOR_MAX + (yihongDisc > 0 ? ' · 全館享 ' + yihongDisc + '% 折扣' : ' · 最高 50% 折') + '</span>' +
       '</div>' +
-      '<div class="district-stock-row">' +
-        '<span>絕代廚師：' + fs.hiredChefs + '/' + fs.totalChefs + '（聘書 ' + fs.riddleTickets + '）</span>' +
-        '<span>絕代跑堂：' + fs.hiredWaiters + '/' + fs.totalWaiters + '（聘書 ' + fs.poetryTickets + '）</span>' +
-      '</div>' +
+      (fs.active
+        ? '<div class="district-stock-row">' +
+            '<span>絕代廚師：' + fs.hiredChefs + '/' + fs.totalChefs + '（聘書 ' + fs.riddleTickets + '）</span>' +
+            '<span>絕代跑堂：' + fs.hiredWaiters + '/' + fs.totalWaiters + '（聘書 ' + fs.poetryTickets + '）</span>' +
+          '</div>'
+        : '') +
       '<div class="district-actions">' +
         '<button type="button" class="btn btn-jade btn-sm" data-action="open-festival" data-mode="rest">雅閣歇息（補體力）</button>' +
         (fs.active
           ? '<button type="button" class="btn btn-sm" data-action="open-festival" data-mode="riddle">燈謎 (5題→聘書)</button>' +
             '<button type="button" class="btn btn-jade btn-sm" data-action="open-festival" data-mode="poetry">對詩 (5題→聘書)</button>' +
-            '<button type="button" class="btn btn-wood btn-sm" data-action="open-festival" data-mode="hub">絕代名冊</button>'
-          : '<button type="button" class="btn btn-wood btn-sm" data-action="open-festival" data-mode="hub">' +
-              (canClaimSS ? '憑聘書延攬 絕代夥伴' : '查看 絕代名冊') +
-            '</button>') +
+            '<button type="button" class="btn btn-wood btn-sm" data-action="open-festival" data-mode="hub">中秋雅集·絕代名冊</button>'
+          : '') +
       '</div>';
     grid.appendChild(festCard);
   }
@@ -1946,63 +1946,9 @@
           '<button type="button" class="yamen-tab-btn' + (guildTab === 'chefs' ? ' active' : '') + '" data-action="guild-tab" data-tab="chefs">' +
             '⛓ 僱傭罪囚（本月 ' + offerChefs.length + ' 位）' +
           '</button>' +
-          '<button type="button" class="yamen-tab-btn' + (guildTab === 'compendium' ? ' active' : '') + '" data-action="guild-tab" data-tab="compendium">' +
-            '📖 名冊圖鑑（水滸' + WATER_MARGIN_ALL.length + '／紅樓' + RED_CHAMBER_ALL.length + '）' +
-          '</button>' +
         '</div>';
 
-      if (guildTab === 'compendium') {
-        const isWater = compendiumFilter !== 'red';
-        const list = isWater ? WATER_MARGIN_ALL : RED_CHAMBER_ALL;
-        titleEl.textContent = '官牙十三行 — 完整名冊圖鑑（' + (isWater ? '《水滸傳》' + WATER_MARGIN_ALL.length + ' 好漢' : '《紅樓夢》' + RED_CHAMBER_ALL.length + ' 人物') + '）';
-        body.innerHTML =
-          renderNoticeMarkup() +
-          tabBarHtml +
-          '<div class="yamen-tabs">' +
-            '<button type="button" class="yamen-tab-btn' + (isWater ? ' active' : '') + '" data-action="guild-compendium-filter" data-filter="water">《水滸傳》' + WATER_MARGIN_ALL.length + ' 好漢（廚師）</button>' +
-            '<button type="button" class="yamen-tab-btn' + (!isWater ? ' active' : '') + '" data-action="guild-compendium-filter" data-filter="red">《紅樓夢》' + RED_CHAMBER_ALL.length + ' 人物（跑堂）</button>' +
-          '</div>' +
-          '<div class="row-list" style="max-height:420px;overflow-y:auto;">' +
-            list.map(function (ch) {
-              const role = isWater ? 'chef' : 'waiter';
-              const rosterArr = isWater ? state.chefs : state.waiters;
-              const isHired = rosterArr.some(function (m) { return m.profileKey === ch.name || m.name === ch.name; });
-              const curRank = calcRank(ch.stats);
-              const maxRank = calcRank(ch.statCaps);
-              const thirdKey = isWater ? 'knowledge' : 'management';
-              const thirdLabel = isWater ? '知' : '管';
-              const statusPill = isHired
-                ? '<span class="inv-status-pill ok">在職中</span>'
-                : (ch.tag === 'starter'
-                  ? '<span class="inv-status-pill low">初始夥伴</span>'
-                  : (ch.tag === 'festival'
-                    ? '<span class="inv-status-pill full">怡紅院 絕代限定</span>'
-                    : '<span class="inv-status-pill empty">待延攬</span>'));
-              return (
-                '<div class="list-item">' +
-                  '<div style="width:100%;">' +
-                    '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-                      '<span style="font-size:11px;font-weight:900;color:var(--ink-muted);min-width:28px;">#' + ch.order + '</span>' +
-                      '<span class="rank-badge rank-' + escapeHtml(curRank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(curRank)) + '</span>' +
-                      '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(ch.title) + '</span></span>' +
-                      '<strong>' + escapeHtml(ch.name) + '</strong>' +
-                      renderGenderBadge(ch.gender) +
-                      '<span class="staff-cap-tag">潛力 ' + escapeHtml(formatRankLabel(maxRank)) + '</span>' +
-                      '<span style="font-size:11px;color:var(--ink-muted);">' + escapeHtml(isWater ? ch.star : ch.group) + '</span>' +
-                      statusPill +
-                    '</div>' +
-                    '<div class="stat-grid">速 ' + ch.stats.spd + '/' + ch.statCaps.spd + ' ／ 技 ' + ch.stats.skill + '/' + ch.statCaps.skill + ' ／ ' + thirdLabel + ' ' + ch.stats[thirdKey] + '/' + ch.statCaps[thirdKey] + ' ／ 團 ' + ch.stats.teamwork + '/' + ch.statCaps.teamwork + ' ｜ ' + (isWater ? ('保釋 ' + formatCurrency(ch.bail)) : ('聘銀 ' + formatCurrency(ch.fee))) + '</div>' +
-                    '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">' + escapeHtml(ch.intro) + '</div>' +
-                  '</div>' +
-                '</div>'
-              );
-            }).join('') +
-          '</div>' +
-          '<div class="overview-quick-bar">' +
-            '<span style="font-size:12px;color:var(--ink-muted);">官牙十三行每月隨機引薦 ' + GUILD_MONTHLY_CANDIDATES + ' 位（F～S 潛力）候選人；全數絕代潛力人物僅出現於九龍城「怡紅院」。</span>' +
-            '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉圖鑑</button>' +
-          '</div>';
-      } else if (guildTab === 'chefs') {
+      if (guildTab === 'chefs') {
         const availInOfferChefs = offerChefs.filter(function (inm) {
           return !state.chefs.some(function (c) { return c.profileKey === inm.name || c.name === inm.name; });
         }).length;
@@ -2053,6 +1999,7 @@
           '<div class="overview-quick-bar">' +
             '<div class="overview-quick-links">' +
               '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="kitchen">前往廚房查看</button>' +
+              '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="help">前往「幫助」查看全 ' + (WATER_MARGIN_ALL.length + RED_CHAMBER_ALL.length) + ' 位人物圖鑑</button>' +
             '</div>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">離開牙行</button>' +
           '</div>';
@@ -2107,6 +2054,7 @@
           '<div class="overview-quick-bar">' +
             '<div class="overview-quick-links">' +
               '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="waiters">前往外堂查看</button>' +
+              '<button type="button" class="btn btn-wood btn-sm" data-action="switch-modal" data-modal-target="help">前往「幫助」查看全 ' + (WATER_MARGIN_ALL.length + RED_CHAMBER_ALL.length) + ' 位人物圖鑑</button>' +
             '</div>' +
             '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">離開牙行</button>' +
           '</div>';
@@ -2211,7 +2159,6 @@
             canClaimChef: false,
             canClaimWaiter: false
           };
-      const canClaimSS = Boolean(festStats.canClaimChef || festStats.canClaimWaiter);
       const seasonMeta = [
         { key: 'spring', label: '春' },
         { key: 'summer', label: '夏' },
@@ -2228,9 +2175,6 @@
           '</div>'
         : '<div class="fest-banner offseason cal-banner">' +
             '<span>🌙 每逢「<b>立秋</b>」九龍城舉辦 <b>中秋節盛會</b>（怡紅院）。距離下次中秋節尚餘 <b>' + festStats.monthsUntil + '</b> 個月。</span>' +
-            (canClaimSS
-              ? '<button type="button" class="btn btn-jade btn-sm" data-action="open-festival" data-mode="hub">領聘已解鎖 絕代夥伴</button>'
-              : '') +
           '</div>';
 
       const monthCardsHtml = CN_MONTHS.map(function (mName, idx) {
@@ -2283,10 +2227,9 @@
 
       const festCardsHtml = CITY_FESTIVALS.map(function (f) {
         const isActive = curMonthIdx === f.monthIndex;
-        const btnLabel = isActive
-          ? '前往' + f.location + '參加'
-          : (canClaimSS ? '領聘已解鎖 絕代夥伴' : '查看' + f.location);
-        const btnCls = isActive ? 'btn btn-sm' : (canClaimSS ? 'btn btn-jade btn-sm' : 'btn btn-wood btn-sm');
+        const rightCtrlHtml = isActive
+          ? '<button type="button" class="btn btn-sm" data-action="' + escapeHtml(f.action) + '" data-mode="' + escapeHtml(f.actionMode) + '">前往' + escapeHtml(f.location) + '參加</button>'
+          : '<span class="inv-status-pill low">立秋開放（尚餘 ' + festStats.monthsUntil + ' 個月）</span>';
         return (
           '<div class="cal-festival-card' + (isActive ? ' active' : '') + '">' +
             '<div class="cal-festival-head">' +
@@ -2296,7 +2239,7 @@
                 '<span class="rank-badge rank-SS rank-badge-sm">' + escapeHtml(f.monthName) + ' · 第' + toChineseNumber(f.monthIndex + 1) + '月</span>' +
                 '<span class="cal-festival-loc">地點：九龍城 · ' + escapeHtml(f.location) + '</span>' +
               '</div>' +
-              '<button type="button" class="' + btnCls + '" data-action="' + escapeHtml(f.action) + '" data-mode="' + escapeHtml(f.actionMode) + '">' + escapeHtml(btnLabel) + '</button>' +
+              rightCtrlHtml +
             '</div>' +
             '<div class="cal-festival-desc">' + escapeHtml(f.summary) + '</div>' +
             '<div class="cal-festival-progress">' +
@@ -2332,6 +2275,144 @@
             '<button type="button" class="btn btn-jade btn-sm" data-action="close-modal">關閉</button>' +
           '</div>' +
         '</div>';
+    } else if (type === 'help') {
+      const totalChars = WATER_MARGIN_ALL.length + RED_CHAMBER_ALL.length;
+      const ssTotal = FESTIVAL_SS_CHEFS.length + FESTIVAL_SS_WAITERS.length;
+      const helpTabsHtml =
+        '<div class="yamen-tabs">' +
+          '<button type="button" class="yamen-tab-btn' + (helpTab === 'chars' ? ' active' : '') + '" data-action="help-tab" data-tab="chars">' +
+            '📖 人物名冊圖鑑（水滸' + WATER_MARGIN_ALL.length + '／紅樓' + RED_CHAMBER_ALL.length + '）' +
+          '</button>' +
+          '<button type="button" class="yamen-tab-btn' + (helpTab === 'guide' ? ' active' : '') + '" data-action="help-tab" data-tab="guide">' +
+            '❔ 玩法與系統說明' +
+          '</button>' +
+        '</div>';
+
+      if (helpTab === 'guide') {
+        titleEl.textContent = '遊戲幫助 — 玩法與系統說明';
+        body.innerHTML =
+          renderNoticeMarkup() +
+          helpTabsHtml +
+          '<div class="row-list" style="max-height:440px;overflow-y:auto;">' +
+            '<div class="panel-box">' +
+              '<h4>茶樓品級與角色品階</h4>' +
+              '<div style="font-size:12.5px;line-height:1.65;">' +
+                '<strong>茶樓品級（擴張桌數、員工上限、庫容與農田）：</strong><br/>' +
+                '茶攤 → 茶鋪 → 茶館 → 茶居 → 茶樓 → 名樓 → 金閣 → 御樓<br/>' +
+                '<strong>角色品階（薪資、戰力與怡紅院調養費用）：</strong><br/>' +
+                '凡夫 → 庸人 → 平實 → 能手 → 出眾 → 超群 → 名家 → 絕代' +
+              '</div>' +
+            '</div>' +
+            '<div class="panel-box">' +
+              '<h4>貨幣與京華錢莊</h4>' +
+              '<div style="font-size:12.5px;line-height:1.65;">' +
+                '換算：<strong>1,000 銅 = 1 銀 ｜ 1,000 銀 = 1 金</strong>。<br/>' +
+                '點擊頂部「財富」或九龍城「京華錢莊」可操作：<b>五行商號股市</b>（漲跌直接連動《茶樓風雲報》）、<b>錢莊存款</b>（月息低於借貸並自動複利）、<b>錢莊借貸</b>（每品級限借 2 次，品級越高額度越高、利率越低）。' +
+              '</div>' +
+            '</div>' +
+            '<div class="panel-box">' +
+              '<h4>後廚、外堂崗位與員工體力</h4>' +
+              '<div style="font-size:12.5px;line-height:1.65;">' +
+                '• <strong>後廚崗位：</strong>炒鍋、執碼、打荷、傳菜口（菜品越複雜所需崗位越多，缺崗會減慢烹調或傳菜速度）。<br/>' +
+                '• <strong>外堂崗位：</strong>迎賓知客、跑堂端菜、茶藝奉茶、帳房收銀（影響點單、上菜、收銀與賓客耐心）。<br/>' +
+                '• <strong>體力（100–200）：</strong>隨戰鬥勝場與升級提升。在崗 ≤25% 陷入疲勞減速；可於「休息室」安排輪班恢復，或前往九龍城「怡紅院 · 雅閣歇息」調養（雅集清歡可全滿並獲 -40% 緩耗）。' +
+              '</div>' +
+            '</div>' +
+            '<div class="panel-box">' +
+              '<h4>五大食材與城中設施小遊戲</h4>' +
+              '<div style="font-size:12.5px;line-height:1.65;">' +
+                '• <strong>農田（瓜菜）：</strong>6×6 共 36 格，每升 1 品級開放 6 格；完成 5 分鐘 9×9 數獨可永久 +1 瓜菜/小時。<br/>' +
+                '• <strong>魚塘（海鮮）：</strong>每品級 5 處釣點；2 分鐘內達 20 分可永久 +1 海鮮/小時。<br/>' +
+                '• <strong>香料增香（供應商）：</strong>每品級 2 次；10×20 俄羅斯方塊堅守 5 分鐘可獲香料並 +1 香料/小時。<br/>' +
+                '• <strong>菜譜解鎖：</strong>達指定品級後挑戰 20×20 踩地雷（10 分鐘限時）解鎖新佳餚。<br/>' +
+                '• <strong>頭版廣告（報紙）：</strong>每品級 5 次吃豆小精靈，通關獲評分與銅錢獎勵。<br/>' +
+                '• <strong>金玉賭坊：</strong>廿一點（&lt;50 銅）、麻將（&lt;50 銀）、德州撲克（≥51 金）。' +
+              '</div>' +
+            '</div>' +
+            '<div class="panel-box">' +
+              '<h4>突發事件、外賣急單、節慶與通緝懸賞</h4>' +
+              '<div style="font-size:12.5px;line-height:1.65;">' +
+                '• <strong>外賣急單與好感度：</strong>五大供應商與怡紅院會隨機派發 5–10 份外賣急單；完成可獲 <b>+20% 額外營收</b>與好感度（<b>最高可享 50% 折扣</b>）；婉拒或食材不足皆無懲罰。<br/>' +
+                '• <strong>官牙十三行：</strong>每月引薦 3 位非絕代候選人（延攬官奴／僱傭罪囚）。<br/>' +
+                '• <strong>怡紅院中秋雅集：</strong>僅於每年「<b>立秋</b>」開放，猜燈謎／對詩各 5 題滿分可獲絕代廚師／跑堂聘書。<br/>' +
+                '• <strong>九龍司衙門：</strong>討伐各地首領累滿 100% 且達對應品級後，可領賞銀與永久裝潢升級。' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="overview-quick-bar">' +
+            '<span style="font-size:12px;color:var(--ink-muted);">進入任何小遊戲、戰鬥或切換至九龍城時，茶樓會自動暫停。</span>' +
+            '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉幫助</button>' +
+          '</div>';
+      } else {
+        const filterMode = (helpCharFilter === 'red' || helpCharFilter === 'ss') ? helpCharFilter : 'water';
+        let list = [];
+        let listTitle = '';
+        if (filterMode === 'water') {
+          list = WATER_MARGIN_ALL.map(function (ch) { return Object.assign({ _isChef: true }, ch); });
+          listTitle = '《水滸傳》' + WATER_MARGIN_ALL.length + ' 好漢（廚師）';
+        } else if (filterMode === 'red') {
+          list = RED_CHAMBER_ALL.map(function (ch) { return Object.assign({ _isChef: false }, ch); });
+          listTitle = '《紅樓夢》' + RED_CHAMBER_ALL.length + ' 人物（跑堂）';
+        } else {
+          list = FESTIVAL_SS_CHEFS.map(function (ch) { return Object.assign({ _isChef: true }, ch); })
+            .concat(FESTIVAL_SS_WAITERS.map(function (ch) { return Object.assign({ _isChef: false }, ch); }));
+          listTitle = '怡紅院 絕代限定（' + ssTotal + ' 位）';
+        }
+        titleEl.textContent = '遊戲幫助 — 人物名冊圖鑑（' + listTitle + '）';
+        body.innerHTML =
+          renderNoticeMarkup() +
+          helpTabsHtml +
+          '<div class="inv-summary-bar">' +
+            '<div class="upgrade-stat"><span>總人物數</span><strong>' + totalChars + ' 位（水滸 ' + WATER_MARGIN_ALL.length + ' ／ 紅樓 ' + RED_CHAMBER_ALL.length + '）</strong></div>' +
+            '<div class="upgrade-stat"><span>目前在職夥伴</span><strong>' + (state.chefs.length + state.waiters.length) + ' 位（' + state.chefs.length + ' 廚 / ' + state.waiters.length + ' 堂）</strong></div>' +
+            '<div class="upgrade-stat"><span>怡紅院絕代限定</span><strong>' + ssTotal + ' 位（' + FESTIVAL_SS_CHEFS.length + ' 廚 / ' + FESTIVAL_SS_WAITERS.length + ' 堂）</strong></div>' +
+          '</div>' +
+          '<div class="yamen-tabs">' +
+            '<button type="button" class="yamen-tab-btn' + (filterMode === 'water' ? ' active' : '') + '" data-action="help-char-filter" data-filter="water">《水滸傳》' + WATER_MARGIN_ALL.length + ' 好漢（廚師）</button>' +
+            '<button type="button" class="yamen-tab-btn' + (filterMode === 'red' ? ' active' : '') + '" data-action="help-char-filter" data-filter="red">《紅樓夢》' + RED_CHAMBER_ALL.length + ' 人物（跑堂）</button>' +
+            '<button type="button" class="yamen-tab-btn' + (filterMode === 'ss' ? ' active' : '') + '" data-action="help-char-filter" data-filter="ss">🏮 怡紅院 絕代限定（' + ssTotal + '）</button>' +
+          '</div>' +
+          '<div class="row-list" style="max-height:400px;overflow-y:auto;">' +
+            list.map(function (ch) {
+              const isChef = Boolean(ch._isChef);
+              const rosterArr = isChef ? state.chefs : state.waiters;
+              const isHired = rosterArr.some(function (m) { return m.profileKey === ch.name || m.name === ch.name; });
+              const curRank = calcRank(ch.stats);
+              const maxRank = calcRank(ch.statCaps);
+              const thirdKey = isChef ? 'knowledge' : 'management';
+              const thirdLabel = isChef ? '知' : '管';
+              const statusPill = isHired
+                ? '<span class="inv-status-pill ok">在職中</span>'
+                : (ch.tag === 'starter'
+                  ? '<span class="inv-status-pill low">初始夥伴</span>'
+                  : (ch.tag === 'festival'
+                    ? '<span class="inv-status-pill full">怡紅院 絕代限定</span>'
+                    : '<span class="inv-status-pill empty">待延攬</span>'));
+              return (
+                '<div class="list-item">' +
+                  '<div style="width:100%;">' +
+                    '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                      '<span style="font-size:11px;font-weight:900;color:var(--ink-muted);min-width:28px;">#' + (ch.order || '') + '</span>' +
+                      '<span class="rank-badge rank-' + escapeHtml(curRank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(curRank)) + '</span>' +
+                      '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(ch.title) + '</span></span>' +
+                      '<strong>' + escapeHtml(ch.name) + '</strong>' +
+                      renderGenderBadge(ch.gender) +
+                      '<span class="staff-cap-tag">' + (isChef ? '廚師' : '跑堂') + ' · 潛力 ' + escapeHtml(formatRankLabel(maxRank)) + '</span>' +
+                      '<span style="font-size:11px;color:var(--ink-muted);">' + escapeHtml(isChef ? (ch.star || '') : (ch.group || '')) + '</span>' +
+                      statusPill +
+                    '</div>' +
+                    '<div class="stat-grid">速 ' + ch.stats.spd + '/' + ch.statCaps.spd + ' ／ 技 ' + ch.stats.skill + '/' + ch.statCaps.skill + ' ／ ' + thirdLabel + ' ' + ch.stats[thirdKey] + '/' + ch.statCaps[thirdKey] + ' ／ 團 ' + ch.stats.teamwork + '/' + ch.statCaps.teamwork + ' ｜ ' + (isChef ? ('保釋 ' + formatCurrency(ch.bail)) : ('聘銀 ' + formatCurrency(ch.fee))) + '</div>' +
+                    '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">' + escapeHtml(ch.intro) + '</div>' +
+                  '</div>' +
+                '</div>'
+              );
+            }).join('') +
+          '</div>' +
+          '<div class="overview-quick-bar">' +
+            '<span style="font-size:12px;color:var(--ink-muted);">官牙十三行每月隨機引薦 ' + GUILD_MONTHLY_CANDIDATES + ' 位（凡夫～名家潛力）候選人；全數絕代潛力人物僅於「立秋」怡紅院中秋雅集開放招募。</span>' +
+            '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">關閉幫助</button>' +
+          '</div>';
+      }
     } else if (type === 'settings') {
       titleEl.textContent = state.restaurantName + ' — 遊戲設定';
       body.innerHTML =
@@ -3522,12 +3603,16 @@
       openModal('guild');
     } else if (action === 'guild-tab') {
       const t = btn.getAttribute('data-tab');
-      guildTab = (t === 'chefs' || t === 'compendium') ? t : 'waiters';
+      guildTab = t === 'chefs' ? 'chefs' : 'waiters';
       openModal('guild', false);
-    } else if (action === 'guild-compendium-filter') {
-      compendiumFilter = btn.getAttribute('data-filter') === 'red' ? 'red' : 'water';
-      guildTab = 'compendium';
-      openModal('guild', false);
+    } else if (action === 'help-tab') {
+      helpTab = btn.getAttribute('data-tab') === 'guide' ? 'guide' : 'chars';
+      openModal('help', false);
+    } else if (action === 'help-char-filter') {
+      const flt = btn.getAttribute('data-filter');
+      helpCharFilter = (flt === 'red' || flt === 'ss') ? flt : 'water';
+      helpTab = 'chars';
+      openModal('help', false);
     } else if (action === 'guild-hire-waiter') {
       hireGuildWaiter(btn.getAttribute('data-name'));
     } else if (action === 'guild-hire-convict') {

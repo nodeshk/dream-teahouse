@@ -417,15 +417,17 @@
 
   function renderRestTabsHtml() {
     const st = getStats();
-    const recruitTag = st.active ? ' · 中秋節' : (st.canClaimChef || st.canClaimWaiter ? ' · 可領聘' : '');
+    const recruitTabHtml = st.active
+      ? '<button type="button" class="fest-tab-btn' + (hubTab === 'recruit' ? ' active' : '') + '" data-action="fest-tab" data-tab="recruit">' +
+          '🏮 中秋雅集（絕代招募）' +
+        '</button>'
+      : '<span style="font-size:12px;color:var(--ink-muted);margin-left:auto;align-self:center;">🌙 中秋雅集於「立秋」開放（尚餘 ' + st.monthsUntil + ' 個月）</span>';
     return (
       '<div class="fest-tabs">' +
         '<button type="button" class="fest-tab-btn' + (hubTab === 'rest' ? ' active' : '') + '" data-action="fest-tab" data-tab="rest">' +
           '🍵 雅閣歇息（體力調養）' +
         '</button>' +
-        '<button type="button" class="fest-tab-btn' + (hubTab === 'recruit' ? ' active' : '') + '" data-action="fest-tab" data-tab="recruit">' +
-          '🏮 絕代招募與中秋雅集' + recruitTag +
-        '</button>' +
+        recruitTabHtml +
       '</div>'
     );
   }
@@ -723,19 +725,24 @@
     notice = null;
     quiz = null;
     isOpen = true;
+    const st = getStats();
     document.getElementById('modal-backdrop').classList.add('active');
-    if (mode === 'riddle' || mode === 'poetry') {
+    if (st.active && (mode === 'riddle' || mode === 'poetry')) {
       hubTab = 'recruit';
       startQuiz(mode);
+    } else if (st.active && mode === 'hub') {
+      hubTab = 'recruit';
+      renderHub();
     } else {
-      hubTab = (mode === 'rest') ? 'rest' : 'recruit';
+      hubTab = 'rest';
       renderHub();
     }
   }
 
   function handleAction(action, btn) {
     if (action === 'fest-tab') {
-      hubTab = btn.getAttribute('data-tab') === 'recruit' ? 'recruit' : 'rest';
+      const wantRecruit = btn.getAttribute('data-tab') === 'recruit';
+      hubTab = (wantRecruit && getStats().active) ? 'recruit' : 'rest';
       quiz = null;
       notice = null;
       renderHub();
@@ -757,7 +764,7 @@
     } else if (action === 'fest-hub') {
       quiz = null;
       notice = null;
-      hubTab = 'recruit';
+      hubTab = getStats().active ? 'recruit' : 'rest';
       renderHub();
     } else if (action === 'fest-hire') {
       hireLegend(btn.getAttribute('data-role'), btn.getAttribute('data-name'));
