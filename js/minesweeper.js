@@ -254,7 +254,7 @@
         '<div class="ms-result-box win">' +
           '<strong>試煉成功！耗時 ' + formatMMSS(elapsed) + '，已解鎖 ' + escapeHtml(formatRestRankLabel(dishRank)) + '菜譜「' + escapeHtml(dishName) + '」</strong>' +
           '<div>菜品已加入招牌菜譜並開始供應。</div>' +
-          '<button type="button" class="btn btn-jade btn-sm" data-action="ms-back">返回後廚查看</button>' +
+          '<button type="button" class="btn btn-jade btn-sm" data-action="ms-back">返回菜譜查看</button>' +
         '</div>';
     } else if (game.status === 'lost') {
       const loseTitle = game.lostReason === 'timeout'
@@ -265,7 +265,7 @@
           '<strong>' + loseTitle + '</strong>' +
           '<div class="overview-quick-links">' +
             '<button type="button" class="btn btn-sm" data-action="ms-retry">再試一次</button>' +
-            '<button type="button" class="btn btn-wood btn-sm" data-action="ms-back">返回後廚</button>' +
+            '<button type="button" class="btn btn-wood btn-sm" data-action="ms-back">返回菜譜</button>' +
           '</div>' +
         '</div>';
     }
@@ -323,8 +323,8 @@
       '<div style="font-size:11px;color:var(--ink-muted);text-align:center;">限時 10 分鐘（首擊開始計時且必安全） ｜ 右鍵或切換模式插旗 ｜ 點擊已揭露且旗數相符的數字格可快速展開周圍</div>' +
       '<div class="ms-board" role="grid" aria-label="20x20 踩地雷棋盤">' + cellsHtml + '</div>' +
       '<div class="ms-controls">' +
-        '<button type="button" class="btn btn-wood btn-sm" data-action="ms-retry">重新開局</button>' +
-        '<button type="button" class="btn btn-wood btn-sm" data-action="ms-back">放棄返回後廚</button>' +
+        '<button type="button" class="btn btn-wood btn-sm" data-action="ms-retry"' + (game.status === 'won' ? ' disabled' : '') + '>重新開局</button>' +
+        '<button type="button" class="btn btn-wood btn-sm" data-action="ms-back">' + (game.status === 'won' ? '返回菜譜' : '放棄返回菜譜') + '</button>' +
       '</div>';
   }
 

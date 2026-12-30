@@ -730,9 +730,14 @@
     return Boolean(state.battle);
   }
 
+  function cleanup() {
+    state.battle = null;
+  }
+
   window.TeahouseBattle = {
     start: start,
     handleAction: handleAction,
-    isActive: isActive
+    isActive: isActive,
+    cleanup: cleanup
   };
 })();

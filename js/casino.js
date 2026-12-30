@@ -258,13 +258,49 @@
     return false;
   }
 
-  function getTenpaiWaits(hand, meldsCount) {
+  function countMeldTiles(melds) {
+    const cnt = new Array(34).fill(0);
+    if (!Array.isArray(melds)) return cnt;
+    melds.forEach(function (m) {
+      if (!Array.isArray(m)) return;
+      m.forEach(function (t) {
+        if (t >= 0 && t < 34) cnt[t]++;
+      });
+    });
+    return cnt;
+  }
+
+  function getTenpaiWaits(hand, meldsCount, extraCounts) {
     const waits = [];
     if (hand.length !== (4 - meldsCount) * 3 + 1) return waits;
+    const ownCnt = countTiles(hand);
     for (let t = 0; t < 34; t++) {
+      const held = ownCnt[t] + (extraCounts ? (extraCounts[t] || 0) : 0);
+      if (held >= 4) continue;
       if (isMahjongWin(hand.concat([t]), meldsCount)) waits.push(t);
     }
     return waits;
+  }
+
+  function getDiscardTenpaiOptions(hand, meldsCount, extraCounts) {
+    const options = [];
+    if (hand.length !== (4 - meldsCount) * 3 + 2) return options;
+    const seen = new Array(34).fill(false);
+    for (let i = 0; i < hand.length; i++) {
+      const t = hand[i];
+      if (seen[t]) continue;
+      seen[t] = true;
+      const nextHand = hand.slice(0, i).concat(hand.slice(i + 1));
+      const waits = getTenpaiWaits(nextHand, meldsCount, extraCounts);
+      if (waits.length > 0) {
+        options.push({ discard: t, waits: waits });
+      }
+    }
+    options.sort(function (a, b) {
+      if (b.waits.length !== a.waits.length) return b.waits.length - a.waits.length;
+      return a.discard - b.discard;
+    });
+    return options;
   }
 
   function mjPickBankerDiscard(hand) {
@@ -689,10 +725,31 @@
       );
     }
 
+    const meldCnt = countMeldTiles(mj.playerMelds);
+    const waitHandLen = (4 - mj.playerMelds.length) * 3 + 1;
+    const playHandLen = waitHandLen + 1;
     const canTsumo = mj.phase === 'play' && mj.turn === 'player' && !mj.pendingClaim && isMahjongWin(mj.playerHand, mj.playerMelds.length);
-    const waits = mj.phase === 'play' && mj.turn === 'player' && mj.playerHand.length === (4 - mj.playerMelds.length) * 3 + 1
-      ? getTenpaiWaits(mj.playerHand, mj.playerMelds.length)
+    const waits = mj.phase === 'play' && mj.playerHand.length === waitHandLen
+      ? getTenpaiWaits(mj.playerHand, mj.playerMelds.length, meldCnt)
       : [];
+    const discardTenpai = mj.phase === 'play' && mj.turn === 'player' && !mj.pendingClaim && !canTsumo && mj.playerHand.length === playHandLen
+      ? getDiscardTenpaiOptions(mj.playerHand, mj.playerMelds.length, meldCnt)
+      : [];
+    const tenpaiByDiscard = {};
+    discardTenpai.forEach(function (opt) {
+      tenpaiByDiscard[opt.discard] = opt.waits;
+    });
+    let tenpaiHtml = '';
+    if (canTsumo) {
+      tenpaiHtml = '<span style="color:var(--gold-bright);">可自摸胡牌！</span>';
+    } else if (waits.length) {
+      tenpaiHtml = '<span style="color:var(--gold-bright);">聽牌：' + waits.map(function (t) { return MJ_LABELS[t]; }).join('、') + '</span>';
+    } else if (discardTenpai.length) {
+      const shown = discardTenpai.slice(0, 2).map(function (opt) {
+        return '打「' + MJ_LABELS[opt.discard] + '」聽 ' + opt.waits.map(function (t) { return MJ_LABELS[t]; }).join('、');
+      }).join('｜');
+      tenpaiHtml = '<span style="color:var(--gold-bright);">聽牌提示：' + shown + (discardTenpai.length > 2 ? '…' : '') + '</span>';
+    }
     const recentDiscards = mj.discards.slice(-14).map(function (d) {
       return '<span class="mj-river-tile ' + tileSuitClass(d.tile) + '"><small>' + d.who + '</small>' + MJ_LABELS[d.tile] + '</span>';
     }).join('');
@@ -700,9 +757,9 @@
     return (
       (mj.result ? '<div class="casino-result ' + mj.result.kind + '">' + escapeHtml(mj.result.text) + '</div>' : '') +
       '<div class="casino-table">' +
-        '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:#f6ebd4;">' +
+        '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:12px;font-weight:800;color:#f6ebd4;">' +
           '<span>下注：' + mj.betSilver + ' 銀 ｜ 剩餘牌牆：' + mj.wall.length + ' 張</span>' +
-          (waits.length ? '<span style="color:var(--gold-bright);">聽牌：' + waits.map(function (t) { return MJ_LABELS[t]; }).join('、') + '</span>' : '') +
+          tenpaiHtml +
         '</div>' +
         '<div class="mj-river">' + (recentDiscards || '<span style="font-size:11px;opacity:0.7;">尚未打出牌</span>') + '</div>' +
         (mj.playerMelds.length
@@ -714,7 +771,9 @@
           mj.playerHand.map(function (t, idx) {
             const isNew = mj.drawnTile === t && idx === mj.playerHand.lastIndexOf(t);
             const canClick = mj.phase === 'play' && mj.turn === 'player' && !mj.pendingClaim;
-            return '<button type="button" class="mj-tile ' + tileSuitClass(t) + (isNew ? ' drawn' : '') + '" data-action="casino-mj-discard" data-idx="' + idx + '"' + (canClick ? '' : ' disabled') + '>' + MJ_LABELS[t] + '</button>';
+            const dWaits = tenpaiByDiscard[t];
+            const tipAttr = dWaits ? ' title="打出可聽：' + dWaits.map(function (w) { return MJ_LABELS[w]; }).join('、') + '"' : '';
+            return '<button type="button" class="mj-tile ' + tileSuitClass(t) + (isNew ? ' drawn' : '') + '" data-action="casino-mj-discard" data-idx="' + idx + '"' + tipAttr + (canClick ? '' : ' disabled') + '>' + MJ_LABELS[t] + '</button>';
           }).join('') +
         '</div>' +
         '<div class="casino-action-row">' +

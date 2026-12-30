@@ -173,6 +173,19 @@
     if (window.TeahouseFestival && typeof window.TeahouseFestival.cleanup === 'function') {
       window.TeahouseFestival.cleanup();
     }
+    const hadBattle = Boolean(state.battle || (window.TeahouseBattle && typeof window.TeahouseBattle.isActive === 'function' && window.TeahouseBattle.isActive()));
+    if (window.TeahouseBattle && typeof window.TeahouseBattle.cleanup === 'function') {
+      window.TeahouseBattle.cleanup();
+    } else if (state.battle) {
+      state.battle = null;
+    }
+    if (hadBattle) {
+      saveGame();
+      const mapEl = document.getElementById('city-map-view');
+      if (mapEl && mapEl.classList.contains('active')) {
+        renderCityMap();
+      }
+    }
   }
 
   // ── Top Bar & Split Bottom Dock Rendering ──
@@ -3422,6 +3435,8 @@
   // ── FF10-Style CTB RPG Battle Bridge ──
   function launchBattle(supplierId) {
     if (!window.TeahouseBattle) return;
+    cleanupMinigames();
+    activeModalType = 'battle';
     setModalPauseSim(true);
     window.TeahouseBattle.start(supplierId, {
       onComplete: function () {

@@ -602,6 +602,7 @@
     if (!titleEl || !body) return;
 
     const adStats = getAdStats();
+    const canRetry = adStats.remainingThisRank > 0;
     const isPlaying = game.status === 'playing';
     titleEl.textContent = '茶樓風雲報 — 吃豆小精靈頭版廣告';
 
@@ -654,8 +655,8 @@
             '<div style="font-size:11px;color:var(--ink-muted);text-align:center;">方向鍵 / WASD 移動，大金豆可反吃小鬼</div>' +
           '</div>' +
           '<div class="overview-quick-links" style="justify-content:center;">' +
-            '<button type="button" class="btn btn-wood btn-sm" data-action="pacman-retry">重新開局</button>' +
-            '<button type="button" class="btn btn-wood btn-sm" data-action="pacman-back">放棄返回報紙</button>' +
+            '<button type="button" class="btn btn-wood btn-sm" data-action="pacman-retry"' + (canRetry ? '' : ' disabled title="本階頭版廣告次數已達上限，請晉升茶樓等級"') + '>' + (canRetry ? '重新開局' : '本階已達上限') + '</button>' +
+            '<button type="button" class="btn btn-wood btn-sm" data-action="pacman-back">' + (game.status === 'won' ? '返回報紙' : '放棄返回報紙') + '</button>' +
           '</div>' +
         '</div>' +
       '</div>';
