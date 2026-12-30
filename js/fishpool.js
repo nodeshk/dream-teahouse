@@ -10,6 +10,7 @@
   const state = TS.state;
   const getClassLimits = TS.getClassLimits;
   const formatRankLabel = TS.formatRankLabel || function (r) { return String(r || ''); };
+  const formatRestRankLabel = TS.formatRestRankLabel || formatRankLabel;
   const formatNum = TS.formatNum;
   const addLog = TS.addLog;
 
@@ -212,7 +213,7 @@
         fp.clearedByRank[rk][game.spotIdx] = true;
         fp.hourlyRate += 1;
         if (!fp.lastGrowthAt) fp.lastGrowthAt = Date.now();
-        addLog('釣魚大師成功！「' + SPOTS[game.spotIdx].name + '」（' + formatRankLabel(rk) + '級）得分 ' + game.score + '，海鮮產能永久升至每小時 +' + fp.hourlyRate + ' 份！');
+        addLog('釣魚大師成功！「' + SPOTS[game.spotIdx].name + '」（' + formatRestRankLabel(rk) + '）得分 ' + game.score + '，海鮮產能永久升至每小時 +' + fp.hourlyRate + ' 份！');
         notifyUpdate();
       }
     }
@@ -521,7 +522,7 @@
     const pct = Math.min(100, (game.score / FISH_TARGET_SCORE) * 100);
     const isPlaying = game.status === 'playing';
 
-    titleEl.textContent = '釣魚大師 — ' + spot.name + '（' + formatRankLabel(state.restClass) + '級釣點）';
+    titleEl.textContent = '釣魚大師 — ' + spot.name + '（' + formatRestRankLabel(state.restClass) + '釣點）';
 
     let resultHtml = '';
     if (game.status === 'won') {
@@ -674,7 +675,7 @@
       noticeHtml +
       '<div class="farm-summary-bar">' +
         '<div class="upgrade-stat"><span>海鮮產能</span><strong style="color:var(--jade);">+' + stats.hourlyRate + ' 份 / 小時</strong></div>' +
-        '<div class="upgrade-stat"><span>本級釣點（' + escapeHtml(formatRankLabel(state.restClass)) + '級）</span><strong>' + stats.clearedThisRank + ' / ' + FISH_POOL_SPOTS + ' 處已通關</strong></div>' +
+        '<div class="upgrade-stat"><span>本級釣點（' + escapeHtml(formatRestRankLabel(state.restClass)) + '）</span><strong>' + stats.clearedThisRank + ' / ' + FISH_POOL_SPOTS + ' 處已通關</strong></div>' +
         '<div class="upgrade-stat"><span>海鮮庫存 / 庫容</span><strong>' + formatNum(fishQty) + ' / ' + formatNum(maxStock) + ' 份</strong></div>' +
       '</div>' +
       (stats.pendingReady > 0

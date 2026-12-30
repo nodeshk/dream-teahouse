@@ -11,6 +11,7 @@
   const recordWantedBattleWin = TS.recordWantedBattleWin;
   const STAMINA_MIN = TS.STAMINA_MIN || 100;
   const STAMINA_MAX = TS.STAMINA_MAX || 200;
+  const YIHONG_SLOW_DRAIN_MULT = TS.YIHONG_SLOW_DRAIN_MULT || 0.6;
   const normalizeStaffStamina = TS.normalizeStaffStamina;
   const getStaffStaminaFactor = TS.getStaffStaminaFactor;
   const getBattleParty = TS.getBattleParty;
@@ -55,7 +56,10 @@
     if (typeof normalizeStaffStamina === 'function') normalizeStaffStamina(unit.ref);
     const prevFactor = unit.staminaFactor || 1;
     const prevSt = Number(unit.ref.stamina);
-    const nextSt = Math.max(0, Math.round((prevSt - amount) * 10) / 10);
+    const effectiveAmount = (Number(unit.ref.staminaBuffSec) || 0) > 0
+      ? Math.max(1, Math.round(amount * YIHONG_SLOW_DRAIN_MULT))
+      : amount;
+    const nextSt = Math.max(0, Math.round((prevSt - effectiveAmount) * 10) / 10);
     unit.ref.stamina = nextSt;
     unit.staminaSpent = (unit.staminaSpent || 0) + Math.max(0, prevSt - nextSt);
     const nextFactor = syncUnitStaminaStats(unit);

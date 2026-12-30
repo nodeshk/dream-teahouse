@@ -7,6 +7,10 @@
   function formatRankLabel(rank) {
     return RANK_LABELS[rank] || String(rank || '凡夫');
   }
+  const RESTAURANT_RANK_LABELS = { F: '茶攤', E: '茶鋪', D: '茶館', C: '茶居', B: '茶樓', A: '名樓', S: '金閣', SS: '御樓' };
+  function formatRestRankLabel(rank) {
+    return RESTAURANT_RANK_LABELS[rank] || String(rank || '茶攤');
+  }
   const RANK_SALARY = { F: 180, E: 220, D: 270, C: 340, B: 430, A: 550, S: 700, SS: 900 };
   const CLASS_SCORE_CAP = { F: 100, E: 180, D: 280, C: 400, B: 550, A: 720, S: 920, SS: 9999 };
   const CLASS_UPGRADE_COST = { F: 500, E: 750, D: 950, C: 5000, B: 18000, A: 50000, S: 2000000 };
@@ -130,6 +134,52 @@
   const STAMINA_MAX = 200;
   const REST_AUTO_OFF_RATIO = 0.25;
   const REST_AUTO_ON_RATIO = 0.85;
+  const YIHONG_SLOW_DRAIN_MULT = 0.6;
+  const YIHONG_SLOW_DRAIN_SEC = 90;
+  const YIHONG_REST_ACTIVITIES = [
+    {
+      id: 'breeze',
+      icon: '🍃',
+      name: '海棠聽風',
+      subtitle: '清風茗茶 · 免費快捷',
+      vibe: '免費／小憩',
+      effectText: '體力 +20%（每人每週免費 1 次）',
+      restorePct: 0.20,
+      slowDrainSec: 0,
+      weeklyFreeLimit: true,
+      costsByRank: { F: 0, E: 0, D: 0, C: 0, B: 0, A: 0, S: 0, SS: 0 }
+    },
+    {
+      id: 'nap',
+      icon: '🕯',
+      name: '薰香午寐',
+      subtitle: '焚香小憩 · 適中費用',
+      vibe: '溫潤調養',
+      effectText: '體力 +55%',
+      restorePct: 0.55,
+      slowDrainSec: 0,
+      weeklyFreeLimit: false,
+      costsByRank: { F: 60, E: 90, D: 140, C: 220, B: 340, A: 520, S: 800, SS: 1200 }
+    },
+    {
+      id: 'music',
+      icon: '🎵',
+      name: '雅集清歡',
+      subtitle: '絲竹茶點 · 高階雅席',
+      vibe: '盛情款待',
+      effectText: '體力 +100% 且下班次緩耗 -40%（' + YIHONG_SLOW_DRAIN_SEC + ' 秒）',
+      restorePct: 1.0,
+      slowDrainSec: YIHONG_SLOW_DRAIN_SEC,
+      weeklyFreeLimit: false,
+      costsByRank: { F: 150, E: 220, D: 340, C: 520, B: 800, A: 1200, S: 1800, SS: 2800 }
+    }
+  ];
+  const FAVOR_PARTNER_KEYS = ['fish', 'pig', 'cow', 'plant', 'spice', 'yihong'];
+  const FAVOR_MAX = 100;
+  const FAVOR_MAX_DISCOUNT = 0.50;
+  const TAKEAWAY_MIN_QTY = 5;
+  const TAKEAWAY_MAX_QTY = 10;
+  const TAKEAWAY_REVENUE_BONUS = 0.20;
   const WEEK_DURATION_SEC = 18;
   const FARM_TOTAL_PLOTS = 36;
   const FARM_GROW_INTERVAL_MS = 3600000;
@@ -165,7 +215,7 @@
       upgradeName: '鎏金大紅宮燈',
       ambienceBonus: 12,
       scoreBonus: 15,
-      desc: '市集惡霸進度達 100% 且茶樓達凡夫級，永久升級「大紅宮燈 ➔ 鎏金大紅宮燈」（環境 +12、評分 +15）'
+      desc: '市集惡霸進度達 100% 且茶樓達「茶攤」，永久升級「大紅宮燈 ➔ 鎏金大紅宮燈」（環境 +12、評分 +15）'
     },
     {
       id: 'bounty_plant',
@@ -177,7 +227,7 @@
       upgradeName: '描金山水屏風',
       ambienceBonus: 18,
       scoreBonus: 22,
-      desc: '山野毒菇怪進度達 100% 且茶樓達平實級，永久升級「山水屏風 ➔ 描金山水屏風」（環境 +18、評分 +22）'
+      desc: '山野毒菇怪進度達 100% 且茶樓達「茶館」，永久升級「山水屏風 ➔ 描金山水屏風」（環境 +18、評分 +22）'
     },
     {
       id: 'bounty_cow',
@@ -189,7 +239,7 @@
       upgradeName: '御賜金龍匾額',
       ambienceBonus: 22,
       scoreBonus: 28,
-      desc: '草原牛王進度達 100% 且茶樓達能手級，永久獲頒「御賜金龍匾額」（環境 +22、評分 +28）'
+      desc: '草原牛王進度達 100% 且茶樓達「茶居」，永久獲頒「御賜金龍匾額」（環境 +22、評分 +28）'
     },
     {
       id: 'bounty_fish',
@@ -201,7 +251,7 @@
       upgradeName: '紫檀鳳首古箏',
       ambienceBonus: 26,
       scoreBonus: 32,
-      desc: '漁霸黑龍進度達 100% 且茶樓達出眾級，永久升級「古箏雅座 ➔ 紫檀鳳首古箏」（環境 +26、評分 +32）'
+      desc: '漁霸黑龍進度達 100% 且茶樓達「茶樓」，永久升級「古箏雅座 ➔ 紫檀鳳首古箏」（環境 +26、評分 +32）'
     },
     {
       id: 'bounty_spice',
@@ -213,7 +263,7 @@
       upgradeName: '御窯描金青花瓷',
       ambienceBonus: 38,
       scoreBonus: 50,
-      desc: '大漠盜賊頭目進度達 100% 且茶樓達名家級，永久升級「青花名瓷茶具 ➔ 御窯描金青花瓷」（環境 +38、評分 +50）'
+      desc: '大漠盜賊頭目進度達 100% 且茶樓達「金閣」，永久升級「青花名瓷茶具 ➔ 御窯描金青花瓷」（環境 +38、評分 +50）'
     }
   ];
   const STOCK_BASE_PRICES = { fish: 120, pig: 95, cow: 180, plant: 70, spice: 150 };
@@ -482,6 +532,7 @@
       restRoom: {
         autoRotate: false
       },
+      favor: createInitialFavorState(),
       chefs: [
         { id: 'c1', name: '白勝', profileKey: '白勝', role: 'chef', kitchenRole: 'wok', level: 1, stats: { spd: 18, skill: 20, knowledge: 14, teamwork: 18 }, maxStamina: 109, stamina: 109, onDuty: true, salary: 260, exp: 0 },
         { id: 'c2', name: '王定六', profileKey: '王定六', role: 'chef', kitchenRole: 'prep', level: 1, stats: { spd: 22, skill: 18, knowledge: 14, teamwork: 16 }, maxStamina: 109, stamina: 109, onDuty: true, salary: 260, exp: 0 }
@@ -535,7 +586,79 @@
     member.maxStamina = maxSt;
     member.stamina = isFinite(rawCur) ? Math.max(0, Math.min(maxSt, rawCur)) : maxSt;
     member.onDuty = member.onDuty !== false;
+    member.staminaBuffSec = isFinite(Number(member.staminaBuffSec)) ? Math.max(0, Number(member.staminaBuffSec)) : 0;
+    member.lastFreeTeaKey = typeof member.lastFreeTeaKey === 'string' ? member.lastFreeTeaKey : '';
     return member;
+  }
+
+  function createInitialFavorState() {
+    const map = {};
+    FAVOR_PARTNER_KEYS.forEach(function (k) { map[k] = 0; });
+    return map;
+  }
+
+  function ensureFavorState() {
+    if (!state.favor || typeof state.favor !== 'object') {
+      state.favor = createInitialFavorState();
+    }
+    FAVOR_PARTNER_KEYS.forEach(function (k) {
+      const v = Number(state.favor[k]);
+      state.favor[k] = isFinite(v) ? Math.max(0, Math.min(FAVOR_MAX, Math.round(v))) : 0;
+    });
+    return state.favor;
+  }
+
+  function getPartnerFavor(partnerId) {
+    const fav = ensureFavorState();
+    if (!(partnerId in fav)) return 0;
+    return Math.max(0, Math.min(FAVOR_MAX, Math.round(Number(fav[partnerId]) || 0)));
+  }
+
+  function getPartnerDiscountRate(partnerId) {
+    const f = getPartnerFavor(partnerId);
+    return Math.min(FAVOR_MAX_DISCOUNT, (f / FAVOR_MAX) * FAVOR_MAX_DISCOUNT);
+  }
+
+  function getPartnerDiscountPct(partnerId) {
+    return Math.round(getPartnerDiscountRate(partnerId) * 100);
+  }
+
+  function applyPartnerDiscount(baseCost, partnerId) {
+    const base = Number(baseCost) || 0;
+    if (base <= 0) return 0;
+    const rate = getPartnerDiscountRate(partnerId);
+    return Math.max(1, Math.round(base * (1 - rate)));
+  }
+
+  function addPartnerFavor(partnerId, delta) {
+    const fav = ensureFavorState();
+    if (FAVOR_PARTNER_KEYS.indexOf(partnerId) === -1) {
+      return { before: 0, after: 0, gained: 0, discountPct: 0 };
+    }
+    const before = getPartnerFavor(partnerId);
+    const add = Math.max(0, Math.round(Number(delta) || 0));
+    const after = Math.max(0, Math.min(FAVOR_MAX, before + add));
+    fav[partnerId] = after;
+    return {
+      before: before,
+      after: after,
+      gained: after - before,
+      discountPct: getPartnerDiscountPct(partnerId)
+    };
+  }
+
+  function getSupplierUnitCost(supplierId) {
+    const s = state.suppliers && state.suppliers[supplierId];
+    const base = s ? (Number(s.unitCost) || 0) : 0;
+    return applyPartnerDiscount(base, supplierId);
+  }
+
+  function getYihongRestCost(activityId, member) {
+    const act = YIHONG_REST_ACTIVITIES.find(function (a) { return a.id === activityId; });
+    if (!act) return 0;
+    const rank = calcRank(member && member.stats ? member.stats : {});
+    const base = Number(act.costsByRank[rank]) || 0;
+    return applyPartnerDiscount(base, 'yihong');
   }
 
   function getStaffStaminaFactor(member) {
@@ -703,7 +826,11 @@
       if (c.onDuty === false) {
         c.stamina = Math.min(c.maxStamina, c.stamina + 5.5 * dt);
       } else {
-        c.stamina = Math.max(0, c.stamina - chefDrain);
+        const buffMult = c.staminaBuffSec > 0 ? YIHONG_SLOW_DRAIN_MULT : 1;
+        c.stamina = Math.max(0, c.stamina - chefDrain * buffMult);
+        if (c.staminaBuffSec > 0) {
+          c.staminaBuffSec = Math.max(0, c.staminaBuffSec - dt);
+        }
       }
     });
     (Array.isArray(state.waiters) ? state.waiters : []).forEach(function (w) {
@@ -712,7 +839,11 @@
         w.stamina = Math.min(w.maxStamina, w.stamina + 5.5 * dt);
       } else {
         const wDrain = (0.50 + (busySet[w.id] ? 0.40 : 0)) * dt;
-        w.stamina = Math.max(0, w.stamina - wDrain);
+        const buffMult = w.staminaBuffSec > 0 ? YIHONG_SLOW_DRAIN_MULT : 1;
+        w.stamina = Math.max(0, w.stamina - wDrain * buffMult);
+        if (w.staminaBuffSec > 0) {
+          w.staminaBuffSec = Math.max(0, w.staminaBuffSec - dt);
+        }
       }
     });
   }
@@ -1813,6 +1944,15 @@
           state.restRoom = {
             autoRotate: Boolean(parsed.restRoom && parsed.restRoom.autoRotate)
           };
+        } else if (key === 'favor') {
+          const cleanFavor = createInitialFavorState();
+          if (parsed.favor && typeof parsed.favor === 'object') {
+            FAVOR_PARTNER_KEYS.forEach(function (fk) {
+              const v = Number(parsed.favor[fk]);
+              if (isFinite(v)) cleanFavor[fk] = Math.max(0, Math.min(FAVOR_MAX, Math.round(v)));
+            });
+          }
+          state.favor = cleanFavor;
         } else if (key === 'activeEvent') {
           state.activeEvent = (parsed.activeEvent && typeof parsed.activeEvent === 'object' && Array.isArray(parsed.activeEvent.options))
             ? parsed.activeEvent
@@ -1862,6 +2002,22 @@
     getWaiterServiceStats: getWaiterServiceStats,
     STAMINA_MIN: STAMINA_MIN,
     STAMINA_MAX: STAMINA_MAX,
+    YIHONG_SLOW_DRAIN_MULT: YIHONG_SLOW_DRAIN_MULT,
+    YIHONG_SLOW_DRAIN_SEC: YIHONG_SLOW_DRAIN_SEC,
+    YIHONG_REST_ACTIVITIES: YIHONG_REST_ACTIVITIES,
+    getYihongRestCost: getYihongRestCost,
+    FAVOR_PARTNER_KEYS: FAVOR_PARTNER_KEYS,
+    FAVOR_MAX: FAVOR_MAX,
+    FAVOR_MAX_DISCOUNT: FAVOR_MAX_DISCOUNT,
+    TAKEAWAY_MIN_QTY: TAKEAWAY_MIN_QTY,
+    TAKEAWAY_MAX_QTY: TAKEAWAY_MAX_QTY,
+    TAKEAWAY_REVENUE_BONUS: TAKEAWAY_REVENUE_BONUS,
+    getPartnerFavor: getPartnerFavor,
+    getPartnerDiscountRate: getPartnerDiscountRate,
+    getPartnerDiscountPct: getPartnerDiscountPct,
+    applyPartnerDiscount: applyPartnerDiscount,
+    addPartnerFavor: addPartnerFavor,
+    getSupplierUnitCost: getSupplierUnitCost,
     calcInitialMaxStamina: calcInitialMaxStamina,
     normalizeStaffStamina: normalizeStaffStamina,
     getStaffStaminaFactor: getStaffStaminaFactor,
@@ -1930,6 +2086,8 @@
     calcRank: calcRank,
     RANK_LABELS: RANK_LABELS,
     formatRankLabel: formatRankLabel,
+    RESTAURANT_RANK_LABELS: RESTAURANT_RANK_LABELS,
+    formatRestRankLabel: formatRestRankLabel,
     calcStaffSalary: calcStaffSalary,
     getClassLimits: getClassLimits,
     isDecorUnlocked: isDecorUnlocked,

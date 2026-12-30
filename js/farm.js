@@ -10,6 +10,7 @@
   const state = TS.state;
   const getClassLimits = TS.getClassLimits;
   const formatRankLabel = TS.formatRankLabel || function (r) { return String(r || ''); };
+  const formatRestRankLabel = TS.formatRestRankLabel || formatRankLabel;
   const formatNum = TS.formatNum;
   const addLog = TS.addLog;
 
@@ -488,10 +489,10 @@
             '</button>';
         } else {
           tilesHtml +=
-            '<button type="button" class="farm-tile locked" disabled title="需茶樓達 ' + formatRankLabel(reqRank) + '級方可開墾">' +
+            '<button type="button" class="farm-tile locked" disabled title="需茶樓達「' + formatRestRankLabel(reqRank) + '」方可開墾">' +
               '<span class="farm-tile-num">#' + (idx + 1) + '</span>' +
               '<span class="farm-tile-icon" aria-hidden="true">🔒</span>' +
-              '<span class="farm-tile-status">需 ' + escapeHtml(formatRankLabel(reqRank)) + '級</span>' +
+              '<span class="farm-tile-status">需 ' + escapeHtml(formatRestRankLabel(reqRank)) + '</span>' +
               '<span class="farm-tile-timer">未開放</span>' +
             '</button>';
         }
@@ -499,7 +500,7 @@
 
       rowsHtml +=
         '<div class="farm-row">' +
-          '<div class="farm-row-rank"><span class="rank-badge rank-' + escapeHtml(reqRank) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(reqRank)) + '</span></div>' +
+          '<div class="farm-row-rank"><span class="rank-badge rank-' + escapeHtml(reqRank) + ' rank-badge-sm">' + escapeHtml(formatRestRankLabel(reqRank)) + '</span></div>' +
           '<div class="farm-grid">' + tilesHtml + '</div>' +
         '</div>';
     }

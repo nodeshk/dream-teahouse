@@ -7,11 +7,24 @@
   const getClassLimits = TS.getClassLimits;
   const calcRank = TS.calcRank;
   const formatRankLabel = TS.formatRankLabel || function (r) { return String(r || ''); };
+  const formatRestRankLabel = TS.formatRestRankLabel || formatRankLabel;
   const calcStaffSalary = TS.calcStaffSalary;
   const formatCurrency = TS.formatCurrency;
   const addLog = TS.addLog;
   const FESTIVAL_SS_CHEFS = TS.FESTIVAL_SS_CHEFS || [];
   const FESTIVAL_SS_WAITERS = TS.FESTIVAL_SS_WAITERS || [];
+  const STAMINA_MIN = TS.STAMINA_MIN || 100;
+  const STAMINA_MAX = TS.STAMINA_MAX || 200;
+  const YIHONG_SLOW_DRAIN_SEC = TS.YIHONG_SLOW_DRAIN_SEC || 90;
+  const YIHONG_REST_ACTIVITIES = TS.YIHONG_REST_ACTIVITIES || [];
+  const getYihongRestCost = TS.getYihongRestCost || function () { return 0; };
+  const normalizeStaffStamina = TS.normalizeStaffStamina || function (m) { return m; };
+  const getStaffProfile = TS.getStaffProfile || function (m) { return { nickname: '', gender: 'M' }; };
+  const getStaffStaminaFactor = TS.getStaffStaminaFactor || function () { return 1; };
+  const FAVOR_MAX = TS.FAVOR_MAX || 100;
+  const getPartnerFavor = TS.getPartnerFavor || function () { return 0; };
+  const getPartnerDiscountPct = TS.getPartnerDiscountPct || function () { return 0; };
+  const applyPartnerDiscount = TS.applyPartnerDiscount || function (c) { return Number(c) || 0; };
 
   const QUIZ_LEN = 5;
   const SS_HIRE_FEE = 2000; // 2 銀（預設保底）
@@ -48,6 +61,11 @@
   let callbacks = {};
   let notice = null;
   let quiz = null;
+  let hubTab = 'rest';
+
+  function getCurrentWeekKey() {
+    return String(state.month) + '-' + String(state.week);
+  }
 
   function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, function (ch) {
@@ -244,16 +262,18 @@
     const maxCount = isChef ? limits.maxChefs : limits.maxWaiters;
     if (curCount >= maxCount) {
       notice = {
-        text: formatRankLabel(state.restClass) + '級茶樓' + (isChef ? '廚師' : '跑堂') + '編制已滿（' + curCount + '/' + maxCount + '），請先晉升茶樓等級！聘書會永久保留。',
+        text: '「' + formatRestRankLabel(state.restClass) + '」' + (isChef ? '廚師' : '跑堂') + '編制已滿（' + curCount + '/' + maxCount + '），請先晉升茶樓等級！聘書會永久保留。',
         kind: 'warn'
       };
       renderHub();
       return;
     }
 
-    const fee = Number(isChef ? def.bail : def.fee) || SS_HIRE_FEE;
+    const baseFee = Number(isChef ? def.bail : def.fee) || SS_HIRE_FEE;
+    const fee = applyPartnerDiscount(baseFee, 'yihong');
+    const discPct = getPartnerDiscountPct('yihong');
     if (state.money < fee) {
-      notice = { text: '財富不足！聘請「' + def.name + '」需要 ' + formatCurrency(fee) + '。', kind: 'warn' };
+      notice = { text: '財富不足！聘請「' + def.name + '」需要 ' + formatCurrency(fee) + (discPct > 0 ? '（已享好感 ' + discPct + '% 折扣）' : '') + '。', kind: 'warn' };
       renderHub();
       return;
     }
@@ -298,12 +318,17 @@
     const isChef = role === 'chef';
     const thirdKey = isChef ? 'knowledge' : 'management';
     const thirdLabel = isChef ? '知' : '管';
+    const discPct = getPartnerDiscountPct('yihong');
     return list.map(function (ch) {
       const hired = isStaffHired(role, ch.name);
       const curRank = calcRank(ch.stats);
-      const fee = Number(isChef ? ch.bail : ch.fee) || SS_HIRE_FEE;
+      const baseFee = Number(isChef ? ch.bail : ch.fee) || SS_HIRE_FEE;
+      const fee = applyPartnerDiscount(baseFee, 'yihong');
       const canHire = !hired && tickets > 0 && !rosterFull && state.money >= fee;
       const metaTag = isChef ? ch.star : ch.group;
+      const feeDisplay = fee < baseFee
+        ? '<span class="price-orig">' + escapeHtml(formatCurrency(baseFee)) + '</span>' + escapeHtml(formatCurrency(fee)) + '（-' + discPct + '%）'
+        : escapeHtml(formatCurrency(fee));
       const actionHtml = hired
         ? '<span class="inv-status-pill ok">✔ 已任職</span>'
         : '<button type="button" class="btn btn-jade btn-sm" data-action="fest-hire" data-role="' + role + '" data-name="' + escapeHtml(ch.name) + '"' + (canHire ? '' : ' disabled') + '>' +
@@ -320,10 +345,179 @@
               '<span class="staff-cap-tag">潛力 絕代</span>' +
               '<span style="font-size:11px;color:var(--ink-muted);">' + escapeHtml(metaTag) + '</span>' +
             '</div>' +
-            '<div class="stat-grid">速 ' + ch.stats.spd + '/' + ch.statCaps.spd + ' ／ 技 ' + ch.stats.skill + '/' + ch.statCaps.skill + ' ／ ' + thirdLabel + ' ' + ch.stats[thirdKey] + '/' + ch.statCaps[thirdKey] + ' ／ 團 ' + ch.stats.teamwork + '/' + ch.statCaps.teamwork + ' ｜ ' + (isChef ? '保釋' : '聘銀') + ' ' + formatCurrency(fee) + '</div>' +
+            '<div class="stat-grid">速 ' + ch.stats.spd + '/' + ch.statCaps.spd + ' ／ 技 ' + ch.stats.skill + '/' + ch.statCaps.skill + ' ／ ' + thirdLabel + ' ' + ch.stats[thirdKey] + '/' + ch.statCaps[thirdKey] + ' ／ 團 ' + ch.stats.teamwork + '/' + ch.statCaps.teamwork + ' ｜ ' + (isChef ? '保釋' : '聘銀') + ' ' + feeDisplay + '</div>' +
             '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">' + escapeHtml(ch.intro) + '</div>' +
           '</div>' +
           '<div class="list-actions">' + actionHtml + '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function applyYihongRest(role, staffId, activityId) {
+    const isChef = role === 'chef';
+    const list = isChef ? state.chefs : state.waiters;
+    if (!Array.isArray(list)) return;
+    const member = list.find(function (m) { return m && m.id === staffId; });
+    if (!member) return;
+    normalizeStaffStamina(member);
+
+    const act = YIHONG_REST_ACTIVITIES.find(function (a) { return a.id === activityId; });
+    if (!act) return;
+
+    const cost = getYihongRestCost(activityId, member);
+    const weekKey = getCurrentWeekKey();
+    const isFull = member.stamina >= member.maxStamina - 0.05;
+    const hasFullBuff = (Number(member.staminaBuffSec) || 0) >= YIHONG_SLOW_DRAIN_SEC - 1;
+
+    if (act.weeklyFreeLimit && member.lastFreeTeaKey === weekKey) {
+      notice = { text: '「' + member.name + '」本週已享用過「' + act.name + '」，下週再來或選用薰香午寐／雅集清歡。', kind: 'warn' };
+      renderHub();
+      return;
+    }
+    if (activityId !== 'music' && isFull) {
+      notice = { text: '「' + member.name + '」體力已滿，無需調養。', kind: 'warn' };
+      renderHub();
+      return;
+    }
+    if (activityId === 'music' && isFull && hasFullBuff) {
+      notice = { text: '「' + member.name + '」體力已滿且正享有雅集清歡緩耗效果。', kind: 'warn' };
+      renderHub();
+      return;
+    }
+    if (cost > 0 && state.money < cost) {
+      notice = { text: '財富不足！為「' + member.name + '」安排「' + act.name + '」需要 ' + formatCurrency(cost) + '。', kind: 'warn' };
+      renderHub();
+      return;
+    }
+
+    if (cost > 0) state.money -= cost;
+    const before = member.stamina;
+    const gain = Math.round(member.maxStamina * act.restorePct);
+    member.stamina = Math.min(member.maxStamina, Math.round((member.stamina + gain) * 10) / 10);
+    const actualGain = Math.round(member.stamina - before);
+
+    if (act.weeklyFreeLimit) {
+      member.lastFreeTeaKey = weekKey;
+    }
+    if (act.slowDrainSec > 0) {
+      member.staminaBuffSec = Math.max(Number(member.staminaBuffSec) || 0, act.slowDrainSec);
+    }
+
+    const costLabel = cost > 0 ? ('花費 ' + formatCurrency(cost)) : '免費';
+    const buffNote = act.slowDrainSec > 0 ? ('，並獲下班次緩耗 -40%（' + act.slowDrainSec + ' 秒）') : '';
+    addLog('於怡紅院安排' + (isChef ? '廚師' : '跑堂') + '「' + member.name + '」體驗「' + act.name + '」（' + costLabel + '），恢復體力 +' + actualGain + buffNote + '。');
+    notice = {
+      text: '「' + member.name + '」已享用「' + act.name + '」（' + costLabel + '），體力恢復 +' + actualGain + '（' + Math.round(member.stamina) + '/' + member.maxStamina + '）' + buffNote + '！',
+      kind: 'ok'
+    };
+    notifyUpdate();
+    renderHub();
+  }
+
+  function renderRestTabsHtml() {
+    const st = getStats();
+    const recruitTag = st.active ? ' · 中秋節' : (st.canClaimChef || st.canClaimWaiter ? ' · 可領聘' : '');
+    return (
+      '<div class="fest-tabs">' +
+        '<button type="button" class="fest-tab-btn' + (hubTab === 'rest' ? ' active' : '') + '" data-action="fest-tab" data-tab="rest">' +
+          '🍵 雅閣歇息（體力調養）' +
+        '</button>' +
+        '<button type="button" class="fest-tab-btn' + (hubTab === 'recruit' ? ' active' : '') + '" data-action="fest-tab" data-tab="recruit">' +
+          '🏮 絕代招募與中秋雅集' + recruitTag +
+        '</button>' +
+      '</div>'
+    );
+  }
+
+  function renderRestLegendHtml() {
+    const rankOrder = ['F', 'C', 'S', 'SS'];
+    const discPct = getPartnerDiscountPct('yihong');
+    return (
+      '<div class="fest-rest-legend">' +
+        YIHONG_REST_ACTIVITIES.map(function (act) {
+          const priceNote = act.weeklyFreeLimit
+            ? '免費（每人每週 1 次）'
+            : rankOrder.map(function (rk) {
+                const discounted = applyPartnerDiscount(Number(act.costsByRank[rk]) || 0, 'yihong');
+                return formatRankLabel(rk) + ' ' + formatCurrency(discounted);
+              }).join(' · ') + (discPct > 0 ? '（已享 -' + discPct + '%）' : '');
+          return (
+            '<div class="fest-rest-card">' +
+              '<div class="fest-rest-card-top">' +
+                '<strong>' + escapeHtml(act.icon + ' ' + act.name) + '</strong>' +
+                '<span class="fest-rest-vibe">' + escapeHtml(act.vibe) + '</span>' +
+              '</div>' +
+              '<div class="fest-rest-effect">' + escapeHtml(act.effectText) + '</div>' +
+              '<div class="fest-rest-price-hint">' + escapeHtml(priceNote) + '</div>' +
+            '</div>'
+          );
+        }).join('') +
+      '</div>'
+    );
+  }
+
+  function renderRestStaffRows(role, list) {
+    const isChef = role === 'chef';
+    const weekKey = getCurrentWeekKey();
+    if (!Array.isArray(list) || !list.length) {
+      return '<div style="font-size:12px;color:var(--ink-muted);padding:8px 4px;">目前暫無' + (isChef ? '廚師' : '跑堂') + '。</div>';
+    }
+    return list.map(function (m) {
+      normalizeStaffStamina(m);
+      const r = calcRank(m.stats);
+      const prof = getStaffProfile(m);
+      const isResting = m.onDuty === false;
+      const stCur = Math.round(Number(m.stamina) || 0);
+      const stMax = Math.max(STAMINA_MIN, Number(m.maxStamina) || 100);
+      const stPct = Math.max(0, Math.min(100, Math.round((stCur / stMax) * 100)));
+      const stCls = stPct <= 0 ? 'exhausted' : (stPct <= 25 ? 'low' : '');
+      const isFull = m.stamina >= m.maxStamina - 0.05;
+      const buffSec = Math.ceil(Number(m.staminaBuffSec) || 0);
+      const hasFullBuff = (Number(m.staminaBuffSec) || 0) >= YIHONG_SLOW_DRAIN_SEC - 1;
+      const fatPct = Math.round(getStaffStaminaFactor(m) * 100);
+
+      const actionBtns = YIHONG_REST_ACTIVITIES.map(function (act) {
+        const cost = getYihongRestCost(act.id, m);
+        const usedFree = Boolean(act.weeklyFreeLimit && m.lastFreeTeaKey === weekKey);
+        const fullBlocked = (act.id !== 'music' && isFull) || (act.id === 'music' && isFull && hasFullBuff);
+        const cantAfford = cost > 0 && state.money < cost;
+        const disabled = usedFree || fullBlocked || cantAfford;
+        let subLabel = cost > 0 ? formatCurrency(cost) : '免費';
+        if (usedFree) subLabel = '本週已用';
+        else if (act.id === 'music' && isFull && hasFullBuff) subLabel = '已享滿效';
+        else if (isFull && act.id !== 'music') subLabel = '體力已滿';
+        const pctTag = '+' + Math.round(act.restorePct * 100) + '%' + (act.slowDrainSec > 0 ? '+緩耗' : '');
+        const btnCls = act.id === 'breeze'
+          ? 'btn btn-wood btn-sm fest-rest-btn'
+          : (act.id === 'nap' ? 'btn btn-jade btn-sm fest-rest-btn' : 'btn btn-sm fest-rest-btn');
+        return (
+          '<button type="button" class="' + btnCls + '" data-action="fest-rest" data-role="' + role + '" data-id="' + escapeHtml(m.id) + '" data-activity="' + escapeHtml(act.id) + '"' + (disabled ? ' disabled' : '') + '>' +
+            '<span class="fest-rest-btn-name">' + escapeHtml(act.icon + ' ' + act.name) + ' <small>(' + pctTag + ')</small></span>' +
+            '<span class="fest-rest-btn-cost">' + escapeHtml(subLabel) + '</span>' +
+          '</button>'
+        );
+      }).join('');
+
+      return (
+        '<div class="staff-card-row">' +
+          '<div class="staff-card-top">' +
+            '<div class="staff-card-meta">' +
+              '<span class="rank-badge rank-' + escapeHtml(r) + ' rank-badge-sm">' + escapeHtml(formatRankLabel(r)) + '</span>' +
+              (prof.nickname ? '<span class="staff-nickname-badge sm"><span class="staff-nickname-shine">' + escapeHtml(prof.nickname) + '</span></span>' : '') +
+              '<strong>' + escapeHtml(m.name) + '</strong>' +
+              '<span class="gender-badge gender-' + (prof.gender === 'F' ? 'F' : 'M') + '" title="' + (prof.gender === 'F' ? '女性' : '男性') + '">' + (prof.gender === 'F' ? '♀ 女' : '♂ 男') + '</span>' +
+              '<span class="duty-pill ' + (isResting ? 'resting' : 'onduty') + '">' + (isResting ? '💤 休息中' : '● 值班中') + '</span>' +
+              (buffSec > 0 ? '<span class="stamina-buff-pill">🎵 清歡緩耗 ' + buffSec + 's</span>' : '') +
+              '<span class="staff-sub-meta">' + (isResting ? '休息室恢復中' : ('效率 ' + fatPct + '%')) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="stamina-bar-row">' +
+            '<span class="stamina-bar-label">體力</span>' +
+            '<div class="stamina-track"><div class="stamina-fill ' + stCls + '" style="width:' + stPct + '%"></div></div>' +
+            '<span class="stamina-val">' + stCur + '/' + stMax + '</span>' +
+          '</div>' +
+          '<div class="fest-rest-actions">' + actionBtns + '</div>' +
         '</div>'
       );
     }).join('');
@@ -337,11 +531,47 @@
 
     const st = getStats();
     const limits = getClassLimits(state.restClass);
-    const chefFull = state.chefs.length >= limits.maxChefs;
-    const waiterFull = state.waiters.length >= limits.maxWaiters;
     const noticeHtml = notice
       ? '<div class="modal-notice ' + (notice.kind === 'warn' ? 'warn' : 'ok') + '"><span>' + escapeHtml(notice.text) + '</span></div>'
       : '';
+    const tabsHtml = renderRestTabsHtml();
+    const yihongFavor = getPartnerFavor('yihong');
+    const yihongDisc = getPartnerDiscountPct('yihong');
+    const favorBannerHtml =
+      '<div class="favor-pill-bar">' +
+        '<span class="favor-pill">♥ 怡紅院好感度 ' + yihongFavor + '/' + FAVOR_MAX + (yihongDisc > 0 ? ' · 全館享 ' + yihongDisc + '% 折扣' : ' · 最高可享 50% 折扣') + '</span>' +
+        '<span class="favor-pill-hint">完成怡紅院外賣急單可提升好感度，調養與絕代聘銀同享折扣</span>' +
+      '</div>';
+
+    if (hubTab === 'rest') {
+      titleEl.textContent = '怡紅院 — 雅閣歇息（廚師與跑堂體力調養）';
+      body.innerHTML =
+        tabsHtml +
+        favorBannerHtml +
+        noticeHtml +
+        '<div class="fest-banner active">🍵 <strong>雅閣歇息全年開放！</strong> 可為廚師與跑堂安排品茗、薰香或雅集調養體力。收費依各角色當前品階（<b>凡夫 → 絕代</b>）計算；「<b>雅集清歡</b>」另附下班次值班與戰鬥體力消耗 <b>-40%</b> 緩耗效果。</div>' +
+        renderRestLegendHtml() +
+        '<div class="panel-box">' +
+          '<h4>後廚廚師調養（' + state.chefs.length + ' 位）</h4>' +
+          '<div class="row-list" style="max-height:260px;overflow-y:auto;">' +
+            renderRestStaffRows('chef', state.chefs) +
+          '</div>' +
+        '</div>' +
+        '<div class="panel-box">' +
+          '<h4>外堂跑堂調養（' + state.waiters.length + ' 位）</h4>' +
+          '<div class="row-list" style="max-height:260px;overflow-y:auto;">' +
+            renderRestStaffRows('waiter', state.waiters) +
+          '</div>' +
+        '</div>' +
+        '<div class="overview-quick-bar">' +
+          '<span style="font-size:12px;color:var(--ink-muted);">目前財富：<strong>' + escapeHtml(formatCurrency(state.money)) + '</strong> ｜ 體力上限範圍：' + STAMINA_MIN + '–' + STAMINA_MAX + '</span>' +
+          '<button type="button" class="btn btn-wood btn-sm" data-action="close-modal">離開怡紅院</button>' +
+        '</div>';
+      return;
+    }
+
+    const chefFull = state.chefs.length >= limits.maxChefs;
+    const waiterFull = state.waiters.length >= limits.maxWaiters;
 
     titleEl.textContent = '怡紅院 — 絕代傳奇專屬招募池（中秋節盛會）';
 
@@ -362,6 +592,8 @@
         : '<button type="button" class="btn btn-wood btn-sm" disabled>立秋中秋節開放</button>';
 
     body.innerHTML =
+      tabsHtml +
+      favorBannerHtml +
       noticeHtml +
       bannerHtml +
       '<div class="fest-cards-grid">' +
@@ -493,14 +725,27 @@
     isOpen = true;
     document.getElementById('modal-backdrop').classList.add('active');
     if (mode === 'riddle' || mode === 'poetry') {
+      hubTab = 'recruit';
       startQuiz(mode);
     } else {
+      hubTab = (mode === 'rest') ? 'rest' : 'recruit';
       renderHub();
     }
   }
 
   function handleAction(action, btn) {
-    if (action === 'fest-start') {
+    if (action === 'fest-tab') {
+      hubTab = btn.getAttribute('data-tab') === 'recruit' ? 'recruit' : 'rest';
+      quiz = null;
+      notice = null;
+      renderHub();
+    } else if (action === 'fest-rest') {
+      applyYihongRest(
+        btn.getAttribute('data-role'),
+        btn.getAttribute('data-id'),
+        btn.getAttribute('data-activity')
+      );
+    } else if (action === 'fest-start') {
       startQuiz(btn.getAttribute('data-kind') === 'poetry' ? 'poetry' : 'riddle');
     } else if (action === 'fest-answer') {
       answerQuestion(Number(btn.getAttribute('data-idx')));
@@ -512,6 +757,7 @@
     } else if (action === 'fest-hub') {
       quiz = null;
       notice = null;
+      hubTab = 'recruit';
       renderHub();
     } else if (action === 'fest-hire') {
       hireLegend(btn.getAttribute('data-role'), btn.getAttribute('data-name'));
@@ -530,6 +776,7 @@
     isOpen = false;
     quiz = null;
     notice = null;
+    hubTab = 'rest';
   }
 
   window.TeahouseFestival = {
