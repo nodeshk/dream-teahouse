@@ -32,7 +32,7 @@
   const PLUNGER_REST_Y = 476;
 
   // Flippers (pivots symmetrically centered inside main field x=12..304 -> center=158)
-  const FLIPPER_LEN = 64;
+  const FLIPPER_LEN = 52;
   const FLIPPER_R = 6.5;
   const FLIPPER_SPEED = 18; // rad/s
   const LEFT_PIVOT = { x: 92, y: 452, rest: 26 * Math.PI / 180, active: -30 * Math.PI / 180 };
