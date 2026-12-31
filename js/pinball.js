@@ -56,14 +56,14 @@
     // Lower angled inlane guides feeding smoothly onto flippers
     { x1: WALL_LEFT, y1: 385, x2: 90, y2: 444, bounce: 0.55, kind: 'guide' },
     { x1: DIVIDER_X, y1: 385, x2: 226, y2: 444, bounce: 0.55, kind: 'guide' },
-    // Left slingshot triangle
-    { x1: 42, y1: 336, x2: 82, y2: 396, bounce: 1.05, kick: 340, pts: 80, kind: 'sling', slingIdx: 0 },
-    { x1: 42, y1: 336, x2: 34, y2: 386, bounce: 0.65, kind: 'wall' },
-    { x1: 34, y1: 386, x2: 82, y2: 396, bounce: 0.65, kind: 'wall' },
-    // Right slingshot triangle
-    { x1: 274, y1: 336, x2: 234, y2: 396, bounce: 1.05, kick: 340, pts: 80, kind: 'sling', slingIdx: 1 },
-    { x1: 274, y1: 336, x2: 282, y2: 386, bounce: 0.65, kind: 'wall' },
-    { x1: 282, y1: 386, x2: 234, y2: 396, bounce: 0.65, kind: 'wall' }
+    // Left slingshot triangle (parallel to inlane guide with ~32–34px ball clearance)
+    { x1: 44, y1: 316, x2: 86, y2: 398, bounce: 1.05, kick: 340, pts: 80, kind: 'sling', slingIdx: 0 },
+    { x1: 44, y1: 316, x2: 44, y2: 368, bounce: 0.65, kind: 'wall' },
+    { x1: 44, y1: 368, x2: 86, y2: 398, bounce: 0.65, kind: 'wall' },
+    // Right slingshot triangle (exact mirror around x=158)
+    { x1: 272, y1: 316, x2: 230, y2: 398, bounce: 1.05, kick: 340, pts: 80, kind: 'sling', slingIdx: 1 },
+    { x1: 272, y1: 316, x2: 272, y2: 368, bounce: 0.65, kind: 'wall' },
+    { x1: 272, y1: 368, x2: 230, y2: 398, bounce: 0.65, kind: 'wall' }
   ];
 
   // One-way gate segment (blocks ball from re-entering shooter lane once ball.inPlay = true)
@@ -581,11 +581,11 @@
     // Anti-stuck failsafe
     if (game.ball.inPlay && !game.ball.onPlunger) {
       const spd = Math.hypot(game.ball.vx, game.ball.vy);
-      if (spd < 18) {
+      if (spd < 28) {
         game.stuckTimer += dt;
-        if (game.stuckTimer > 1.5) {
-          game.ball.vy -= 210;
-          game.ball.vx += (Math.random() - 0.5) * 140;
+        if (game.stuckTimer > 1.2) {
+          game.ball.vy = Math.min(game.ball.vy, -260);
+          game.ball.vx += (158 - game.ball.x) * 1.4 + (Math.random() - 0.5) * 80;
           game.stuckTimer = 0;
         }
       } else {
@@ -734,8 +734,8 @@
 
     // Carved crimson-lacquer slingshot pads (drawn before rail trims)
     [
-      { pts: [[42, 336], [82, 396], [34, 386]], hit: game.slingHit[0] > 0 },
-      { pts: [[274, 336], [234, 396], [282, 386]], hit: game.slingHit[1] > 0 }
+      { pts: [[44, 316], [86, 398], [44, 368]], hit: game.slingHit[0] > 0 },
+      { pts: [[272, 316], [230, 398], [272, 368]], hit: game.slingHit[1] > 0 }
     ].forEach(function (sl) {
       const grad = ctx.createLinearGradient(sl.pts[0][0], sl.pts[0][1], sl.pts[1][0], sl.pts[1][1]);
       if (sl.hit) {
@@ -796,7 +796,8 @@
     [
       [112, 66], [112, 106], [152, 66], [152, 106],
       [192, 66], [192, 106], [232, 66], [232, 106],
-      [42, 336], [82, 396], [274, 336], [234, 396],
+      [44, 316], [86, 398], [44, 368],
+      [272, 316], [230, 398], [272, 368],
       [WALL_LEFT, 385], [DIVIDER_X, 385], [DIVIDER_X, 135]
     ].forEach(function (pt) {
       ctx.fillStyle = '#3b1c10';
