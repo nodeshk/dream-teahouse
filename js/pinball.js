@@ -16,7 +16,7 @@
   const H = 520;
   const BALL_R = 8.5;
   const GRAVITY = 640;
-  const MAX_SPEED = 860;
+  const MAX_SPEED = 960;
   const SUBSTEPS = 6;
   const TARGET_SCORE = 2500;
   const TOTAL_BALLS = 3;
@@ -243,8 +243,8 @@
   function firePlunger() {
     if (!game || game.status !== 'playing' || !game.ball.onPlunger) return;
     const rawCharge = game.launchCharge;
-    const effCharge = rawCharge < 0.18 ? 0.72 : clamp(rawCharge, 0.25, 1);
-    const vy = -(560 + effCharge * 260) + (Math.random() - 0.5) * 18;
+    const effCharge = rawCharge < 0.18 ? 0.80 : clamp(rawCharge, 0.25, 1);
+    const vy = -(720 + effCharge * 240) + (Math.random() - 0.5) * 18;
     game.ball.onPlunger = false;
     game.ball.vx = 0;
     game.ball.vy = vy;
@@ -564,6 +564,21 @@
         }
       }
 
+      // Re-dock cleanly onto the plunger if a weak shot falls back down the shooter lane
+      if (!b.inPlay && !b.onPlunger && b.x > DIVIDER_X && b.y >= PLUNGER_REST_Y && b.vy >= 0) {
+        b.x = LANE_X;
+        b.y = PLUNGER_REST_Y;
+        b.vx = 0;
+        b.vy = 0;
+        b.onPlunger = true;
+        b.trail = [];
+        game.launchCharge = 0;
+        game.launchHeld = false;
+        game.stuckTimer = 0;
+        sfx('click');
+        break;
+      }
+
       resolveFlipper(LEFT_PIVOT, game.leftFlip);
       resolveFlipper(RIGHT_PIVOT, game.rightFlip);
       resolveBumpers();
@@ -579,14 +594,24 @@
     }
 
     // Anti-stuck failsafe
-    if (game.ball.inPlay && !game.ball.onPlunger) {
+    if (!game.ball.onPlunger) {
       const spd = Math.hypot(game.ball.vx, game.ball.vy);
-      if (spd < 28) {
-        game.stuckTimer += dt;
-        if (game.stuckTimer > 1.2) {
-          game.ball.vy = Math.min(game.ball.vy, -260);
-          game.ball.vx += (158 - game.ball.x) * 1.4 + (Math.random() - 0.5) * 80;
+      if (game.ball.inPlay) {
+        if (spd < 28) {
+          game.stuckTimer += dt;
+          if (game.stuckTimer > 1.2) {
+            game.ball.vy = Math.min(game.ball.vy, -260);
+            game.ball.vx += (158 - game.ball.x) * 1.4 + (Math.random() - 0.5) * 80;
+            game.stuckTimer = 0;
+          }
+        } else {
           game.stuckTimer = 0;
+        }
+      } else if (game.ball.x > DIVIDER_X && spd < 28) {
+        game.stuckTimer += dt;
+        if (game.stuckTimer > 0.8) {
+          resetBallToPlunger();
+          sfx('click');
         }
       } else {
         game.stuckTimer = 0;
